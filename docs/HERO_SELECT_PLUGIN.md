@@ -7,6 +7,9 @@ hero's rows.
 
 > **Status: experimental.** Test on a save copy. The plugin is version-specific
 > (Nightreign 1.03.3) and patches game memory at runtime.
+>
+> Current test results, known issues and the improvement plan are in
+> [`HERO_SELECT_PLUGIN_PLAN.md`](HERO_SELECT_PLUGIN_PLAN.md).
 
 ## What it does
 
