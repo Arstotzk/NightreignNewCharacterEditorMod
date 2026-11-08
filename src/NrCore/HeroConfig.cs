@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace NrCore
+{
+    public sealed class HeroConfig
+    {
+        public int SchemaVersion { get; set; }
+        public string Guid { get; set; }
+        public string InternalName { get; set; }
+        public string CloneFrom { get; set; }
+        public Dictionary<string, HeroLocale> Locales { get; set; } = new Dictionary<string, HeroLocale>();
+        public HeroStats Stats { get; set; }
+        public HeroAppearance Appearance { get; set; }
+        public HeroSkills Skills { get; set; }
+        public HeroWeapon Weapon { get; set; }
+        public HeroAssets Assets { get; set; }
+
+        [JsonIgnore]
+        public string ConfigPath { get; private set; }
+
+        [JsonIgnore]
+        public string PackDirectory => ConfigPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(ConfigPath));
+
+        public static HeroConfig Load(string path)
+        {
+            var full = Path.GetFullPath(path);
+            if (!File.Exists(full)) throw new FileNotFoundException("hero config not found: " + full);
+            var config = JsonSerializer.Deserialize<HeroConfig>(
+                File.ReadAllText(full),
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    ReadCommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true,
+                });
+            if (config == null) throw new InvalidDataException("hero config is empty: " + full);
+            config.ConfigPath = full;
+            return config;
+        }
+
+        public HeroLocale Locale(string language)
+        {
+            if (Locales.TryGetValue(language, out var locale)) return locale;
+
+            var shortCode = LanguageCodes.ToShort(language);
+            if (Locales.TryGetValue(shortCode, out var shortLocale)) return shortLocale;
+
+            var gameFolder = LanguageCodes.ToGameFolder(language);
+            if (Locales.TryGetValue(gameFolder, out var fullLocale)) return fullLocale;
+
+            if (Locales.TryGetValue("en", out var en)) return en;
+            return Locales.Values.FirstOrDefault();
+        }
+
+        public IEnumerable<string> Languages => Locales.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase);
+
+        public (List<string> Errors, List<string> Warnings) Validate()
+        {
+            var errors = new List<string>();
+            var warnings = new List<string>();
+
+            if (SchemaVersion != 1)
+                errors.Add($"schemaVersion must be 1 (got {SchemaVersion})");
+            if (!System.Guid.TryParse(Guid, out _))
+                errors.Add("guid is missing or not a valid UUID");
+            if (string.IsNullOrWhiteSpace(CloneFrom))
+                errors.Add("cloneFrom is required");
+            else
+            {
+                try { HeroCatalog.ResolveVanillaId(CloneFrom); }
+                catch (Exception ex) { errors.Add(ex.Message); }
+            }
+
+            if (Locales == null || Locales.Count == 0)
+                errors.Add("locales must contain at least one language");
+            else
+            {
+                if (!Locales.ContainsKey("en"))
+                    warnings.Add("locales.en is missing; other languages will be used as fallback");
+                foreach (var pair in Locales)
+                {
+                    if (string.IsNullOrWhiteSpace(pair.Value?.Name))
+                        errors.Add($"locales.{pair.Key}.name is required");
+                }
+            }
+
+            if (Stats?.Levels != null)
+            {
+                if (Stats.Levels.Count != 4)
+                    errors.Add("stats.levels must contain exactly 4 entries (levels 1, 2, 12, 15)");
+                var expected = new[] { 1, 2, 12, 15 };
+                for (int i = 0; i < Stats.Levels.Count && i < expected.Length; i++)
+                {
+                    if (Stats.Levels[i].Level != expected[i])
+                        errors.Add($"stats.levels[{i}].level must be {expected[i]}");
+                    foreach (var (name, value) in Stats.Levels[i].Values())
+                    {
+                        if (value < 1 || value > 99)
+                            errors.Add($"stats.levels[{i}].{name} must be 1..99 (got {value})");
+                    }
+                }
+            }
+
+            if (Appearance != null)
+            {
+                if (Appearance.Scale < 0.5 || Appearance.Scale > 2.0)
+                    errors.Add("appearance.scale must be 0.5..2.0");
+                if (Appearance.Armor != null)
+                {
+                    foreach (var (name, id) in Appearance.Armor.Values())
+                    {
+                        if (id < -1)
+                            errors.Add($"appearance.armor.{name} must be >= -1");
+                    }
+                }
+            }
+
+            if (Weapon != null && Weapon.RightHand < -1)
+                errors.Add("weapon.rightHand must be >= -1");
+
+            return (errors, warnings);
+        }
+    }
+
+    public sealed class HeroLocale
+    {
+        public string Name { get; set; }
+        public string SkillTitle { get; set; }
+        public string SkillSummary { get; set; }
+        public string UltimateTitle { get; set; }
+        public string UltimateSummary { get; set; }
+        public string PassiveTitle { get; set; }
+        public string PassiveSummary { get; set; }
+        public string Background { get; set; }
+    }
+
+    public sealed class HeroStats
+    {
+        public List<HeroStatLevel> Levels { get; set; } = new List<HeroStatLevel>();
+    }
+
+    public sealed class HeroStatLevel
+    {
+        public int Level { get; set; }
+        public int Vigor { get; set; }
+        public int Mind { get; set; }
+        public int Endurance { get; set; }
+        public int Strength { get; set; }
+        public int Dexterity { get; set; }
+        public int Intelligence { get; set; }
+        public int Faith { get; set; }
+        public int Arcane { get; set; }
+
+        public IEnumerable<(string Name, int Value)> Values()
+        {
+            yield return ("vigor", Vigor);
+            yield return ("mind", Mind);
+            yield return ("endurance", Endurance);
+            yield return ("strength", Strength);
+            yield return ("dexterity", Dexterity);
+            yield return ("intelligence", Intelligence);
+            yield return ("faith", Faith);
+            yield return ("arcane", Arcane);
+        }
+    }
+
+    public sealed class HeroAppearance
+    {
+        public double Scale { get; set; } = 1.0;
+        public string BodyType { get; set; }
+        public bool HideHelmet { get; set; }
+        public Dictionary<string, string> Source { get; set; } = new Dictionary<string, string>();
+        public HeroArmor Armor { get; set; }
+    }
+
+    public sealed class HeroArmor
+    {
+        public int Head { get; set; } = -1;
+        public int Body { get; set; } = -1;
+        public int Arms { get; set; } = -1;
+        public int Legs { get; set; } = -1;
+
+        public IEnumerable<(string Name, int Value)> Values()
+        {
+            yield return ("head", Head);
+            yield return ("body", Body);
+            yield return ("arms", Arms);
+            yield return ("legs", Legs);
+        }
+    }
+
+    public sealed class HeroSkills
+    {
+        public string Passive { get; set; }
+        public string Character { get; set; }
+        public string Ultimate { get; set; }
+    }
+
+    public sealed class HeroWeapon
+    {
+        public string Source { get; set; }
+        public int RightHand { get; set; } = -1;
+        public int LeftHand { get; set; } = -1;
+        public int Art { get; set; }
+    }
+
+    public sealed class HeroAssets
+    {
+        public string Portrait { get; set; }
+        public string IconPassive { get; set; }
+        public string IconSkill { get; set; }
+        public string IconUltimate { get; set; }
+
+        public IEnumerable<(string Name, string Path)> Values()
+        {
+            yield return ("portrait", Portrait);
+            yield return ("iconPassive", IconPassive);
+            yield return ("iconSkill", IconSkill);
+            yield return ("iconUltimate", IconUltimate);
+        }
+    }
+}

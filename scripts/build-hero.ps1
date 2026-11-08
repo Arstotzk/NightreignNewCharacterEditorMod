@@ -1,27 +1,53 @@
 param(
-  [int]$NewHero = 11,
-  [int]$FromHero = 1,
-  [string]$Name = "hero$NewHero"
+  [string]$Config = "heroes\cuervo\hero.json",
+  [string]$Out = "",
+  [int]$Slot = 11,
+  [int]$NameId = 288100,
+  [string]$Game = "",
+  [string]$VanillaRegulation = "",
+  [string[]]$Languages = @(),
+  [switch]$NoMsg,
+  [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$defs = Join-Path $root 'tools\Smithbox\Assets\PARAM\NR\Defs'
-$vanilla = Join-Path $root 'research\vanilla\regulation.bin'
-$params = Join-Path $root 'research\sf\params'
-$work = Join-Path $root 'research\sf\work'
-$outDir = Join-Path $root "mod\$Name"
-$out = Join-Path $outDir 'regulation.bin'
-$paramTool = Join-Path $root 'src\NrParamTool\bin\Release\net10.0\NrParamTool.exe'
-$regTool = Join-Path $root 'src\NrRegTool\bin\Release\net10.0\NrRegTool.exe'
+Push-Location $root
+try {
+  if (-not $NoBuild) {
+    dotnet build src\NrHeroBuilder\NrHeroBuilder.csproj -c Release --nologo | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "builder build failed with exit code $LASTEXITCODE" }
+  }
 
-if (!(Test-Path $vanilla)) { throw "vanilla regulation not found: $vanilla" }
-if (!(Test-Path $params)) {
-  & $regTool extract $vanilla $params
+  $exe = Join-Path $root 'src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe'
+  if (!(Test-Path $exe)) { throw "builder not found: $exe (run without -NoBuild)" }
+
+  if (!(Test-Path $Config)) { throw "hero config not found: $Config" }
+
+  if ([string]::IsNullOrWhiteSpace($Out)) {
+    $resolved = Resolve-Path $Config
+    if (Test-Path $resolved -PathType Container) {
+      $packName = Split-Path -Leaf $resolved
+    } else {
+      $packName = [IO.Path]::GetFileNameWithoutExtension($resolved)
+      if ($packName -eq 'hero') { $packName = Split-Path -Leaf (Split-Path -Parent $resolved) }
+      $packName = $packName -replace '\.hero$', ''
+    }
+    $Out = Join-Path $root "mod\$packName"
+  }
+
+  $builderArgs = @('build', '--config', $Config, '--out', $Out, '--slot', $Slot, '--name-id', $NameId)
+  if (![string]::IsNullOrWhiteSpace($Game)) { $builderArgs += @('--game', $Game) }
+  if (![string]::IsNullOrWhiteSpace($VanillaRegulation)) {
+    $builderArgs += @('--vanilla-regulation', $VanillaRegulation)
+  } elseif (Test-Path (Join-Path $root 'research\vanilla\regulation.bin')) {
+    $builderArgs += @('--vanilla-regulation', (Join-Path $root 'research\vanilla\regulation.bin'))
+  }
+  if ($Languages.Count -gt 0) { $builderArgs += @('--langs', ($Languages -join ',')) }
+  if ($NoMsg) { $builderArgs += '--no-msg' }
+
+  & $exe @builderArgs
+  if ($LASTEXITCODE -ne 0) { throw "hero build failed with exit code $LASTEXITCODE" }
+  Write-Host "Package: $Out"
+} finally {
+  Pop-Location
 }
-if (Test-Path $work) { Remove-Item $work -Recurse -Force }
-Copy-Item $params $work -Recurse
-
-& $paramTool clone-hero $work $defs --new-hero-id $NewHero --clone-from $FromHero
-New-Item -ItemType Directory -Force $outDir | Out-Null
-& $regTool apply $vanilla $work $out zstd
-Write-Host "Built $out"

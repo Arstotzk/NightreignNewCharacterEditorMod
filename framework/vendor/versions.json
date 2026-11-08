@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "supportedGameVersions": ["1.03.3"],
+  "calibrationVersion": "1.03.5",
+  "paramdefGame": "NR",
+  "vanillaRegulation": {
+    "fileName": "regulation.bin",
+    "size": 1974720,
+    "sha256": "876A3CA279A4561D0C69F81FE5E510C75C59AB9A8A201694F8CF4A42C91E0268"
+  },
+  "notes": "Elden Ring: Nightreign 1.03.3 (file version 1.3.3.0), calibration 1.03.5. The SHA-256 above is the vanilla regulation.bin this framework was validated against."
+}
