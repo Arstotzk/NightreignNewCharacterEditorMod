@@ -43,6 +43,16 @@ The script copies the DLL to `dist_plugin/natives/hero_select.dll` and ensures
 tools\me3\bin\me3.exe launch -p dist_plugin\profile.me3
 ```
 
+The profile uses a separate save:
+
+```toml
+savefile = "NR0000_hero_test.sl2"
+```
+
+On the first launch me3 copies the existing base save to that name. The vanilla
+`NR0000.sl2` is then not used by the mod profile, so vanilla progress stays
+separate.
+
 Then open **Выбор персонажа**. The custom row resolves as a second Wylder-like
 row and should be the second entry (index 1). Hover it: the panel should show
 **Куэрво** and the custom passive/skill/ultimate. Press `F`.
@@ -73,9 +83,9 @@ in the character-select grid/list.
 
 ## Current limitations
 
-- The custom hero uses Wylder's save slot (`USER_DATA000`) because the engine
-  keys saves by `heroId`. Selecting the custom row may overwrite Wylder's saved
-  stats. Test on a save copy.
+- The custom hero uses Wylder's slot inside the mod save (`NR0000_hero_test.sl2`)
+  because the engine keys saves by `heroId`. The vanilla `NR0000.sl2` stays
+  separate when the profile's `savefile` is set; still keep a backup.
 - Only one custom row is handled: `HeroMenuParam` 2010 / `HeroParam` 11 /
   `CharaInitParam` 50000..51000 / `HeroStatusParam` 110000..110003.
 - Model, weapon and icons are still Wylder's (the pack is a Wylder clone).

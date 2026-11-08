@@ -46,6 +46,7 @@ try {
   if (-not (Test-Path $profilePath)) {
     @'
 profileVersion = "v1"
+savefile = "NR0000_hero_test.sl2"
 
 [[supports]]
 game = "nightreign"
@@ -58,13 +59,26 @@ path = "."
 path = "natives/hero_select.dll"
 initializer = { function = "me3_init" }
 '@ | Set-Content -Path $profilePath -Encoding UTF8
-  } elseif (-not (Select-String -Path $profilePath -Pattern 'hero_select\.dll' -Quiet)) {
-    Add-Content -Path $profilePath -Value @'
+  } else {
+    if (-not (Select-String -Path $profilePath -Pattern '^\s*savefile\s*=' -Quiet)) {
+      $lines = Get-Content $profilePath
+      $result = @()
+      foreach ($line in $lines) {
+        $result += $line
+        if ($line -match '^\s*profileVersion\s*=') {
+          $result += 'savefile = "NR0000_hero_test.sl2"'
+        }
+      }
+      $result | Set-Content -Path $profilePath -Encoding UTF8
+    }
+    if (-not (Select-String -Path $profilePath -Pattern 'hero_select\.dll' -Quiet)) {
+      Add-Content -Path $profilePath -Value @'
 
 [[natives]]
 path = "natives/hero_select.dll"
 initializer = { function = "me3_init" }
 '@
+    }
   }
 
   Write-Host "Plugin: $(Join-Path $nativeDir 'hero_select.dll')"
