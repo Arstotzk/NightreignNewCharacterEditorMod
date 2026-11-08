@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SoulsFormats;
+using NrCore;
 
 static class Program
 {
@@ -11,16 +10,20 @@ static class Program
         try
         {
             if (args.Length == 0) { Usage(); return 1; }
-            switch (args[0])
+            return args[0] switch
             {
-                case "list": return List(args[1]);
-                case "extract": return Extract(args[1], args[2]);
-                case "apply": return Apply(args[1], args[2], args[3], args.Length > 4 ? args[4] : "zstd");
-                case "roundtrip": return Roundtrip(args[1], args[2], args.Length > 3 ? args[3] : "zstd");
-                default: Usage(); return 1;
-            }
+                "list" => List(args[1]),
+                "extract" => Extract(args[1], args[2]),
+                "apply" => Apply(args[1], args[2], args[3], args.Length > 4 ? args[4] : "zstd"),
+                "roundtrip" => Roundtrip(args[1], args[2], args.Length > 3 ? args[3] : "zstd"),
+                _ => UsageAndFail(),
+            };
         }
-        catch (Exception ex) { Console.Error.WriteLine("ERROR: " + ex); return 2; }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("ERROR: " + ex);
+            return 2;
+        }
     }
 
     static void Usage()
@@ -32,66 +35,39 @@ static class Program
         Console.WriteLine("  roundtrip <regulation> <outRegulation> [zstd|none|zlib]");
     }
 
-    static DCX.Type Compression(string s) => s.ToLowerInvariant() switch
-    {
-        "none" => DCX.Type.None,
-        "zlib" => DCX.Type.Zlib,
-        _ => DCX.Type.DCX_ZSTD,
-    };
+    static int UsageAndFail() { Usage(); return 1; }
 
     static int List(string path)
     {
-        var bnd = SFUtil.DecryptNightreignRegulation(path);
+        var bnd = Regulation.Decrypt(path);
         Console.WriteLine($"files={bnd.Files.Count} version={bnd.Version} format={bnd.Format} extended=0x{bnd.Extended:X2}");
-        foreach (var f in bnd.Files.Take(5))
-            Console.WriteLine($"  id={f.ID} flags={f.Flags} comp={f.CompressionType} name={Path.GetFileName(f.Name)} bytes={f.Bytes.Length}");
+        foreach (var file in bnd.Files.Take(5))
+            Console.WriteLine($"  id={file.ID} flags={file.Flags} comp={file.CompressionType} name={Path.GetFileName(file.Name)} bytes={file.Bytes.Length}");
         var hero = bnd.Files.FirstOrDefault(f => f.Name.EndsWith("HeroParam.param", StringComparison.OrdinalIgnoreCase));
         Console.WriteLine("HeroParam: " + (hero == null ? "NOT FOUND" : $"{hero.Bytes.Length} bytes"));
         return 0;
     }
 
-    static int Extract(string inp, string outDir)
+    static int Extract(string input, string outDir)
     {
-        var bnd = SFUtil.DecryptNightreignRegulation(inp);
-        Directory.CreateDirectory(outDir);
-        int n = 0;
-        foreach (var f in bnd.Files)
-        {
-            var name = Path.GetFileName(f.Name);
-            File.WriteAllBytes(Path.Combine(outDir, name), f.Bytes.ToArray());
-            n++;
-        }
-        Console.WriteLine($"extracted {n} params to {outDir}");
+        Regulation.Extract(input, outDir);
+        Console.WriteLine($"extracted params to {outDir}");
         return 0;
     }
 
-    static int Apply(string inp, string paramsDir, string outp, string comp)
+    static int Apply(string input, string paramsDir, string output, string compression)
     {
-        var bnd = SFUtil.DecryptNightreignRegulation(inp);
-        var files = Directory.GetFiles(paramsDir)
-            .GroupBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        int replaced = 0, missing = 0;
-        foreach (var bf in bnd.Files)
-        {
-            var name = Path.GetFileName(bf.Name);
-            if (files.TryGetValue(name, out var path))
-            {
-                bf.Bytes = File.ReadAllBytes(path);
-                replaced++;
-            }
-            else missing++;
-        }
-        SFUtil.EncryptNightreignRegulation(outp, bnd, Compression(comp));
-        Console.WriteLine($"replaced={replaced} untouched={missing} -> {outp} ({new FileInfo(outp).Length} bytes)");
+        var type = Regulation.ParseCompression(compression);
+        Regulation.Apply(input, paramsDir, output, type);
+        Console.WriteLine($"wrote {output} ({new FileInfo(output).Length} bytes, compression={compression})");
         return 0;
     }
 
-    static int Roundtrip(string inp, string outp, string comp)
+    static int Roundtrip(string input, string output, string compression)
     {
-        var bnd = SFUtil.DecryptNightreignRegulation(inp);
-        SFUtil.EncryptNightreignRegulation(outp, bnd, Compression(comp));
-        Console.WriteLine($"wrote {outp} {new FileInfo(outp).Length} bytes (compression={comp})");
+        var type = Regulation.ParseCompression(compression);
+        Regulation.Roundtrip(input, output, type);
+        Console.WriteLine($"wrote {output} ({new FileInfo(output).Length} bytes, compression={compression})");
         return 0;
     }
 }

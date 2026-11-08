@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace NrCore
+{
+    /// <summary>
+    /// Stable identity of a hero slot and all IDs derived from it.
+    /// Vanilla heroes occupy slots 1..10; custom heroes start at 11.
+    /// </summary>
+    public sealed class HeroIds
+    {
+        public const int FirstCustomSlot = 11;
+
+        public int Slot { get; }
+        public int HeroParam => Slot;
+        public int HeroMenuParam => 1000 * ((Slot + 7) / 8) + (Slot - 1);
+        public int CharaInitPlayer => 50000 + 100 * (Slot - 1);
+        public int CharaInitMenu => 30000 + 100 * (Slot - 1);
+        public int HeroStatusBase => Slot * 10000;
+        public int HeroOperationBase => Slot * 100;
+        public int TextBase => 900000 + Slot * 100;
+
+        public HeroIds(int slot)
+        {
+            if (slot < FirstCustomSlot)
+                throw new ArgumentOutOfRangeException(nameof(slot), $"custom hero slot must be >= {FirstCustomSlot}");
+            Slot = slot;
+        }
+
+        public int TextId(int offset) => TextBase + offset;
+        public int StatusId(int levelIndex) => HeroStatusBase + levelIndex;
+        public int OperationId(int index) => HeroOperationBase + index;
+    }
+
+    public static class HeroCatalog
+    {
+        public static readonly IReadOnlyDictionary<string, int> VanillaByName =
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["wylder"] = 1,
+                ["guardian"] = 2,
+                ["ironeye"] = 3,
+                ["duchess"] = 4,
+                ["raider"] = 5,
+                ["revenant"] = 6,
+                ["recluse"] = 7,
+                ["executor"] = 8,
+                ["scholar"] = 9,
+                ["undertaker"] = 10,
+            };
+
+        public static readonly IReadOnlyDictionary<int, string> VanillaById =
+            VanillaByName.ToDictionary(p => p.Value, p => p.Key);
+
+        public static int ResolveVanillaId(string nameOrId)
+        {
+            if (int.TryParse(nameOrId, out var id))
+            {
+                if (!VanillaById.ContainsKey(id))
+                    throw new ArgumentException($"vanilla hero id {id} is not 1..10");
+                return id;
+            }
+            if (VanillaByName.TryGetValue(nameOrId, out var mapped)) return mapped;
+            throw new ArgumentException($"unknown cloneFrom hero '{nameOrId}'");
+        }
+
+        public static IReadOnlyList<string> Names => VanillaByName.Keys.ToList();
+    }
+}

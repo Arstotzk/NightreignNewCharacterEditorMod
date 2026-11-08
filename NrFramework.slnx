@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FmgTool/FmgTool.csproj" />
+    <Project Path="src/NrArchiveTool/NrArchiveTool.csproj" />
+    <Project Path="src/NrCore/NrCore.csproj" />
+    <Project Path="src/NrHeroBuilder/NrHeroBuilder.csproj" />
+    <Project Path="src/NrParamTool/NrParamTool.csproj" />
+    <Project Path="src/NrRegTool/NrRegTool.csproj" />
+  </Folder>
+</Solution>

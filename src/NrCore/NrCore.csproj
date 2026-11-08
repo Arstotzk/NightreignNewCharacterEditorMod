@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Andre.SoulsFormats">
+      <HintPath>..\..\tools\Smithbox\Andre.SoulsFormats.dll</HintPath>
+    </Reference>
+    <Reference Include="Andre.Core">
+      <HintPath>..\..\tools\Smithbox\Andre.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Andre.Formats">
+      <HintPath>..\..\tools\Smithbox\Andre.Formats.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\tools\Smithbox\oo2core_9_win64.dll"
+          Link="oo2core_9_win64.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\tools\Smithbox\oo2core_9_win64.dll')" />
+    <None Include="..\..\tools\Smithbox\libzstd.dll"
+          Link="libzstd.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\tools\Smithbox\libzstd.dll')" />
+    <None Include="..\..\tools\Smithbox\bhd5_decrypt_rust.dll"
+          Link="bhd5_decrypt_rust.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\tools\Smithbox\bhd5_decrypt_rust.dll')" />
+  </ItemGroup>
+</Project>

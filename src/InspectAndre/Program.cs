@@ -4,7 +4,8 @@ using System.Linq;
 using System.Reflection;
 class Program {
   static void Main(string[] a) {
-    string dir = @"D:\OtherProjects\NightreignNewCharacterEditorMod\tools\Smithbox";
+    if (a.Length < 1) { Console.WriteLine("usage: InspectAndre <smithbox-dir>"); return; }
+    string dir = Path.GetFullPath(a[0]);
     AppDomain.CurrentDomain.AssemblyResolve += (s,e) => {
       var n = new AssemblyName(e.Name).Name + ".dll";
       var p = Path.Combine(dir, n);
