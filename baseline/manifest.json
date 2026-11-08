@@ -1,0 +1,26 @@
+﻿{
+    "schemaVersion":  1,
+    "builtAt":  "2026-11-08T07:43:03.6309852Z",
+    "description":  "Stage 0 baseline: hero slot 11 (Cuervo) + EN/RU name, cloned from Wylder.",
+    "config":  "heroes/cuervo/hero.json",
+    "slot":  11,
+    "nameId":  288100,
+    "package":  "mod/baseline",
+    "files":  [
+                  {
+                      "path":  "msg/engus/menu_dlc01.msgbnd.dcx",
+                      "size":  158736,
+                      "sha256":  "6EF5091DE862D77C420743E0A11B3985796E4AE1CEA01D613A65A69A44A18579"
+                  },
+                  {
+                      "path":  "msg/rusru/menu_dlc01.msgbnd.dcx",
+                      "size":  176128,
+                      "sha256":  "556CB3A316E614C96757854DB1567DC1BB7F9037F6C7526E8475CB5CB2D01A47"
+                  },
+                  {
+                      "path":  "regulation.bin",
+                      "size":  1976560,
+                      "sha256":  "A267398D3D4A1785C4C8EA388BE041472321FF76AFCA6D5742FE3F4DB6C24B3D"
+                  }
+              ]
+}

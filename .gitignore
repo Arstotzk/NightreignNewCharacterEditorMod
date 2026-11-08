@@ -7,6 +7,10 @@
 # Built mod packages / test packages
 /mod/
 
+# Builder reports (written next to the package)
+*.build-report.json
+/build/
+
 # Save backups
 /backup/
 
