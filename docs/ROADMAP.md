@@ -70,6 +70,7 @@ src/
 tools/                   me3, Smithbox, WitchyBND, Nuxe
 docs/
   ROADMAP.md             этот файл
+  BACKLOG.md             задачи на доработку (скроллбар >15 и др.)
   ADDING_A_HERO.md       инструкция для модеров (English)
   ARCHITECTURE.md        устройство framework
   SAFETY.md              офлайн/бэкапы
@@ -178,6 +179,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-dist.ps1
 - `scripts/build-ui-overrides.ps1` генерирует 3-рядные `02_600` и `02_810` из игры (FFDec + `gfx_add_row.py`) и кладёт их в `dist/menu/`.
 - Проверено в игре: **11 героев** (один в третьем ряду) и **12 героев** (два в третьем ряду) видны без прокрутки.
 - Для 16+ героев потребуется четвёртый ряд или прокрутка — отдельная проверка.
+  **Задача на скроллбар для >15 героев (6-й новый герой) — в `docs/BACKLOG.md`.**
 
 **Готово, когда:** игрок видит нового героя без угадывания.
 

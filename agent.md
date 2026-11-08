@@ -25,6 +25,7 @@
 - `docs/ARCHITECTURE.md` — устройство framework, ID, пайплайн.
 - `docs/ADDING_A_HERO.md` — инструкция для модеров (English).
 - `docs/hero.schema.json` — JSON-схема конфига.
+- `docs/BACKLOG.md` — задачи на доработку (включая скроллбар для >15 героев).
 - `heroes/cuervo/hero.json` — конфиг нашего героя (черновой).
 
 ## 2. Текущее состояние (2026-11-08)
