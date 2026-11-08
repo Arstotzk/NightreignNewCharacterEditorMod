@@ -85,7 +85,7 @@
 | `HeroMenuParam` ID | 2010 → 1008 | выбор не применяется |
 | Клон Recluse на слот 11 | `cloneFrom: recluse`, `--no-stats` | выбор не применяется |
 | `PersonalScenarioParam` | блок Wylder 1000–1170 → 11000–11170, `heroId=11` | выбор не применяется |
-| `characterUnlockFlag` | 0 → 6031 (флаг Duchess) | тест запускался отдельно; результат фиксируется в журнале ниже |
+| `characterUnlockFlag` | 0 → 6031 (флаг Duchess) | тест не доведён до конца (сбой фокуса окна); требует повтора |
 
 Во всех случаях после выбора и повторного открытия меню текущий герой —
 Recluse. Значит, UI лишь показывает строку, а система смены персонажа её
@@ -347,7 +347,7 @@ Wylder.
 
 ## 7. Что именно проверить в следующей сессии (чек-лист)
 
-1. `characterUnlockFlag` = 6031 — результат теста.
+1. `characterUnlockFlag` = 6031 — повторить тест (первый запуск не сфокусировал окно).
 2. `HeroParam.properPortraitId/simplePortraitId/defaultWeaponTypeDiscovery` —
    обновить по формулам слота 11 и проверить выбор.
 3. `CharaInitParam.heroSelectionBackgroundId` = 50000.
@@ -507,7 +507,7 @@ powershell -ExecutionPolicy Bypass -File scripts\fast-test.ps1 -Package dist -Sl
 | 3 | 2026-11-08 | `HeroMenuParam` 2010 → 1008 | Не выбирается |
 | 4 | 2026-11-08 | Клон Recluse на слот 11 | Не выбирается |
 | 5 | 2026-11-08 | `PersonalScenarioParam` heroId=11 | Не выбирается |
-| 6 | 2026-11-08 | `characterUnlockFlag` = 6031 | ожидает результата |
+| 6 | 2026-11-08 | `characterUnlockFlag` = 6031 | не доведён до конца (сбой фокуса), требует повтора |
 | 7 | 2026-11-08 | Extreme stats в `HeroStatusParam`/`CharaInitParam` | Хаб не изменился, т.к. выбор не применился |
 | 8 | 2026-11-08 | Ванильный Ironeye | Выбирается, статы меняются |
 
