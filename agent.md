@@ -25,6 +25,8 @@
 - `docs/ARCHITECTURE.md` — устройство framework, ID, пайплайн.
 - `docs/ADDING_A_HERO.md` — инструкция для модеров (English).
 - `docs/hero.schema.json` — JSON-схема конфига.
+- `docs/STATS.md` — ванильные статы, бюджет и итоговые числа Cuervo.
+- `docs/NEW_CHARACTER_RESEARCH.md` — почему 11-й слот не выбирается и план глубокого модинга (DLL/save edit/замена героя).
 - `docs/BACKLOG.md` — задачи на доработку (включая скроллбар для >15 героев).
 - `heroes/cuervo/hero.json` — конфиг нашего героя (черновой).
 
@@ -59,7 +61,8 @@
 - Для быстрых тестов добавлены `scripts/game_state.py` (определение экрана по скриншоту), `scripts/fast-test.ps1` (запуск → главное меню → выбор персонажа → скриншот) и `scripts/game-input.ps1` (SendInput, надёжный фокус).
 - Подготовлен план развития и документация: `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/ADDING_A_HERO.md`, `docs/hero.schema.json`.
 - Создан черновой конфиг героя: `heroes/cuervo/hero.json`.
-- Следующий этап: **Этап 2** — уникальные статы (Dex/End), баланс.
+- **Этап 2 в разработке (2026-11-08):** builder применяет `stats.levels` по умолчанию к `HeroStatusParam`, `CharaInitParam` и грейдам `HeroMenuParam`; добавлены `NrHeroBuilder stats`, бюджет статов и `docs/STATS.md`. Осталось подтвердить статы/грейды в новом походе.
+- **Блокер (2026-11-08):** кастомный 11-й герой отображается, но **не выбирается** — после `F` игра оставляет прежнего героя (Recluse). Проверены 5×3 UI, ванильная 5×2, `HeroMenuParam` 1008, клон Recluse, `PersonalScenarioParam` — не помогло. Хаб использует `CharaInitParam`, выбор ванильных героев работает. Подробности и план — `docs/NEW_CHARACTER_RESEARCH.md`.
 
 ## 3. Окружение и пути
 
@@ -81,7 +84,7 @@
 | NrArchiveTool | прототип | `src/NrArchiveTool` | чтение/извлечение файлов из BHD/BHDT через `BinderArchive` + NR-словарь |
 | FmgTool | прототип | `src/FmgTool` | чтение/правка/добавление записей FMG |
 | NrCore | Stage 1 | `src/NrCore` | общая библиотека: params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, registry, конфиг, clone/build/verify |
-| NrHeroBuilder | Stage 1 | `src/NrHeroBuilder` | CLI `build` / `verify` / `version` / `list-packs` |
+| NrHeroBuilder | Stage 2 | `src/NrHeroBuilder` | CLI `build` / `verify` / `stats` / `version` / `list-packs` |
 | FFDec | 26.4.0 | `tools/FFDec` | Scaleform GFX → XML → GFX (UI-оверрайд) |
 | Temurin JRE | 21.0.13 | `tools/jre` | Java для FFDec |
 | build-dist.ps1 | Stage 1.5 | `scripts` | собрать все паки в один `dist/`, проверить и добавить UI-оверрайд |
@@ -271,6 +274,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
 src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
   --package dist --heroes heroes --registry build\registry.json
 
+# анализ статов: ванильная таблица, бюджет и проверка пака
+src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe stats `
+  --config heroes\cuervo\hero.json --json build\stats-report.json
+
 # воспроизвести Stage 0 baseline (legacy name-id 288100)
 powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
 
@@ -385,8 +392,8 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 | 0 | Стабилизация MVP, вынос логики в `NrCore` | ✅ выполнено 2026-11-08 |
 | 1 | Config-driven builder, hero packs, мультигерой | ✅ выполнено 2026-11-08 |
 | 1.5 | UI: третья строка / визуальный скроллбар / сортировка | ✅ выполнено 2026-11-08 (5×3) |
-| 2 | Уникальные статы (Dex/End), баланс | запланировано |
-| 3 | Проверка выбора и сейва на копии | запланировано |
+| 2 | Уникальные статы (Dex/End), баланс | 🔧 код готов; проверка в игре заблокирована выбором героя |
+| 3 | Проверка выбора и сейва на копии | ⛔ блокер: 11-й слот не выбирается; план в `docs/NEW_CHARACTER_RESEARCH.md` |
 | 4 | Прыжковые скиллы (пассивка/навык/ульта) | нужны ответы |
 | 5 | Внешность (броня ER/NR) | нужны ответы |
 | 6 | Стартовое оружие и мувсет | нужны ответы |
@@ -449,4 +456,11 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 - `scripts/build-ui-overrides.ps1` генерирует 3-рядные GFX из игры через FFDec + `gfx_add_row.py`; `build-dist.ps1` кладёт их в `dist/menu/`.
 - Проверено в игре: 11 героев (Cuervo один в третьем ряду) и 12 героев (Cuervo + Example) видны без прокрутки.
 - Для ускорения тестов добавлены `game_state.py` (детект экрана по скриншоту) и `fast-test.ps1`; фиксированные паузы 30–45 с убраны, скрипт ждёт появления экрана и повторяет потерянные Enter/F.
-- Следующий этап: **Этап 2** — уникальные статы (Dex/End), баланс.
+- **Этап 2 (в разработке):** выгружены `HeroStatusParam` 10 героев (уровни 1/2/12/15) и грейды `HeroMenuParam`; в `docs/STATS.md` зафиксированы бюджет и числа Cuervo.
+- Builder применяет `stats.levels` по умолчанию: `HeroStatusParam`, `CharaInitParam` (player = lv1, menu = lv15), грейды `HeroMenuParam` (`0=S`…`4=D`); `--no-stats` отключает, `--strict-stats` делает выход из бюджета ошибкой.
+- Добавлена команда `NrHeroBuilder stats` (таблица, бюджет, проверка пака, `--json`); `verify` проверяет все статы и грейды, текущий `dist/` проходит.
+- Выяснено: уже созданный персонаж в хубе сохраняет старые статы из сейва; экстремальный диагностический `HeroStatusParam` не изменил HP/FP/Stamina в хубе. Для проверки нужен новый поход/новый персонаж.
+- **Блокер выбора:** кастомный слот виден, но не выбирается. Проверены 5×3 UI, ванильная 5×2, `HeroMenuParam` 1008, клон Recluse, `PersonalScenarioParam` heroId=11 — игра оставляет Recluse. Ванильные герои выбираются и меняют статы, значит, ограничение связано с heroId > 10 / сейвом / регистрацией героя.
+- Создан `docs/NEW_CHARACTER_RESEARCH.md`: журнал экспериментов, гипотезы и план глубокого модинга (замена ванильного героя, алиас меню, save edit, DLL-хук me3, EMEVD/event flags).
+- `scripts/game-input.ps1`: добавлены клавиши `1` (смена вида) и `I`.
+- Следующий этап: отдельная сессия по разблокировке выбора героя; ближайший практичный путь — «Wylder-носитель + данные Cuervo».

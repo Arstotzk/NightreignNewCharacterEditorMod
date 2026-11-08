@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NrCore;
+using SoulsFormats;
 
 static class Program
 {
@@ -15,6 +17,8 @@ static class Program
                 "dump" => Dump(args),
                 "roundtrip" => Roundtrip(args),
                 "set-field" => SetField(args),
+                "rename-row" => RenameRow(args),
+                "clone-block" => CloneBlock(args),
                 "clone-hero" => CloneHero(args),
                 _ => UsageAndFail(),
             };
@@ -32,6 +36,8 @@ static class Program
         Console.WriteLine("  dump <paramPath> <paramdefPath> [--json <out.json>]");
         Console.WriteLine("  roundtrip <paramPath> <paramdefPath> <outPath>");
         Console.WriteLine("  set-field <paramPath> <paramdefPath> <rowId> <field> <value>");
+        Console.WriteLine("  rename-row <paramPath> <paramdefPath> <oldId> <newId>");
+        Console.WriteLine("  clone-block <paramPath> <paramdefPath> <srcFirst> <count> <dstFirst> [--set field=value]");
         Console.WriteLine("  clone-hero <paramsDir> <defsDir> --new-hero-id 11 --clone-from 1 [--name-id 288100]");
     }
 
@@ -71,6 +77,59 @@ static class Program
         cell.Value = ParamSet.ConvertValue(cell.Value, raw);
         ParamSet.Save(param, paramPath);
         Console.WriteLine($"set {field}={cell.Value} in row {rowId} ({paramPath})");
+        return 0;
+    }
+
+    static int RenameRow(string[] args)
+    {
+        if (args.Length < 5) { Usage(); return 1; }
+        string paramPath = args[1], defPath = args[2];
+        int oldId = int.Parse(args[3]);
+        int newId = int.Parse(args[4]);
+        var param = ParamSet.Load(paramPath, defPath);
+        var row = ParamSet.FindRow(param, oldId);
+        if (ParamSet.TryFindRow(param, newId, out _))
+            throw new Exception($"row {newId} already exists in {paramPath}");
+        row.ID = newId;
+        ParamSet.Save(param, paramPath);
+        Console.WriteLine($"renamed row {oldId} -> {newId} ({paramPath})");
+        return 0;
+    }
+
+    static int CloneBlock(string[] args)
+    {
+        if (args.Length < 6) { Usage(); return 1; }
+        string paramPath = args[1], defPath = args[2];
+        int srcFirst = int.Parse(args[3]);
+        int count = int.Parse(args[4]);
+        int dstFirst = int.Parse(args[5]);
+        var param = ParamSet.Load(paramPath, defPath);
+
+        var rows = new List<PARAM.Row>();
+        for (int i = 0; i < count; i++)
+        {
+            if (!ParamSet.TryFindRow(param, srcFirst + i, out var src)) continue;
+            var row = new PARAM.Row(src) { ID = dstFirst + i };
+            rows.Add(row);
+        }
+
+        for (int a = 6; a < args.Length - 1; a++)
+        {
+            if (args[a] != "--set") continue;
+            var pair = args[a + 1].Split('=', 2);
+            if (pair.Length != 2) throw new Exception("--set expects field=value");
+            foreach (var row in rows)
+            {
+                var cell = row[pair[0]] ?? throw new Exception($"field '{pair[0]}' not found");
+                cell.Value = ParamSet.ConvertValue(cell.Value, pair[1]);
+            }
+            a++;
+        }
+
+        foreach (var row in rows)
+            ParamSet.AddOrReplace(param, row);
+        ParamSet.Save(param, paramPath);
+        Console.WriteLine($"cloned {count} row(s) {srcFirst}..{srcFirst + count - 1} -> {dstFirst}..{dstFirst + count - 1} ({paramPath})");
         return 0;
     }
 

@@ -13,7 +13,7 @@ class Program
             return;
         }
         var asm = Assembly.LoadFrom(Path.GetFullPath(args[0]));
-        var types = asm.GetTypes().Where(t => t.IsPublic || t.IsNestedPublic).ToList();
+        var types = asm.GetTypes().ToList();
         Console.WriteLine("TOTAL PUBLIC TYPES: " + types.Count);
         var filter = args.Length > 1 ? args[1] : "PARAM";
         foreach (var t in types.Where(t => t.FullName.Contains(filter, StringComparison.OrdinalIgnoreCase)).OrderBy(t => t.FullName))
