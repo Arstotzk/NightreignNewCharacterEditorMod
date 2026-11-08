@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "builtAt":  "2026-11-08T08:23:56.8249769Z",
+    "builtAt":  "2026-11-08T09:32:37.3999809Z",
     "description":  "Stage 0 baseline: hero slot 11 (Cuervo) + EN/RU name, cloned from Wylder.",
     "config":  "heroes/cuervo/hero.json",
     "slot":  11,
@@ -20,7 +20,7 @@
                   {
                       "path":  "regulation.bin",
                       "size":  1976560,
-                      "sha256":  "DC74DE7344B20A8E2DCC4911132C177DFE5379B935F777D9124BD510FF11C868"
+                      "sha256":  "1FE27D456E92AD9FF28343CC8A06DC044AEBA2920B2EE1CA33C8D271822E806D"
                   }
               ]
 }
