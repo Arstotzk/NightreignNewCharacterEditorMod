@@ -314,10 +314,12 @@ powershell -ExecutionPolicy Bypass -File scripts\build-ui-overrides.ps1 -Out dis
       лежит в `USER_DATA000`; запись зашифрована (энтропия ≈8), слот привязан
       к `heroId`.
 - [ ] **D. DLL-хук me3:** расширить лимит героев / подменить загрузку данных и
-      слот сейва. **Основной оставшийся путь.** Frida-анализ: в
-      `HeroSelectDialog` выбранный индекс лежит по `+0xebc` (10 для slot 11,
-      0 для Wylder), ID текста имени — по `+0x1e04`; vtable
-      `HeroSelectDialog` = RVA `0x2c5c8d8`.
+      слот сейва. **Основной оставшийся путь.** Frida-анализ: индекс
+      `HeroSelectDialog+0xebc` — только UI, его патч выбор не меняет. Таблица
+      героев: аксессор RVA `0xe77ae0`, entry — это `HeroMenuParam`; патч
+      `entry+4` (`charaInitParamId`) 51000→50000 делает 11-ю строку Wylder.
+      Значит, хукать нужно `charaInitParamId → CharaInitParam.heroId` и
+      загрузку данных, а не индекс.
 - [ ] **E. EMEVD/event flags/`TalkParam`:** полная регистрация героя в хабе.
 
 **Готово, когда:** либо 11-й слот реально выбирается, либо работает
