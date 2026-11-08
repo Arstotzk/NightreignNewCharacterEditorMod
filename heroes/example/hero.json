@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "guid": "7ba41775-4caf-481a-9d90-b26f0f122ff2",
+  "internalName": "Example Hero",
+  "cloneFrom": "wylder",
+
+  "locales": {
+    "en": {
+      "name": "Example Hero",
+      "skillTitle": "Example Skill",
+      "skillSummary": "Replace this with your skill description.",
+      "ultimateTitle": "Example Ultimate",
+      "ultimateSummary": "Replace this with your ultimate description.",
+      "passiveTitle": "Example Passive",
+      "passiveSummary": "Replace this with your passive description.",
+      "background": "Replace this with your character background."
+    },
+    "ru": {
+      "name": "Пример героя",
+      "skillTitle": "Пример навыка",
+      "skillSummary": "Замените это описание навыка.",
+      "ultimateTitle": "Пример ультимейта",
+      "ultimateSummary": "Замените это описание ультимейта.",
+      "passiveTitle": "Пример пассивки",
+      "passiveSummary": "Замените это описание пассивки.",
+      "background": "Замените это описание предыстории."
+    }
+  }
+}
