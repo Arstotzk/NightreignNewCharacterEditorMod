@@ -1,0 +1,321 @@
+# Adding a New Hero — Modder Guide
+
+This document describes how to add your own Nightfarer to **Elden Ring: Nightreign** using the Nightreign New Character Framework.
+
+> **Status:** MVP. The framework is under active development. The config-driven builder (`NrHeroBuilder`) is the target workflow; the current manual pipeline is documented at the end.
+
+---
+
+## 1. What this mod is
+
+The mod adds **new character slots** to the character-select screen. It does **not** replace existing Nightfarers.
+
+The project has two layers:
+
+| Layer | Purpose |
+|---|---|
+| **Framework** | Tools, params, FMG merging, me3 packaging, docs |
+| **Hero pack** | Your hero: config + optional assets |
+
+You download the framework, create `heroes/<your_id>/hero.json`, run the builder, and get a ready-to-install me3 package.
+
+---
+
+## 2. Requirements
+
+- A legitimate PC copy of **ELDEN RING NIGHTREIGN**.
+- **Mod Engine 3 (me3)** — included with the framework release.
+- Optional for online-with-mods: **Seamless Co-op (Nightreign) 1.13** (Nexus mod 3). All players need the same game/mod versions.
+- Windows 10/11.
+- .NET 8/10 runtime (for the builder).
+- Game must be tested **offline only**. Online play with mods risks a ban.
+
+Do **not** redistribute game files (regulation, models, textures, text binders). The builder reads them from your own installation.
+
+---
+
+## 3. Folder layout
+
+```
+framework/
+  build/            NrHeroBuilder
+  runtime/          me3 profile
+  docs/             this guide
+heroes/
+  cuervo/           example hero
+    hero.json
+    assets/
+  your_hero/
+    hero.json
+    assets/
+```
+
+Each hero pack is isolated. You never edit framework code.
+
+You can also use a single file: `heroes/my_hero.hero.json` (assets optional).
+
+### Distribution model
+
+`regulation.bin` is a single shared file. Two independent mods that each ship their own `regulation.bin` will overwrite each other.
+
+The supported model is:
+- you share your **hero pack** (`heroes/<id>/`);
+- the player/builder merges all desired packs and builds **one** `dist/`;
+- the framework's `registry.json` prevents ID conflicts.
+
+Prebuilt packages can be distributed, but they are not stackable with other prebuilt packages without a rebuild.
+
+---
+
+## 4. Quick start
+
+### 4.1 Create a hero pack
+
+Copy `heroes/example/` to `heroes/my_hero/` and edit `hero.json`.
+
+Generate a GUID once (PowerShell):
+```powershell
+[guid]::NewGuid().ToString()
+```
+
+### 4.2 Minimal config
+
+```json
+{
+  "schemaVersion": 1,
+  "guid": "7ba41775-4caf-481a-9d90-b26f0f122ff2",
+  "internalName": "My Hero",
+  "cloneFrom": "wylder",
+  "locales": {
+    "en": { "name": "My Hero" },
+    "ru": { "name": "Мой герой" }
+  }
+}
+```
+
+This is enough for the MVP: a new slot with a new name, cloned from Wylder.
+
+There is **no `id` or `slot`** in the config. The builder assigns the next free slot automatically and stores it in `registry.json`.
+
+### 4.3 Build
+
+```powershell
+framework\build\NrHeroBuilder.exe build --game "C:\Program Files (x86)\Steam\steamapps\common\ELDEN RING NIGHTREIGN\Game" --out dist
+```
+
+Or build once as the mod author; players install the prebuilt `dist/` and never run the builder.
+
+### 4.4 Install and test
+
+1. Install the prebuilt `dist/` package into the mod folder used by your loader.
+2. Launch (MVP: offline only):
+   ```powershell
+   me3.exe launch -g nightreign --package dist
+   ```
+   Online with mods (later stage): `nrsc_launcher.exe` from Seamless Coop; all players need the same mod version.
+3. Load a save, open the character-select screen (`M` → `↓` → `F`).
+4. Your hero appears after the vanilla 10. The grid scrolls if needed.
+
+---
+
+## 5. Config reference
+
+### Top level
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `schemaVersion` | int | yes | Must be `1` |
+| `guid` | string | yes | UUID generated once; stable identity |
+| `internalName` | string | no | Debug name |
+| `cloneFrom` | string | yes | Base hero id (`wylder`, `guardian`, ...) |
+| `locales` | object | yes | Localized strings |
+| `stats` | object | no | Level 1/2/12/15 stat presets |
+| `appearance` | object | no | Armor, scale |
+| `skills` | object | no | Passive / character skill / ultimate |
+| `weapon` | object | no | Starting weapon |
+| `assets` | object | no | Portrait and icons |
+
+There is no `id` or `slot`. Slots are assigned by the builder and tracked in `registry.json`.
+
+### `locales`
+
+Keys are language codes:
+`araae, deude, engus, frafr, itait, jpnjp, korkr, polpl, porbr, rusru, spaar, spaes, thath, zhocn, zhotw`.
+
+Available strings:
+
+| Key | Used for |
+|---|---|
+| `name` | Character name |
+| `skillTitle` / `skillSummary` | Character skill |
+| `ultimateTitle` / `ultimateSummary` | Ultimate art |
+| `passiveTitle` / `passiveSummary` | Passive ability |
+| `background` | Background description |
+
+Missing translations fall back to `en`.
+
+### `stats.levels`
+
+Four entries with `level` = `1`, `2`, `12`, `15`:
+
+```json
+"stats": {
+  "levels": [
+    { "level": 1,  "vigor": 8,  "mind": 6,  "endurance": 12, "strength": 7,  "dexterity": 14, "intelligence": 4, "faith": 4, "arcane": 4 },
+    { "level": 2,  "vigor": 10, "mind": 8,  "endurance": 16, "strength": 8,  "dexterity": 18, "intelligence": 5, "faith": 5, "arcane": 5 },
+    { "level": 12, "vigor": 24, "mind": 16, "endurance": 34, "strength": 14, "dexterity": 34, "intelligence": 8, "faith": 8, "arcane": 8 },
+    { "level": 15, "vigor": 30, "mind": 20, "endurance": 42, "strength": 18, "dexterity": 42, "intelligence": 10, "faith": 10, "arcane": 10 }
+  ]
+}
+```
+
+The builder validates the total stat budget against vanilla heroes.
+
+### `appearance`
+
+```json
+"appearance": {
+  "scale": 1.0,
+  "armor": { "head": 5000000, "body": 5000100, "arms": 5000200, "legs": 5000300 }
+}
+```
+
+Use `EquipParamProtector` IDs. `-1` means empty.
+
+### `skills`
+
+```json
+"skills": {
+  "passive": "lightfoot",
+  "character": "skyward_leap",
+  "ultimate": "meteor_drop"
+}
+```
+
+Skill definitions live in framework presets or your pack. See `docs/SKILLS.md` (planned).
+
+### `weapon`
+
+```json
+"weapon": {
+  "rightHand": 3750000,
+  "leftHand": -1,
+  "art": 0
+}
+```
+
+Use `EquipParamWeapon` IDs. `art` is a `SwordArtsParam` ID or a custom skill id.
+
+### `assets`
+
+```json
+"assets": {
+  "portrait": "assets/portrait.png",
+  "iconPassive": "assets/icon_passive.png",
+  "iconSkill": "assets/icon_skill.png",
+  "iconUltimate": "assets/icon_ultimate.png"
+}
+```
+
+Image import is a later stage; for now these are ignored with a warning.
+
+---
+
+## 6. Slots and IDs
+
+Vanilla slots `1–10` are reserved:
+
+| Slot | Hero |
+|---|---|
+| 1 | Wylder |
+| 2 | Guardian |
+| 3 | Ironeye |
+| 4 | Duchess |
+| 5 | Raider |
+| 6 | Revenant |
+| 7 | Recluse |
+| 8 | Executor |
+| 9 | Scholar |
+| 10 | Undertaker |
+
+Vanilla slots `1–10` are reserved; custom heroes start at `11`.
+
+You do **not** choose a slot. The builder:
+1. looks up your `guid` in `registry.json`;
+2. reuses the assigned slot if it exists;
+3. otherwise assigns the next free slot and writes it to the registry.
+
+All internal param/text IDs are derived from that slot. Never hardcode them in your pack.
+
+If two packs somehow map to the same slot, the build fails before writing anything.
+
+---
+
+## 7. Testing checklist
+
+- [ ] Game boots offline with the package.
+- [ ] Character-select screen shows the new slot.
+- [ ] Name and descriptions are correct.
+- [ ] Stats match the config.
+- [ ] Selecting the hero loads the hub.
+- [ ] Starting an expedition works.
+- [ ] Save/restart keeps the hero.
+- [ ] Removing the mod does not corrupt the save (test on a copy).
+
+Use a separate save file:
+
+```powershell
+me3.exe launch -g nightreign --package dist --savefile NR0000_test.sl2
+```
+
+---
+
+## 8. Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| Game crashes on boot | Invalid `regulation.bin`; rebuild with the framework |
+| Hero not visible | Slot beyond UI scroll; scroll the grid; check `slot` |
+| Name shows as numbers/empty | Missing FMG entry or wrong `characterNameId` |
+| Wrong portrait | Portrait IDs ignored or asset missing |
+| Stats unchanged | `stats.levels` not applied or invalid |
+| Save won't load after removing mod | Custom hero was selected; restore backup |
+
+Always keep a save backup before testing.
+
+---
+
+## 9. Current MVP workflow (manual)
+
+Until `NrHeroBuilder` is packaged:
+
+1. Extract params:
+   ```powershell
+   NrRegTool extract "<Game>\regulation.bin" research\sf\params
+   ```
+2. Copy to work dir.
+3. Clone hero:
+   ```powershell
+   NrParamTool clone-hero research\sf\work tools\Smithbox\Assets\PARAM\NR\Defs --new-hero-id 11 --clone-from 1 --name-id 288100
+   ```
+4. Build regulation:
+   ```powershell
+   NrRegTool apply "<Game>\regulation.bin" research\sf\work mod\hero11\regulation.bin zstd
+   ```
+5. Add FMG name (see `docs/ARCHITECTURE.md`).
+6. Launch:
+   ```powershell
+   tools\me3\bin\me3.exe launch -g nightreign --package mod\hero11
+   ```
+
+This manual path is what the builder will automate.
+
+---
+
+## 10. Legal and safety
+
+- Own the game and any DLC you port assets from.
+- Do not distribute extracted game files.
+- Use offline mode only.
+- Keep save backups.
+- Follow the Nexus/modding community rules for asset reuse.

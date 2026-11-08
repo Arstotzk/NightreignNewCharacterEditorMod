@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nightreign New Character Hero Pack",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schemaVersion", "guid", "cloneFrom", "locales"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "guid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "internalName": { "type": "string" },
+    "cloneFrom": {
+      "type": "string",
+      "enum": ["wylder", "guardian", "ironeye", "duchess", "raider", "revenant", "recluse", "executor", "scholar", "undertaker"]
+    },
+    "locales": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": ["araae", "deude", "engus", "frafr", "itait", "jpnjp", "korkr", "polpl", "porbr", "rusru", "spaar", "spaes", "thath", "zhocn", "zhotw"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "skillTitle": { "type": "string" },
+          "skillSummary": { "type": "string" },
+          "ultimateTitle": { "type": "string" },
+          "ultimateSummary": { "type": "string" },
+          "passiveTitle": { "type": "string" },
+          "passiveSummary": { "type": "string" },
+          "background": { "type": "string" }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "levels": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["level", "vigor", "mind", "endurance", "strength", "dexterity", "intelligence", "faith", "arcane"],
+            "properties": {
+              "level": { "type": "integer", "enum": [1, 2, 12, 15] },
+              "vigor": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "mind": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "endurance": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "strength": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "dexterity": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "intelligence": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "faith": { "type": "integer", "minimum": 1, "maximum": 99 },
+              "arcane": { "type": "integer", "minimum": 1, "maximum": 99 }
+            }
+          }
+        }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "scale": { "type": "number", "minimum": 0.5, "maximum": 2.0 },
+        "bodyType": { "type": "string", "enum": ["male", "female"] },
+        "hideHelmet": { "type": "boolean" },
+        "source": {
+          "type": "object",
+          "properties": {
+            "head": { "type": "string" },
+            "body": { "type": "string" },
+            "arms": { "type": "string" },
+            "legs": { "type": "string" }
+          }
+        },
+        "armor": {
+          "type": "object",
+          "properties": {
+            "head": { "type": "integer" },
+            "body": { "type": "integer" },
+            "arms": { "type": "integer" },
+            "legs": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "skills": {
+      "type": "object",
+      "properties": {
+        "passive": { "type": "string" },
+        "character": { "type": "string" },
+        "ultimate": { "type": "string" }
+      }
+    },
+    "weapon": {
+      "type": "object",
+      "properties": {
+        "source": { "type": "string" },
+        "rightHand": { "type": "integer" },
+        "leftHand": { "type": "integer" },
+        "art": { "type": "integer" }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "properties": {
+        "portrait": { "type": "string" },
+        "iconPassive": { "type": "string" },
+        "iconSkill": { "type": "string" },
+        "iconUltimate": { "type": "string" }
+      }
+    }
+  }
+}
