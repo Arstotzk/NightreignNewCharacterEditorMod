@@ -19,7 +19,8 @@
       "type": "object",
       "minProperties": 1,
       "propertyNames": {
-        "enum": ["araae", "deude", "engus", "frafr", "itait", "jpnjp", "korkr", "polpl", "porbr", "rusru", "spaar", "spaes", "thath", "zhocn", "zhotw"]
+        "enum": ["en", "ru", "de", "fr", "it", "ja", "jp", "ko", "pl", "pt", "es", "th", "zh", "ar",
+                 "araae", "deude", "engus", "frafr", "itait", "jpnjp", "korkr", "polpl", "porbr", "rusru", "spaar", "spaes", "thath", "zhocn", "zhotw"]
       },
       "additionalProperties": {
         "type": "object",

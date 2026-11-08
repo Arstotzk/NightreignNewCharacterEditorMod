@@ -86,17 +86,32 @@ agent.md                 живой контекст проекта
 
 ## 2. Этапы
 
-### Этап 0 — Стабилизация MVP (сейчас)
+### Этап 0 — Стабилизация MVP (выполнено 2026-11-08)
 **Цель:** зафиксировать рабочий пайплайн и убрать хардкод.
 
 Задачи:
-- [ ] Вынести общую логику из `NrParamTool`/`NrRegTool`/`NrArchiveTool`/`FmgTool` в `NrCore`.
-- [ ] Убрать абсолютные пути из кода; все пути — через аргументы/конфиг.
-- [ ] Зафиксировать версию игры и `regulation`: 1.03.3 / калибровка 1.03.5.
-- [ ] Проверить сборку «с нуля» на чистой копии `regulation.bin`.
-- [ ] Сохранить текущий рабочий результат как `baseline` (герой 11 + имя).
+- [x] Вынести общую логику из `NrParamTool`/`NrRegTool`/`NrArchiveTool`/`FmgTool` в `NrCore`.
+- [x] Убрать абсолютные пути из кода; все пути — через аргументы/конфиг.
+- [x] Зафиксировать версию игры и `regulation`: 1.03.3 / калибровка 1.03.5.
+- [x] Проверить сборку «с нуля» на чистой копии `regulation.bin`.
+- [x] Сохранить текущий рабочий результат как `baseline` (герой 11 + имя).
+
+**Результат:**
+- `src/NrCore` — общая библиотека: params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, конфиг героя, clone, build, verify.
+- `src/NrHeroBuilder` — CLI `build` / `verify` / `version` / `list-packs`.
+- `framework/vendor/versions.json` — поддерживаемая версия игры и SHA-256 ванильного `regulation.bin`.
+- `scripts/build-hero.ps1` — один скрипт: читает `hero.json`, собирает `regulation.bin` + FMG имени.
+- `scripts/build-baseline.ps1` — собирает и проверяет baseline, пишет `baseline/manifest.json`.
+- Проверено: параметры собранного пакета **побайтово совпадают** с прежним ручным `mod/hero11name`; имена EN/RU присутствуют в обоих FMG.
 
 **Готово, когда:** один скрипт собирает текущего героя 11 из конфига без ручных команд.
+
+**Как проверить:**
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
+src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
+  --config heroes\cuervo\hero.json --package mod\baseline --slot 11 --name-id 288100
+```
 
 ---
 

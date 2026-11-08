@@ -100,10 +100,13 @@ There is **no `id` or `slot`** in the config. The builder assigns the next free 
 ### 4.3 Build
 
 ```powershell
-framework\build\NrHeroBuilder.exe build --game "C:\Program Files (x86)\Steam\steamapps\common\ELDEN RING NIGHTREIGN\Game" --out dist
+powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
+  -Config heroes\my_hero\hero.json -Out mod\my_hero
 ```
 
-Or build once as the mod author; players install the prebuilt `dist/` and never run the builder.
+The builder finds the game through `--game`, `NIGHTREIGN_GAME_DIR`, or the
+Steam library. Or build once as the mod author; players install the prebuilt
+`dist/` and never run the builder.
 
 ### 4.4 Install and test
 
@@ -139,8 +142,10 @@ There is no `id` or `slot`. Slots are assigned by the builder and tracked in `re
 
 ### `locales`
 
-Keys are language codes:
-`araae, deude, engus, frafr, itait, jpnjp, korkr, polpl, porbr, rusru, spaar, spaes, thath, zhocn, zhotw`.
+Keys may be short codes (`en, ru, de, fr, it, ja, ko, pl, pt, es, th, zh, ar`)
+or game folder codes (`engus, rusru, deude, frafr, itait, jpnjp, korkr, polpl,
+porbr, spaar, spaes, thath, zhocn, zhotw`). The builder maps short codes to the
+game folders automatically.
 
 Available strings:
 
@@ -285,30 +290,43 @@ Always keep a save backup before testing.
 
 ---
 
-## 9. Current MVP workflow (manual)
+## 9. Current workflow (Stage 0)
 
-Until `NrHeroBuilder` is packaged:
+The Stage 0 builder reads one hero config and produces a ready me3 package:
 
-1. Extract params:
-   ```powershell
-   NrRegTool extract "<Game>\regulation.bin" research\sf\params
-   ```
-2. Copy to work dir.
-3. Clone hero:
-   ```powershell
-   NrParamTool clone-hero research\sf\work tools\Smithbox\Assets\PARAM\NR\Defs --new-hero-id 11 --clone-from 1 --name-id 288100
-   ```
-4. Build regulation:
-   ```powershell
-   NrRegTool apply "<Game>\regulation.bin" research\sf\work mod\hero11\regulation.bin zstd
-   ```
-5. Add FMG name (see `docs/ARCHITECTURE.md`).
-6. Launch:
-   ```powershell
-   tools\me3\bin\me3.exe launch -g nightreign --package mod\hero11
-   ```
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
+  -Config heroes\cuervo\hero.json -Out mod\cuervo
+```
 
-This manual path is what the builder will automate.
+It builds:
+
+- `mod\cuervo\regulation.bin` — hero slot cloned from `cloneFrom`;
+- `mod\cuervo\msg\<lang>\menu_dlc01.msgbnd.dcx` — the character name for every
+  language in `hero.json`.
+
+Verify the package:
+
+```powershell
+src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
+  --config heroes\cuervo\hero.json --package mod\cuervo --slot 11 --name-id 288100
+```
+
+Reproduce the known-good baseline:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
+```
+
+Stage 0 limitations:
+
+- the slot is explicit (`--slot`, default `11`); `registry.json` and multiple
+  heroes arrive in Stage 1;
+- only the character name is written to FMG; other localized strings are Stage 1;
+- stats, skills, armor, weapons and assets are validated but not applied yet.
+
+The old manual `NrRegTool`/`NrParamTool`/`FmgTool` pipeline still works and is
+kept for debugging.
 
 ---
 

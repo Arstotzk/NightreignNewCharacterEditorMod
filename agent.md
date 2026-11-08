@@ -49,7 +49,9 @@
 - Найден и описан мод для будущих онлайн-тестов: **Seamless Co-op (Nightreign) 1.13** (Nexus mod 3), совместим с 1.03.3; не подключается к официальным серверам, отдельные сейвы, EAC не запускается. См. `docs/ONLINE.md`.
 - Скачивание Seamless Coop требует аккаунта Nexus; архив нужно положить в `tools/downloads/`.
 - Sekiro будет установлен для Mist Raven; ER + DLC — для брони и оружия. Двойной прыжок — DLL-плагин.
-- Следующий этап: framework-рефакторинг, builder с GUID/registry, предсобранный `dist/`, затем UI-скроллбар и статы.
+- **Этап 0 выполнен (2026-11-08):** общая логика вынесена в `src/NrCore`; `NrHeroBuilder` собирает пакет из `hero.json`; абсолютные пути убраны; версия зафиксирована в `framework/vendor/versions.json`; baseline воспроизводится `scripts/build-baseline.ps1` и проверяется `NrHeroBuilder verify`.
+- **Проверка Stage 0:** параметры собранного `mod/baseline` побайтово совпадают с прежним ручным `mod/hero11name`; имена EN/RU присутствуют в `CL_MenuText.fmg` и `CL_MenuText_dlc01.fmg`.
+- Следующий этап: **Этап 1** — `registry.json`, GUID → слот, мультигерой, полная локализация, `build --game --out`.
 - Сетка выбора поддерживает больше 10 героев: при 11 героях появляется прокрутка/вторая страница; 11-й слот доступен стрелками.
 - Подготовлен план развития и документация: `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/ADDING_A_HERO.md`, `docs/hero.schema.json`.
 - Создан черновой конфиг героя: `heroes/cuervo/hero.json`.
@@ -74,6 +76,8 @@
 | NrRegTool | прототип | `src/NrRegTool` | decrypt/encrypt `regulation.bin` через `SFUtil`, extract/apply параметров |
 | NrArchiveTool | прототип | `src/NrArchiveTool` | чтение/извлечение файлов из BHD/BHDT через `BinderArchive` + NR-словарь |
 | FmgTool | прототип | `src/FmgTool` | чтение/правка/добавление записей FMG |
+| NrCore | Stage 0 | `src/NrCore` | общая библиотека: params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, конфиг, clone/build/verify |
+| NrHeroBuilder | Stage 0 | `src/NrHeroBuilder` | CLI `build` / `verify` / `version` / `list-packs` |
 | .NET SDK | 10.0.301 | система | сборка утилиты |
 | Python | 3.12.10 | система | вспомогательные скрипты |
 | Node.js | установлен | система | вспомогательные скрипты |
@@ -224,24 +228,31 @@ ID строк: `1000..1007` для героев 1–8, `2008..2009` для ге�
   → me3 launch (offline)
 ```
 
-### Команды
+### Команды (Stage 0, основной путь)
 ```powershell
-# распаковка параметров (SFUtil, без Witchy)
+# один скрипт: читает heroes/cuervo/hero.json, собирает regulation.bin + FMG имени
+powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
+  -Config heroes\cuervo\hero.json -Out mod\cuervo
+
+# проверка пакета (строки героя + имена EN/RU)
+src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
+  --config heroes\cuervo\hero.json --package mod\cuervo --slot 11 --name-id 288100
+
+# воспроизвести и проверить baseline
+powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
+
+# запуск (офлайн)
+tools\me3\bin\me3.exe launch -g nightreign --package mod\cuervo
+```
+
+Ручной путь (`NrRegTool`/`NrParamTool`/`FmgTool`) сохранён для отладки:
+```powershell
 src\NrRegTool\bin\Release\net10.0\NrRegTool.exe extract `
   research\vanilla\regulation.bin research\sf\params
-
-# клонирование героя 1 в героя 11
 src\NrParamTool\bin\Release\net10.0\NrParamTool.exe clone-hero `
-  research\sf\work `
-  tools\Smithbox\Assets\PARAM\NR\Defs `
-  --new-hero-id 11 --clone-from 1
-
-# сборка regulation.bin
+  research\sf\work tools\Smithbox\Assets\PARAM\NR\Defs --new-hero-id 11 --clone-from 1
 src\NrRegTool\bin\Release\net10.0\NrRegTool.exe apply `
   research\vanilla\regulation.bin research\sf\work mod\hero11\regulation.bin zstd
-
-# запуск
-tools\me3\bin\me3.exe launch -g nightreign --package mod\hero11
 ```
 
 ### Тексты (FMG) и loose-override
@@ -323,7 +334,7 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 
 | Этап | Суть | Статус |
 |---|---|---|
-| 0 | Стабилизация MVP, вынос логики в `NrCore` | следующая сессия |
+| 0 | Стабилизация MVP, вынос логики в `NrCore` | ✅ выполнено 2026-11-08 |
 | 1 | Config-driven builder, hero packs, мультигерой | следующая сессия |
 | 1.5 | UI: третья строка / визуальный скроллбар / сортировка | исследование |
 | 2 | Уникальные статы (Dex/End), баланс | запланировано |
@@ -376,4 +387,9 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 - Добавлен `NrArchiveTool` (BHD/BHDT через `BinderArchive` + NR-словарь) и `FmgTool`.
 - Найден текст имени: `msg/<lang>/menu_dlc01.msgbnd.dcx` → `CL_MenuText.fmg` / `CL_MenuText_dlc01.fmg`.
 - Добавлен FMG ID `288100`, `HeroParam.characterNameId=288100`; в игре отображается «Новый герой». Loose-override через me3 работает.
-- Следующие шаги: портрет, статы, скиллы, модель; проверка выбора через отдельный сейв.
+- **Этап 0 завершён:** создан `src/NrCore` (params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, конфиг, clone/build/verify); все прототипы переведены на него.
+- Создан `src/NrHeroBuilder` с командами `build`, `verify`, `version`, `list-packs`; `build` читает `hero.json` и собирает `regulation.bin` + имена EN/RU.
+- Абсолютные пути удалены из кода; добавлены `framework/vendor/versions.json` (1.03.3 / 1.03.5, SHA-256 ванильного regulation) и авто-поиск игры через `--game`/`NIGHTREIGN_GAME_DIR`/Steam.
+- Собран `mod/baseline`; `NrHeroBuilder verify` подтвердил все строки героя и имена. Параметры побайтово совпадают с `mod/hero11name`.
+- Добавлены `scripts/build-hero.ps1`, `scripts/build-baseline.ps1`, `baseline/manifest.json`; решение `NrFramework.slnx`.
+- Следующий этап: **Этап 1** — `registry.json`, GUID → слот, мультигерой, полная локализация, `build --game --out`.
