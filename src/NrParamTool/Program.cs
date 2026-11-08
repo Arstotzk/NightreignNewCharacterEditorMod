@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -8,8 +9,6 @@ using SoulsFormats;
 
 static class Program
 {
-    const string DefRootDefault = @"D:\OtherProjects\NightreignNewCharacterEditorMod\tools\Smithbox\Assets\PARAM\NR\Defs";
-
     static int Main(string[] args)
     {
         try
@@ -18,8 +17,9 @@ static class Program
             switch (args[0])
             {
                 case "dump": return Dump(args);
-                case "clone-hero": return CloneHero(args);
                 case "roundtrip": return Roundtrip(args);
+                case "set-field": return SetField(args);
+                case "clone-hero": return CloneHero(args);
                 default: Usage(); return 1;
             }
         }
@@ -35,12 +35,13 @@ static class Program
         Console.WriteLine("NrParamTool commands:");
         Console.WriteLine("  dump <paramPath> <paramdefPath> [--json <out.json>]");
         Console.WriteLine("  roundtrip <paramPath> <paramdefPath> <outPath>");
-        Console.WriteLine("  clone-hero <paramsDir> <defsDir> --new-hero-id 11 --clone-from 1");
+        Console.WriteLine("  set-field <paramPath> <paramdefPath> <rowId> <field> <value>");
+        Console.WriteLine("  clone-hero <paramsDir> <defsDir> --new-hero-id 11 --clone-from 1 [--name-id 288100]");
     }
 
     static PARAM Load(string paramPath, string defPath)
     {
-        PARAM param = PARAM.Read(paramPath);
+        var param = PARAM.Read(paramPath);
         if (defPath != null && File.Exists(defPath))
         {
             var def = PARAMDEF.XmlDeserialize(defPath, false);
@@ -88,6 +89,38 @@ static class Program
         return 0;
     }
 
+    static int SetField(string[] args)
+    {
+        if (args.Length < 6) { Usage(); return 1; }
+        string paramPath = args[1], defPath = args[2];
+        int rowId = int.Parse(args[3]);
+        string field = args[4];
+        string raw = args[5];
+        var p = Load(paramPath, defPath);
+        var row = FindRow(p, rowId);
+        var cell = row[field] ?? throw new Exception($"field '{field}' not found");
+        cell.Value = ConvertValue(cell.Value, raw);
+        Save(p, paramPath);
+        Console.WriteLine($"set {field}={cell.Value} in row {rowId} ({paramPath})");
+        return 0;
+    }
+
+    static object ConvertValue(object current, string raw) => current switch
+    {
+        byte _ => byte.Parse(raw),
+        sbyte _ => sbyte.Parse(raw),
+        short _ => short.Parse(raw),
+        ushort _ => ushort.Parse(raw),
+        int _ => int.Parse(raw),
+        uint _ => uint.Parse(raw),
+        long _ => long.Parse(raw),
+        ulong _ => ulong.Parse(raw),
+        float _ => float.Parse(raw, CultureInfo.InvariantCulture),
+        double _ => double.Parse(raw, CultureInfo.InvariantCulture),
+        bool _ => bool.Parse(raw),
+        _ => raw,
+    };
+
     static int CloneHero(string[] args)
     {
         if (args.Length < 3) { Usage(); return 1; }
@@ -95,8 +128,9 @@ static class Program
         string defsDir = args[2];
         int newHero = GetIntArg(args, "--new-hero-id", 11);
         int fromHero = GetIntArg(args, "--clone-from", 1);
-        int fromMenuId = 1000 * ((fromHero - 1) / 8 + 1) + (fromHero - 1); // 1000/2008 style page ids
-        int newMenuId = 2000 + (newHero - 1); // 2010 for hero 11 (page 2, continuing index)
+        int? nameId = GetNullableIntArg(args, "--name-id");
+        int fromMenuId = 1000 * ((fromHero - 1) / 8 + 1) + (fromHero - 1);
+        int newMenuId = 1000 * ((newHero - 1) / 8 + 1) + (newHero - 1);
         int fromCharaId = 50000 + (fromHero - 1) * 100;
         int newCharaId = 50000 + (newHero - 1) * 100;
         int fromMenuCharaId = 30000 + (fromHero - 1) * 100;
@@ -112,18 +146,18 @@ static class Program
         Console.WriteLine($"  CharaInitParam ID {fromCharaId} -> {newCharaId}; menu variant {fromMenuCharaId} -> {newMenuCharaId}");
         Console.WriteLine($"  HeroStatusParam IDs {fromStatusId}..{fromStatusId + 3} -> {newStatusId}..{newStatusId + 3}");
         Console.WriteLine($"  HeroOperationExplanationParam IDs {fromExplId}..{fromExplId + 2} -> {newExplId}..{newExplId + 2}");
+        if (nameId.HasValue) Console.WriteLine($"  characterNameId -> {nameId.Value}");
 
-        // --- HeroParam ---
         EditParam(paramsDir, defsDir, "HeroParam", p =>
         {
             var src = FindRow(p, fromHero);
             var row = new PARAM.Row(src) { ID = newHero };
             Set(row, "unknown_2", newHero);
             Set(row, "heroStatusParamId", newStatusId);
+            if (nameId.HasValue) Set(row, "characterNameId", nameId.Value);
             AddOrReplace(p, row);
         });
 
-        // --- HeroMenuParam ---
         EditParam(paramsDir, defsDir, "HeroMenuParam", p =>
         {
             var src = FindRow(p, fromMenuId);
@@ -132,7 +166,6 @@ static class Program
             AddOrReplace(p, row);
         });
 
-        // --- CharaInitParam (both the player row and the menu/character-select row) ---
         EditParam(paramsDir, defsDir, "CharaInitParam", p =>
         {
             var src = FindRow(p, fromCharaId);
@@ -146,7 +179,6 @@ static class Program
             AddOrReplace(p, row2);
         });
 
-        // --- HeroStatusParam: 4 level presets ---
         EditParam(paramsDir, defsDir, "HeroStatusParam", p =>
         {
             for (int i = 0; i < 4; i++)
@@ -157,7 +189,6 @@ static class Program
             }
         });
 
-        // --- HeroOperationExplanationParam: passive / skill / ultimate ---
         EditParam(paramsDir, defsDir, "HeroOperationExplanationParam", p =>
         {
             for (int i = 0; i < 3; i++)
@@ -210,6 +241,12 @@ static class Program
         return i >= 0 && i + 1 < args.Length ? int.Parse(args[i + 1]) : def;
     }
 
+    static int? GetNullableIntArg(string[] args, string name)
+    {
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? int.Parse(args[i + 1]) : (int?)null;
+    }
+
     static object Simplify(object v)
     {
         if (v == null) return null;
@@ -222,6 +259,6 @@ static class Program
         }
         return v.ToString();
     }
+
     static object SimplifyPrimitive(object v) => v is byte || v is sbyte || v is short || v is ushort || v is int || v is uint || v is long || v is ulong || v is float || v is double || v is bool || v is string ? v : v?.ToString();
 }
-
