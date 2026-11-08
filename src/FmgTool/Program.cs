@@ -10,7 +10,7 @@ static class Program
     {
         try
         {
-            if (args.Length < 3)
+            if (args.Length < 2)
             {
                 Usage();
                 return 1;
