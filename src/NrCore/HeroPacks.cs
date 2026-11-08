@@ -24,5 +24,18 @@ namespace NrCore
             foreach (var file in Directory.GetFiles(heroesDir, "*.hero.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                 yield return Path.GetFullPath(file);
         }
+
+        public static string PackName(string configPath)
+        {
+            var full = Path.GetFullPath(configPath);
+            var fileName = Path.GetFileName(full);
+            if (string.Equals(fileName, "hero.json", StringComparison.OrdinalIgnoreCase))
+                return Path.GetFileName(Path.GetDirectoryName(full));
+
+            var name = Path.GetFileNameWithoutExtension(full);
+            return name.EndsWith(".hero", StringComparison.OrdinalIgnoreCase)
+                ? name.Substring(0, name.Length - ".hero".Length)
+                : name;
+        }
     }
 }

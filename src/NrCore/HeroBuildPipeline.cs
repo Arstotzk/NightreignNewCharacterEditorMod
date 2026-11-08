@@ -2,45 +2,79 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SoulsFormats;
 
 namespace NrCore
 {
     public sealed class BuildOptions
     {
+        /// <summary>Single-pack mode: path to hero.json or a pack directory.</summary>
         public string ConfigPath { get; set; }
+
+        /// <summary>Multi-pack mode: directory that contains hero packs (default: repo/heroes).</summary>
+        public string HeroesDir { get; set; }
+
+        /// <summary>Registry path (default: repo/build/registry.json).</summary>
+        public string RegistryPath { get; set; }
+
         public string GameDir { get; set; }
         public string VanillaRegulation { get; set; }
         public string OutDir { get; set; } = "dist";
         public string ParamdefsDir { get; set; }
         public string DictionaryPath { get; set; }
-        public int Slot { get; set; } = HeroIds.FirstCustomSlot;
-        public int? NameId { get; set; } = 288100;
+
+        /// <summary>Legacy single-pack override. When set, registry is bypassed.</summary>
+        public int? Slot { get; set; }
+
+        /// <summary>Legacy single-pack name-id override. When set, only the name is written.</summary>
+        public int? NameId { get; set; }
+
         public bool IncludeMessages { get; set; } = true;
         public bool CleanOut { get; set; } = true;
         public bool ApplyStats { get; set; }
+        public bool GenerateRuntimeFiles { get; set; } = true;
+
+        /// <summary>Languages to build. Null means all 15 game languages.</summary>
         public IReadOnlyList<string> Languages { get; set; }
+
         public string ReportPath { get; set; }
+    }
+
+    public sealed class HeroBuildInfo
+    {
+        public string Pack { get; set; }
+        public string Config { get; set; }
+        public string Guid { get; set; }
+        public int Slot { get; set; }
+        public string CloneFrom { get; set; }
+        public string TextMode { get; set; }
+        public Dictionary<string, int> Ids { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+        public List<string> Warnings { get; } = new List<string>();
     }
 
     public sealed class BuildReport
     {
-        public string Config { get; set; }
+        public int SchemaVersion { get; set; } = 1;
+        public string BuiltAt { get; set; }
         public string OutDir { get; set; }
-        public string GameDir { get; set; }
+        public string RegistryPath { get; set; }
         public string VanillaRegulation { get; set; }
+        public string GameDir { get; set; }
         public string GameVersion { get; set; }
         public bool GameVersionSupported { get; set; }
-        public int Slot { get; set; }
-        public int NameId { get; set; }
-        public Dictionary<string, int> Ids { get; set; } = new Dictionary<string, int>();
         public string Regulation { get; set; }
         public string ReportPath { get; set; }
+        public List<string> Languages { get; } = new List<string>();
+        public List<HeroBuildInfo> Heroes { get; } = new List<HeroBuildInfo>();
         public List<string> MessageBinders { get; } = new List<string>();
         public List<string> Warnings { get; } = new List<string>();
         public List<string> Errors { get; } = new List<string>();
 
+        [JsonIgnore]
         public bool Success => Errors.Count == 0;
 
         public void Save(string path)
@@ -48,7 +82,7 @@ namespace NrCore
             var json = JsonSerializer.Serialize(this, new JsonSerializerOptions
             {
                 WriteIndented = true,
-                DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             });
             var parent = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
@@ -67,8 +101,7 @@ namespace NrCore
     }
 
     /// <summary>
-    /// Stage 0 pipeline: one hero config -> regulation.bin + name FMG binders.
-    /// Registry/multi-hero support is added in Stage 1.
+    /// Config-driven builder: hero packs -> one regulation.bin + FMG binders for all languages.
     /// </summary>
     public static class HeroBuildPipeline
     {
@@ -76,42 +109,52 @@ namespace NrCore
         public const string MenuTextFmg = "CL_MenuText.fmg";
         public const string MenuTextDlcFmg = "CL_MenuText_dlc01.fmg";
 
+        public static readonly IReadOnlyList<string> AllGameLanguages = new[]
+        {
+            "araae", "deude", "engus", "frafr", "itait", "jpnjp", "korkr",
+            "polpl", "porbr", "rusru", "spaar", "spaes", "thath", "zhocn", "zhotw",
+        };
+
+        static readonly TextField[] TextFields =
+        {
+            new TextField("characterNameId", 0, "name", l => l?.Name),
+            new TextField("characterSkillTitleId", 1, "skillTitle", l => l?.SkillTitle),
+            new TextField("characterSkillSummaryId", 2, "skillSummary", l => l?.SkillSummary),
+            new TextField("ultimateArtTitleId", 3, "ultimateTitle", l => l?.UltimateTitle),
+            new TextField("ultimateArtSummaryId", 4, "ultimateSummary", l => l?.UltimateSummary),
+            new TextField("passiveAbilityTitleId", 5, "passiveTitle", l => l?.PassiveTitle),
+            new TextField("passiveAbilitySummaryId", 6, "passiveSummary", l => l?.PassiveSummary),
+            new TextField("backgroundDescriptionId", 7, "background", l => l?.Background),
+        };
+
+        sealed class Pack
+        {
+            public string Path;
+            public string Name;
+            public HeroConfig Config;
+            public HeroIds Ids;
+            public int NameId;
+            public bool UseTextBase;
+            public List<string> Warnings { get; } = new List<string>();
+        }
+
         public static BuildReport Build(BuildOptions options)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
-            if (string.IsNullOrWhiteSpace(options.ConfigPath))
-                throw new ArgumentException("config path is required");
-
             OodleSupport.Ensure();
 
-            var config = HeroConfig.Load(options.ConfigPath);
-            var (configErrors, configWarnings) = config.Validate();
-            if (configErrors.Count > 0)
-                throw new HeroBuildException("invalid hero config", configErrors);
-
+            var root = RepoLayout.FindRoot();
             options.OutDir = Path.GetFullPath(options.OutDir);
             var report = new BuildReport
             {
-                Config = config.ConfigPath,
+                BuiltAt = DateTime.UtcNow.ToString("o"),
                 OutDir = options.OutDir,
-                Slot = options.Slot,
             };
-            report.Warnings.AddRange(configWarnings);
-            AddIgnoredFieldWarnings(config, report);
 
-            var ids = new HeroIds(options.Slot);
-            int nameId = options.NameId ?? ids.TextBase;
-            report.NameId = nameId;
-            report.Ids = new Dictionary<string, int>
-            {
-                ["heroParam"] = ids.HeroParam,
-                ["heroMenuParam"] = ids.HeroMenuParam,
-                ["charaInitPlayer"] = ids.CharaInitPlayer,
-                ["charaInitMenu"] = ids.CharaInitMenu,
-                ["heroStatusBase"] = ids.HeroStatusBase,
-                ["heroOperationBase"] = ids.HeroOperationBase,
-                ["textBase"] = ids.TextBase,
-            };
+            var packs = LoadPacks(options, report);
+            var registry = ResolveRegistry(options, packs, report);
+            if (registry != null) report.RegistryPath = registry.Path;
+            ResolveSlots(options, packs, registry, report);
 
             var gameDir = GameLocator.Find(options.GameDir);
             report.GameDir = gameDir;
@@ -130,49 +173,232 @@ namespace NrCore
             CheckVanillaRegulation(vanilla, versions, report);
 
             var defsDir = RepoLayout.FindParamdefs(options.ParamdefsDir);
-            var fromHero = HeroCatalog.ResolveVanillaId(config.CloneFrom);
+            var languages = ResolveLanguages(options, report);
+            FillNames(packs, languages, report);
 
-            var tempRoot = Path.Combine(Path.GetTempPath(), "NrHeroBuilder", config.Guid);
-            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            var tempRoot = Path.Combine(Path.GetTempPath(), "NrHeroBuilder", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempRoot);
-
             try
             {
                 var paramsDir = Path.Combine(tempRoot, "params");
                 Regulation.Extract(vanilla, paramsDir);
 
-                HeroCloner.Clone(paramsDir, defsDir, new CloneHeroOptions
-                {
-                    NewSlot = options.Slot,
-                    FromHero = fromHero,
-                    NameId = nameId,
-                });
+                CheckParamIdConflicts(paramsDir, defsDir, packs, report);
 
-                if (options.ApplyStats && config.Stats?.Levels?.Count == 4)
-                    ApplyStats(paramsDir, defsDir, ids, config.Stats);
-                else if (config.Stats?.Levels?.Count > 0)
-                    report.Warnings.Add("stats.levels is present but not applied in Stage 0; stats are applied in Stage 2.");
+                // Reserve slots before writing output. Slots are never reused, even if a later step fails.
+                if (registry != null) registry.SaveAs(registry.Path);
 
                 if (options.CleanOut && Directory.Exists(options.OutDir))
                     Directory.Delete(options.OutDir, true);
                 Directory.CreateDirectory(options.OutDir);
+
+                foreach (var pack in packs)
+                {
+                    HeroCloner.Clone(paramsDir, defsDir, new CloneHeroOptions
+                    {
+                        NewSlot = pack.Ids.Slot,
+                        FromHero = HeroCatalog.ResolveVanillaId(pack.Config.CloneFrom),
+                        NameId = pack.NameId,
+                        OverwriteExisting = false,
+                    });
+
+                    if (pack.UseTextBase)
+                        ApplyTextIds(paramsDir, defsDir, pack.Ids);
+
+                    if (options.ApplyStats && pack.Config.Stats?.Levels?.Count == 4)
+                        ApplyStats(paramsDir, defsDir, pack.Ids, pack.Config.Stats);
+                }
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
                 report.Regulation = regulationOut;
 
                 if (options.IncludeMessages)
-                    BuildMessages(config, options, nameId, gameDir, tempRoot, report);
+                    BuildMessages(packs, languages, options, gameDir, tempRoot, report);
+
+                if (options.GenerateRuntimeFiles)
+                    GenerateRuntimeFiles(report, languages, versions);
             }
             finally
             {
                 try { Directory.Delete(tempRoot, true); } catch { /* best effort */ }
             }
 
-            report.ReportPath = options.ReportPath ??
-                Path.GetFullPath(options.OutDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".build-report.json";
+            report.ReportPath = options.ReportPath ?? Path.Combine(root, "build", "report.json");
             report.Save(report.ReportPath);
             return report;
+        }
+
+        static List<Pack> LoadPacks(BuildOptions options, BuildReport report)
+        {
+            var paths = new List<string>();
+            if (!string.IsNullOrWhiteSpace(options.ConfigPath))
+            {
+                var path = Path.GetFullPath(options.ConfigPath);
+                if (Directory.Exists(path)) path = Path.Combine(path, "hero.json");
+                paths.Add(path);
+            }
+            else
+            {
+                var heroesDir = options.HeroesDir ?? Path.Combine(RepoLayout.FindRoot(), "heroes");
+                paths.AddRange(HeroPacks.Find(heroesDir));
+            }
+
+            if (paths.Count == 0)
+                throw new HeroBuildException("no hero packs found",
+                    new[] { "Add heroes/<name>/hero.json or heroes/<name>.hero.json, or pass --config." });
+
+            var packs = new List<Pack>();
+            var errors = new List<string>();
+            foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var config = HeroConfig.Load(path);
+                    var (configErrors, configWarnings) = config.Validate();
+                    if (configErrors.Count > 0)
+                    {
+                        errors.AddRange(configErrors.Select(e => $"{path}: {e}"));
+                        continue;
+                    }
+                    var pack = new Pack
+                    {
+                        Path = path,
+                        Name = HeroPacks.PackName(path),
+                        Config = config,
+                    };
+                    pack.Warnings.AddRange(configWarnings);
+                    packs.Add(pack);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{path}: {ex.Message}");
+                }
+            }
+
+            if (errors.Count > 0) throw new HeroBuildException("invalid hero config(s)", errors);
+
+            var duplicates = packs
+                .GroupBy(p => p.Config.Guid, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .ToList();
+            if (duplicates.Count > 0)
+            {
+                var messages = duplicates
+                    .Select(g => $"GUID {g.Key} is used by: {string.Join(", ", g.Select(p => p.Name))}")
+                    .ToList();
+                throw new HeroBuildException("duplicate hero GUID(s)", messages);
+            }
+
+            return packs;
+        }
+
+        static HeroRegistry ResolveRegistry(BuildOptions options, List<Pack> packs, BuildReport report)
+        {
+            if (options.Slot.HasValue)
+            {
+                if (packs.Count > 1)
+                    throw new HeroBuildException("--slot can only be used with a single --config pack");
+                return null;
+            }
+
+            if (options.NameId.HasValue && packs.Count > 1)
+                throw new HeroBuildException("--name-id can only be used with a single --config pack");
+
+            var path = options.RegistryPath ?? Path.Combine(RepoLayout.FindRoot(), "build", "registry.json");
+            return HeroRegistry.Load(path);
+        }
+
+        static void ResolveSlots(BuildOptions options, List<Pack> packs, HeroRegistry registry, BuildReport report)
+        {
+            var used = new HashSet<int>();
+            foreach (var pack in packs.OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase))
+            {
+                int slot = options.Slot ?? registry.GetOrAssignSlot(pack.Config.Guid, pack.Name);
+                if (!used.Add(slot))
+                    throw new HeroBuildException("slot conflict", new[] { $"slot {slot} is assigned to more than one hero pack" });
+
+                pack.Ids = new HeroIds(slot);
+                pack.UseTextBase = !options.NameId.HasValue;
+                pack.NameId = options.NameId ?? pack.Ids.TextBase;
+
+                var info = new HeroBuildInfo
+                {
+                    Pack = pack.Name,
+                    Config = pack.Config.ConfigPath,
+                    Guid = pack.Config.Guid,
+                    Slot = slot,
+                    CloneFrom = pack.Config.CloneFrom,
+                    TextMode = pack.UseTextBase ? "textBase" : "legacy",
+                    Ids = new Dictionary<string, int>
+                    {
+                        ["heroParam"] = pack.Ids.HeroParam,
+                        ["heroMenuParam"] = pack.Ids.HeroMenuParam,
+                        ["charaInitPlayer"] = pack.Ids.CharaInitPlayer,
+                        ["charaInitMenu"] = pack.Ids.CharaInitMenu,
+                        ["heroStatusBase"] = pack.Ids.HeroStatusBase,
+                        ["heroOperationBase"] = pack.Ids.HeroOperationBase,
+                        ["textBase"] = pack.Ids.TextBase,
+                        ["nameId"] = pack.NameId,
+                    },
+                };
+                info.Warnings.AddRange(pack.Warnings);
+                AddStageWarnings(pack, info, options.ApplyStats);
+                report.Heroes.Add(info);
+            }
+
+            if (registry != null)
+            {
+                foreach (var info in report.Heroes)
+                {
+                    if (!registry.TryGetSlot(info.Guid, out var registered) || registered != info.Slot)
+                        throw new HeroBuildException("registry inconsistency",
+                            new[] { $"GUID {info.Guid} was not registered at slot {info.Slot}" });
+                }
+            }
+        }
+
+        static void AddStageWarnings(Pack pack, HeroBuildInfo info, bool applyStats)
+        {
+            if (pack.Config.Skills != null)
+                info.Warnings.Add("skills.* is not applied in Stage 1 (planned for Stage 4).");
+            if (pack.Config.Weapon != null && pack.Config.Weapon.RightHand >= 0)
+                info.Warnings.Add("weapon.* is not applied in Stage 1 (planned for Stage 6).");
+            if (pack.Config.Appearance?.Armor != null)
+                info.Warnings.Add("appearance.armor is not applied in Stage 1 (planned for Stage 5).");
+            if (pack.Config.Stats?.Levels?.Count > 0 && !applyStats)
+                info.Warnings.Add("stats.levels is present but not applied in Stage 1; stats are applied in Stage 2.");
+
+            if (pack.Config.Assets != null)
+            {
+                foreach (var (name, path) in pack.Config.Assets.Values())
+                {
+                    if (string.IsNullOrWhiteSpace(path)) continue;
+                    var full = Path.Combine(pack.Config.PackDirectory, path);
+                    if (!File.Exists(full))
+                        info.Warnings.Add($"asset '{name}' not found: {path}");
+                }
+            }
+        }
+
+        static IReadOnlyList<string> ResolveLanguages(BuildOptions options, BuildReport report)
+        {
+            var languages = options.Languages?.Count > 0
+                ? options.Languages.Select(LanguageCodes.ToGameFolder).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                : AllGameLanguages.ToList();
+            report.Languages.AddRange(languages);
+            return languages;
+        }
+
+        static void FillNames(List<Pack> packs, IReadOnlyList<string> languages, BuildReport report)
+        {
+            foreach (var info in report.Heroes)
+            {
+                var pack = packs.FirstOrDefault(p => string.Equals(p.Name, info.Pack, StringComparison.OrdinalIgnoreCase));
+                if (pack == null) continue;
+                foreach (var language in languages)
+                    info.Names[language] = ResolveText(pack.Config, language, TextFields[0]);
+            }
         }
 
         static string ResolveVanillaRegulation(BuildOptions options, string gameDir)
@@ -197,49 +423,119 @@ namespace NrCore
                 "vanilla regulation.bin not found. Pass --game <dir> or --vanilla-regulation <path>.");
         }
 
+        static void CheckParamIdConflicts(string paramsDir, string defsDir, List<Pack> packs, BuildReport report)
+        {
+            var errors = new List<string>();
+            foreach (var pack in packs)
+            {
+                CheckFree(paramsDir, defsDir, "HeroParam", pack.Ids.HeroParam, pack, errors);
+                CheckFree(paramsDir, defsDir, "HeroMenuParam", pack.Ids.HeroMenuParam, pack, errors);
+                CheckFree(paramsDir, defsDir, "CharaInitParam", pack.Ids.CharaInitPlayer, pack, errors);
+                CheckFree(paramsDir, defsDir, "CharaInitParam", pack.Ids.CharaInitMenu, pack, errors);
+                for (int i = 0; i < 4; i++)
+                    CheckFree(paramsDir, defsDir, "HeroStatusParam", pack.Ids.HeroStatusBase + i, pack, errors);
+                for (int i = 0; i < 3; i++)
+                    CheckFree(paramsDir, defsDir, "HeroOperationExplanationParam", pack.Ids.HeroOperationBase + i, pack, errors);
+            }
+
+            if (errors.Count > 0) throw new HeroBuildException("param ID conflict(s)", errors);
+        }
+
+        static void CheckFree(string paramsDir, string defsDir, string paramName, int id, Pack pack, List<string> errors)
+        {
+            var param = ParamSet.Load(paramsDir, defsDir, paramName);
+            if (ParamSet.TryFindRow(param, id, out _))
+                errors.Add($"{pack.Name} (slot {pack.Ids.Slot}): {paramName} row {id} already exists in vanilla");
+        }
+
+        static void ApplyTextIds(string paramsDir, string defsDir, HeroIds ids)
+        {
+            ParamSet.Edit(paramsDir, defsDir, "HeroParam", param =>
+            {
+                var row = ParamSet.FindRow(param, ids.HeroParam);
+                foreach (var field in TextFields)
+                    ParamSet.Set(row, field.ParamField, ids.TextBase + field.Offset);
+            });
+        }
+
         static void BuildMessages(
-            HeroConfig config, BuildOptions options, int nameId,
+            List<Pack> packs, IReadOnlyList<string> languages, BuildOptions options,
             string gameDir, string tempRoot, BuildReport report)
         {
-            var languages = options.Languages?.Count > 0
-                ? options.Languages.ToList()
-                : config.Languages.ToList();
-
             foreach (var language in languages)
             {
-                var gameLanguage = LanguageCodes.ToGameFolder(language);
-                var locale = config.Locale(language);
-                if (locale == null || string.IsNullOrWhiteSpace(locale.Name))
-                {
-                    report.Warnings.Add($"locales.{language}.name is empty; message binder skipped.");
-                    continue;
-                }
-
-                string source = null;
+                string source;
                 try
                 {
-                    source = ExtractMenuBinder(gameLanguage, options.DictionaryPath, gameDir, tempRoot);
+                    source = ExtractMenuBinder(language, options.DictionaryPath, gameDir, tempRoot);
                 }
                 catch (Exception ex)
                 {
-                    report.Warnings.Add($"msg/{gameLanguage}: {ex.Message}");
+                    report.Warnings.Add($"msg/{language}: {ex.Message}");
                     continue;
                 }
                 if (source == null)
                 {
-                    report.Warnings.Add($"msg/{gameLanguage}/menu_dlc01.msgbnd.dcx not found; skipped.");
+                    report.Warnings.Add($"msg/{language}/menu_dlc01.msgbnd.dcx not found; skipped.");
                     continue;
                 }
 
-                var outPath = Path.Combine(options.OutDir, "msg", gameLanguage, "menu_dlc01.msgbnd.dcx");
-                var texts = new Dictionary<string, (int Id, string Text)>
-                {
-                    [MenuTextFmg] = (nameId, locale.Name),
-                    [MenuTextDlcFmg] = (nameId, locale.Name),
-                };
-                MsgBinder.UpdateTexts(source, outPath, texts);
+                var bnd = MsgBinder.Read(source);
+                UpdateFmg(bnd, MenuTextFmg, packs, language, report);
+                UpdateFmg(bnd, MenuTextDlcFmg, packs, language, report);
+
+                var outPath = Path.Combine(options.OutDir, "msg", language, "menu_dlc01.msgbnd.dcx");
+                MsgBinder.WritePreservingCompression(bnd, source, outPath);
                 report.MessageBinders.Add(outPath);
             }
+        }
+
+        static void UpdateFmg(BND4 bnd, string fmgName, List<Pack> packs, string language, BuildReport report)
+        {
+            if (!MsgBinder.TryFindFile(bnd, fmgName, out var file)) return;
+            var fmg = FMG.Read(file.Bytes);
+
+            foreach (var pack in packs)
+            {
+                if (pack.UseTextBase)
+                {
+                    foreach (var field in TextFields)
+                    {
+                        var id = pack.Ids.TextBase + field.Offset;
+                        var text = ResolveText(pack.Config, language, field);
+                        WarnIfOccupied(fmg, id, text, language, fmgName, pack, report);
+                        FmgFile.Set(fmg, id, text);
+                    }
+                }
+                else
+                {
+                    var text = ResolveText(pack.Config, language, TextFields[0]);
+                    WarnIfOccupied(fmg, pack.NameId, text, language, fmgName, pack, report);
+                    FmgFile.Set(fmg, pack.NameId, text);
+                }
+            }
+
+            file.Bytes = fmg.Write();
+        }
+
+        static void WarnIfOccupied(
+            FMG fmg, int id, string text, string language, string fmgName, Pack pack, BuildReport report)
+        {
+            var existing = FmgFile.Get(fmg, id);
+            if (existing != null && existing != text)
+                report.Warnings.Add(
+                    $"{pack.Name}: FMG {language}/{fmgName} id {id} already exists; overwriting \"{existing}\"");
+        }
+
+        static string ResolveText(HeroConfig config, string language, TextField field)
+        {
+            var value = field.Get(config.Locale(language));
+            if (!string.IsNullOrWhiteSpace(value)) return value;
+
+            value = field.Get(config.Locale("en"));
+            if (!string.IsNullOrWhiteSpace(value)) return value;
+
+            return string.Empty;
         }
 
         static string ExtractMenuBinder(string language, string dictionaryPath, string gameDir, string tempRoot)
@@ -259,7 +555,6 @@ namespace NrCore
                 }
             }
 
-            // Offline fallback: already-extracted binder (research/msg_arch is gitignored).
             var cached = Path.Combine(RepoLayout.FindRoot(), "research", "msg_arch", relative);
             return File.Exists(cached) ? cached : null;
         }
@@ -307,25 +602,71 @@ namespace NrCore
                     "the game may have been updated or the file is not vanilla.");
         }
 
-        static void AddIgnoredFieldWarnings(HeroConfig config, BuildReport report)
+        static void GenerateRuntimeFiles(
+            BuildReport report, IReadOnlyList<string> languages, FrameworkVersions versions)
         {
-            if (config.Skills != null)
-                report.Warnings.Add("skills.* is not applied in Stage 0 (planned for Stage 4).");
-            if (config.Weapon != null && config.Weapon.RightHand >= 0)
-                report.Warnings.Add("weapon.* is not applied in Stage 0 (planned for Stage 6).");
-            if (config.Appearance?.Armor != null)
-                report.Warnings.Add("appearance.armor is not applied in Stage 0 (planned for Stage 5).");
-            if (config.Assets != null)
+            var profilePath = Path.Combine(report.OutDir, "profile.me3");
+            File.WriteAllText(profilePath,
+                "profileVersion = \"v1\"\n\n" +
+                "[[supports]]\n" +
+                "game = \"nightreign\"\n\n" +
+                "[[package]]\n" +
+                "id = \"nightreign-new-heroes\"\n" +
+                "path = \".\"\n");
+
+            var sb = new StringBuilder();
+            sb.AppendLine("# Nightreign New Characters");
+            sb.AppendLine();
+            sb.AppendLine("Generated by NrHeroBuilder.");
+            sb.AppendLine();
+            sb.AppendLine("## Heroes");
+            sb.AppendLine();
+            foreach (var info in report.Heroes.OrderBy(h => h.Slot))
             {
-                foreach (var (name, path) in config.Assets.Values())
-                {
-                    if (string.IsNullOrWhiteSpace(path)) continue;
-                    var full = Path.Combine(config.PackDirectory, path);
-                    if (!File.Exists(full))
-                        report.Warnings.Add($"asset '{name}' not found: {path}");
-                }
+                var name = info.Names.TryGetValue("engus", out var en) ? en : info.Pack;
+                sb.AppendLine($"- Slot {info.Slot}: **{name}** (`{info.Pack}`)");
             }
+            sb.AppendLine();
+            sb.AppendLine("## Run (offline only)");
+            sb.AppendLine();
+            sb.AppendLine("```powershell");
+            sb.AppendLine("me3.exe launch -g nightreign --package <path-to-this-folder>");
+            sb.AppendLine("```");
+            sb.AppendLine();
+            sb.AppendLine("Or use the generated profile:");
+            sb.AppendLine();
+            sb.AppendLine("```powershell");
+            sb.AppendLine("me3.exe launch -p <path-to-this-folder>/profile.me3");
+            sb.AppendLine("```");
+            sb.AppendLine();
+            sb.AppendLine("## Requirements");
+            sb.AppendLine();
+            sb.AppendLine($"- Nightreign {string.Join(", ", versions.SupportedGameVersions)}");
+            sb.AppendLine($"- Calibration {versions.CalibrationVersion}");
+            sb.AppendLine($"- Languages included: {string.Join(", ", languages)}");
+            sb.AppendLine();
+            sb.AppendLine("## Warning");
+            sb.AppendLine();
+            sb.AppendLine("Online play with mods risks a ban. Use offline mode only.");
+            sb.AppendLine("Do not merge this `regulation.bin` with another prebuilt regulation mod;");
+            sb.AppendLine("rebuild one shared package instead.");
+            File.WriteAllText(Path.Combine(report.OutDir, "README.md"), sb.ToString());
         }
 
+        sealed class TextField
+        {
+            public string ParamField { get; }
+            public int Offset { get; }
+            public string Key { get; }
+            public Func<HeroLocale, string> Get { get; }
+
+            public TextField(string paramField, int offset, string key, Func<HeroLocale, string> get)
+            {
+                ParamField = paramField;
+                Offset = offset;
+                Key = key;
+                Get = get;
+            }
+        }
     }
 }

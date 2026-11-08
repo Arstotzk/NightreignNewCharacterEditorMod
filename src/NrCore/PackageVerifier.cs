@@ -10,8 +10,11 @@ namespace NrCore
     {
         public string PackageDir { get; set; }
         public string ConfigPath { get; set; }
-        public int Slot { get; set; } = HeroIds.FirstCustomSlot;
-        public int? NameId { get; set; } = 288100;
+        public string HeroesDir { get; set; }
+        public string RegistryPath { get; set; }
+        public int? Slot { get; set; }
+        public int? NameId { get; set; }
+        public IReadOnlyList<string> Languages { get; set; }
     }
 
     public sealed class VerifyReport
@@ -29,10 +32,16 @@ namespace NrCore
     }
 
     /// <summary>
-    /// Verifies a built package: required param rows and name entries in message binders.
+    /// Verifies a built package: param rows for every hero and localized text entries.
     /// </summary>
     public static class PackageVerifier
     {
+        static readonly string[] TextKeys =
+        {
+            "name", "skillTitle", "skillSummary", "ultimateTitle",
+            "ultimateSummary", "passiveTitle", "passiveSummary", "background",
+        };
+
         public static VerifyReport Verify(VerifyOptions options)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
@@ -45,9 +54,8 @@ namespace NrCore
                 return report;
             }
 
-            var config = HeroConfig.Load(options.ConfigPath);
-            var ids = new HeroIds(options.Slot);
-            int nameId = options.NameId ?? ids.TextBase;
+            var packs = LoadPacks(options, report);
+            if (packs.Count == 0) return report;
 
             var temp = Path.Combine(Path.GetTempPath(), "NrHeroVerify", Guid.NewGuid().ToString("N"));
             try
@@ -56,12 +64,19 @@ namespace NrCore
                 Regulation.Extract(regulationPath, paramsDir);
                 var defsDir = RepoLayout.FindParamdefs();
 
-                CheckHeroParam(paramsDir, defsDir, ids, nameId, report);
-                CheckHeroMenuParam(paramsDir, defsDir, ids, report);
-                CheckCharaInitParam(paramsDir, defsDir, ids, report);
-                CheckRowRange(paramsDir, defsDir, "HeroStatusParam", ids.HeroStatusBase, 4, report);
-                CheckRowRange(paramsDir, defsDir, "HeroOperationExplanationParam", ids.HeroOperationBase, 3, report);
-                CheckMessages(packageDir, config, nameId, report);
+                foreach (var pack in packs)
+                {
+                    var ids = new HeroIds(pack.Slot);
+                    var nameId = options.NameId ?? ids.TextBase;
+                    var useTextBase = !options.NameId.HasValue;
+
+                    CheckHeroParam(paramsDir, defsDir, ids, nameId, useTextBase, pack, report);
+                    CheckHeroMenuParam(paramsDir, defsDir, ids, pack, report);
+                    CheckCharaInitParam(paramsDir, defsDir, ids, pack, report);
+                    CheckRowRange(paramsDir, defsDir, "HeroStatusParam", ids.HeroStatusBase, 4, pack, report);
+                    CheckRowRange(paramsDir, defsDir, "HeroOperationExplanationParam", ids.HeroOperationBase, 3, pack, report);
+                    CheckMessages(packageDir, pack, ids, nameId, useTextBase, options, report);
+                }
             }
             finally
             {
@@ -71,85 +86,250 @@ namespace NrCore
             return report;
         }
 
-        static void CheckHeroParam(string paramsDir, string defsDir, HeroIds ids, int nameId, VerifyReport report)
+        sealed class VerifyPack
+        {
+            public string Path;
+            public string Name;
+            public HeroConfig Config;
+            public int Slot;
+        }
+
+        static List<VerifyPack> LoadPacks(VerifyOptions options, VerifyReport report)
+        {
+            var paths = new List<string>();
+            if (!string.IsNullOrWhiteSpace(options.ConfigPath))
+            {
+                var path = Path.GetFullPath(options.ConfigPath);
+                if (Directory.Exists(path)) path = Path.Combine(path, "hero.json");
+                paths.Add(path);
+            }
+            else
+            {
+                var heroesDir = options.HeroesDir ?? Path.Combine(RepoLayout.FindRoot(), "heroes");
+                paths.AddRange(HeroPacks.Find(heroesDir));
+            }
+
+            if (paths.Count == 0)
+            {
+                report.Errors.Add("FAIL no hero packs found");
+                return new List<VerifyPack>();
+            }
+
+            HeroRegistry registry = null;
+            if (!options.Slot.HasValue)
+            {
+                var registryPath = options.RegistryPath ?? Path.Combine(RepoLayout.FindRoot(), "build", "registry.json");
+                if (!File.Exists(registryPath))
+                {
+                    report.Errors.Add($"FAIL registry not found: {registryPath}");
+                    return new List<VerifyPack>();
+                }
+                registry = HeroRegistry.Load(registryPath);
+            }
+
+            var packs = new List<VerifyPack>();
+            foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var config = HeroConfig.Load(path);
+                    var (errors, _) = config.Validate();
+                    if (errors.Count > 0)
+                    {
+                        report.Errors.AddRange(errors.Select(e => $"FAIL {path}: {e}"));
+                        continue;
+                    }
+
+                    int slot;
+                    if (options.Slot.HasValue)
+                    {
+                        slot = options.Slot.Value;
+                    }
+                    else if (!registry.TryGetSlot(config.Guid, out slot))
+                    {
+                        report.Errors.Add($"FAIL {path}: GUID {config.Guid} is not in registry");
+                        continue;
+                    }
+
+                    packs.Add(new VerifyPack
+                    {
+                        Path = path,
+                        Name = HeroPacks.PackName(path),
+                        Config = config,
+                        Slot = slot,
+                    });
+                }
+                catch (Exception ex)
+                {
+                    report.Errors.Add($"FAIL {path}: {ex.Message}");
+                }
+            }
+
+            if (options.Slot.HasValue && packs.Count > 1)
+                report.Errors.Add("FAIL --slot can only be used with a single --config pack");
+
+            return packs;
+        }
+
+        static void CheckHeroParam(
+            string paramsDir, string defsDir, HeroIds ids, int nameId, bool useTextBase,
+            VerifyPack pack, VerifyReport report)
         {
             var param = ParamSet.Load(paramsDir, defsDir, "HeroParam");
             if (!ParamSet.TryFindRow(param, ids.HeroParam, out var row))
             {
-                report.Errors.Add($"FAIL HeroParam row {ids.HeroParam} missing");
+                report.Errors.Add($"FAIL {pack.Name}: HeroParam row {ids.HeroParam} missing");
                 return;
             }
-            report.Checks.Add($"OK   HeroParam row {ids.HeroParam}");
-            report.Check($"HeroParam.characterNameId = {nameId}", Convert.ToInt32(ParamSet.Get(row, "characterNameId")) == nameId);
-            report.Check($"HeroParam.heroStatusParamId = {ids.HeroStatusBase}",
+            report.Checks.Add($"OK   {pack.Name}: HeroParam row {ids.HeroParam}");
+
+            if (useTextBase)
+            {
+                for (int i = 0; i < TextKeys.Length; i++)
+                {
+                    var field = HeroParamTextField(i);
+                    var expected = ids.TextBase + i;
+                    report.Check($"{pack.Name}: HeroParam.{field} = {expected}",
+                        Convert.ToInt32(ParamSet.Get(row, field)) == expected);
+                }
+            }
+            else
+            {
+                report.Check($"{pack.Name}: HeroParam.characterNameId = {nameId}",
+                    Convert.ToInt32(ParamSet.Get(row, "characterNameId")) == nameId);
+            }
+
+            report.Check($"{pack.Name}: HeroParam.heroStatusParamId = {ids.HeroStatusBase}",
                 Convert.ToInt32(ParamSet.Get(row, "heroStatusParamId")) == ids.HeroStatusBase);
         }
 
-        static void CheckHeroMenuParam(string paramsDir, string defsDir, HeroIds ids, VerifyReport report)
+        static void CheckHeroMenuParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report)
         {
             var param = ParamSet.Load(paramsDir, defsDir, "HeroMenuParam");
             if (!ParamSet.TryFindRow(param, ids.HeroMenuParam, out var row))
             {
-                report.Errors.Add($"FAIL HeroMenuParam row {ids.HeroMenuParam} missing");
+                report.Errors.Add($"FAIL {pack.Name}: HeroMenuParam row {ids.HeroMenuParam} missing");
                 return;
             }
-            report.Checks.Add($"OK   HeroMenuParam row {ids.HeroMenuParam}");
-            report.Check($"HeroMenuParam.charaInitParamId = {ids.CharaInitPlayer}",
+            report.Checks.Add($"OK   {pack.Name}: HeroMenuParam row {ids.HeroMenuParam}");
+            report.Check($"{pack.Name}: HeroMenuParam.charaInitParamId = {ids.CharaInitPlayer}",
                 Convert.ToInt32(ParamSet.Get(row, "charaInitParamId")) == ids.CharaInitPlayer);
         }
 
-        static void CheckCharaInitParam(string paramsDir, string defsDir, HeroIds ids, VerifyReport report)
+        static void CheckCharaInitParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report)
         {
             var param = ParamSet.Load(paramsDir, defsDir, "CharaInitParam");
             foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
             {
                 if (!ParamSet.TryFindRow(param, id, out var row))
                 {
-                    report.Errors.Add($"FAIL CharaInitParam row {id} missing");
+                    report.Errors.Add($"FAIL {pack.Name}: CharaInitParam row {id} missing");
                     continue;
                 }
-                report.Checks.Add($"OK   CharaInitParam row {id}");
-                report.Check($"CharaInitParam[{id}].heroId = {ids.Slot}",
+                report.Checks.Add($"OK   {pack.Name}: CharaInitParam row {id}");
+                report.Check($"{pack.Name}: CharaInitParam[{id}].heroId = {ids.Slot}",
                     Convert.ToInt32(ParamSet.Get(row, "heroId")) == ids.Slot);
             }
         }
 
-        static void CheckRowRange(string paramsDir, string defsDir, string paramName, int firstId, int count, VerifyReport report)
+        static void CheckRowRange(
+            string paramsDir, string defsDir, string paramName, int firstId, int count,
+            VerifyPack pack, VerifyReport report)
         {
             var param = ParamSet.Load(paramsDir, defsDir, paramName);
             for (int i = 0; i < count; i++)
             {
                 var id = firstId + i;
                 if (ParamSet.TryFindRow(param, id, out _))
-                    report.Checks.Add($"OK   {paramName} row {id}");
+                    report.Checks.Add($"OK   {pack.Name}: {paramName} row {id}");
                 else
-                    report.Errors.Add($"FAIL {paramName} row {id} missing");
+                    report.Errors.Add($"FAIL {pack.Name}: {paramName} row {id} missing");
             }
         }
 
-        static void CheckMessages(string packageDir, HeroConfig config, int nameId, VerifyReport report)
+        static void CheckMessages(
+            string packageDir, VerifyPack pack, HeroIds ids, int nameId, bool useTextBase,
+            VerifyOptions options, VerifyReport report)
         {
             OodleSupport.Ensure();
-            foreach (var language in config.Languages)
+            var languages = options.Languages?.Count > 0
+                ? options.Languages.Select(LanguageCodes.ToGameFolder).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                : HeroBuildPipeline.AllGameLanguages.ToList();
+
+            foreach (var language in languages)
             {
-                var folder = LanguageCodes.ToGameFolder(language);
-                var binderPath = Path.Combine(packageDir, "msg", folder, "menu_dlc01.msgbnd.dcx");
+                var binderPath = Path.Combine(packageDir, "msg", language, "menu_dlc01.msgbnd.dcx");
                 if (!File.Exists(binderPath))
                 {
-                    report.Warnings.Add($"msg/{folder}: binder not found");
+                    report.Warnings.Add($"{pack.Name}: msg/{language} binder not found");
                     continue;
                 }
 
-                var locale = config.Locale(language);
                 var bnd = MsgBinder.Read(binderPath);
                 foreach (var fmgName in new[] { HeroBuildPipeline.MenuTextFmg, HeroBuildPipeline.MenuTextDlcFmg })
                 {
-                    if (!MsgBinder.TryFindFile(bnd, fmgName, out var file)) continue;
+                    if (!MsgBinder.TryFindFile(bnd, fmgName, out var file))
+                    {
+                        report.Warnings.Add($"{pack.Name}: msg/{language}/{fmgName} not found");
+                        continue;
+                    }
+
                     var fmg = FMG.Read(file.Bytes);
-                    var actual = FmgFile.Get(fmg, nameId);
-                    report.Check($"msg/{folder}/{fmgName}[{nameId}] = \"{locale.Name}\"", actual == locale.Name);
+                    if (useTextBase)
+                    {
+                        for (int i = 0; i < TextKeys.Length; i++)
+                        {
+                            var expected = ResolveText(pack.Config, language, TextKeys[i]);
+                            var actual = FmgFile.Get(fmg, ids.TextBase + i);
+                            report.Check(
+                                $"{pack.Name}: msg/{language}/{fmgName}[{ids.TextBase + i}] = \"{expected}\"",
+                                actual == expected);
+                        }
+                    }
+                    else
+                    {
+                        var expected = ResolveText(pack.Config, language, "name");
+                        var actual = FmgFile.Get(fmg, nameId);
+                        report.Check(
+                            $"{pack.Name}: msg/{language}/{fmgName}[{nameId}] = \"{expected}\"",
+                            actual == expected);
+                    }
                 }
             }
         }
+
+        static string HeroParamTextField(int offset) => offset switch
+        {
+            0 => "characterNameId",
+            1 => "characterSkillTitleId",
+            2 => "characterSkillSummaryId",
+            3 => "ultimateArtTitleId",
+            4 => "ultimateArtSummaryId",
+            5 => "passiveAbilityTitleId",
+            6 => "passiveAbilitySummaryId",
+            7 => "backgroundDescriptionId",
+            _ => throw new ArgumentOutOfRangeException(nameof(offset)),
+        };
+
+        static string ResolveText(HeroConfig config, string language, string key)
+        {
+            var value = Get(config.Locale(language), key);
+            if (!string.IsNullOrWhiteSpace(value)) return value;
+            value = Get(config.Locale("en"), key);
+            return value ?? string.Empty;
+        }
+
+        static string Get(HeroLocale locale, string key) => key switch
+        {
+            "name" => locale?.Name,
+            "skillTitle" => locale?.SkillTitle,
+            "skillSummary" => locale?.SkillSummary,
+            "ultimateTitle" => locale?.UltimateTitle,
+            "ultimateSummary" => locale?.UltimateSummary,
+            "passiveTitle" => locale?.PassiveTitle,
+            "passiveSummary" => locale?.PassiveSummary,
+            "background" => locale?.Background,
+            _ => null,
+        };
     }
 }

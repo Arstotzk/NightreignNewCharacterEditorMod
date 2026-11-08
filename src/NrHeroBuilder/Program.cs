@@ -36,41 +36,42 @@ static class Program
     static int Build(string[] args)
     {
         var config = GetArg(args, "--config");
-        if (string.IsNullOrWhiteSpace(config))
-        {
-            Console.Error.WriteLine("--config <hero.json|hero-dir> is required");
-            return 1;
-        }
-        if (Directory.Exists(config)) config = Path.Combine(config, "hero.json");
+        if (!string.IsNullOrWhiteSpace(config) && Directory.Exists(config))
+            config = Path.Combine(config, "hero.json");
 
-        var outDir = GetArg(args, "--out") ?? "dist";
         var options = new BuildOptions
         {
             ConfigPath = config,
+            HeroesDir = GetArg(args, "--heroes"),
+            RegistryPath = GetArg(args, "--registry"),
             GameDir = GetArg(args, "--game"),
             VanillaRegulation = GetArg(args, "--vanilla-regulation"),
-            OutDir = outDir,
+            OutDir = GetArg(args, "--out") ?? "dist",
             ParamdefsDir = GetArg(args, "--defs"),
             DictionaryPath = GetArg(args, "--dictionary"),
-            Slot = GetIntArg(args, "--slot", HeroIds.FirstCustomSlot),
-            NameId = GetNullableIntArg(args, "--name-id", 288100),
+            Slot = GetNullableIntArg(args, "--slot", null),
+            NameId = GetNullableIntArg(args, "--name-id", null),
             IncludeMessages = !HasFlag(args, "--no-msg"),
             CleanOut = !HasFlag(args, "--keep-out"),
             ApplyStats = HasFlag(args, "--apply-stats"),
+            GenerateRuntimeFiles = !HasFlag(args, "--no-runtime"),
             Languages = GetListArg(args, "--langs"),
+            ReportPath = GetArg(args, "--report"),
         };
 
         var report = HeroBuildPipeline.Build(options);
 
-        Console.WriteLine($"built slot {report.Slot} -> {report.OutDir}");
+        Console.WriteLine($"built {report.Heroes.Count} hero(es) -> {report.OutDir}");
         Console.WriteLine($"  regulation: {report.Regulation}");
-        foreach (var pair in report.Ids)
-            Console.WriteLine($"  {pair.Key} = {pair.Value}");
-        if (report.MessageBinders.Count > 0)
+        foreach (var hero in report.Heroes.OrderBy(h => h.Slot))
         {
-            Console.WriteLine("  message binders:");
-            foreach (var binder in report.MessageBinders) Console.WriteLine("    " + binder);
+            Console.WriteLine($"  slot {hero.Slot}: {hero.Pack} ({hero.Guid}) textMode={hero.TextMode}");
+            foreach (var pair in hero.Ids)
+                Console.WriteLine($"    {pair.Key} = {pair.Value}");
+            foreach (var warning in hero.Warnings) Console.WriteLine($"    warning: {warning}");
         }
+        if (report.MessageBinders.Count > 0)
+            Console.WriteLine($"  message binders: {report.MessageBinders.Count} ({string.Join(", ", report.Languages)})");
         foreach (var warning in report.Warnings) Console.WriteLine("  warning: " + warning);
 
         return report.Success ? 0 : 2;
@@ -80,19 +81,23 @@ static class Program
     {
         var config = GetArg(args, "--config");
         var package = GetArg(args, "--package") ?? GetArg(args, "--out");
-        if (string.IsNullOrWhiteSpace(config) || string.IsNullOrWhiteSpace(package))
+        if (string.IsNullOrWhiteSpace(package))
         {
-            Console.Error.WriteLine("verify requires --config <hero.json> and --package <dir>");
+            Console.Error.WriteLine("verify requires --package <dir> (and optionally --config <hero.json>)");
             return 1;
         }
-        if (Directory.Exists(config)) config = Path.Combine(config, "hero.json");
+        if (!string.IsNullOrWhiteSpace(config) && Directory.Exists(config))
+            config = Path.Combine(config, "hero.json");
 
         var report = PackageVerifier.Verify(new VerifyOptions
         {
             ConfigPath = config,
+            HeroesDir = GetArg(args, "--heroes"),
+            RegistryPath = GetArg(args, "--registry"),
             PackageDir = package,
-            Slot = GetIntArg(args, "--slot", HeroIds.FirstCustomSlot),
-            NameId = GetNullableIntArg(args, "--name-id", 288100),
+            Slot = GetNullableIntArg(args, "--slot", null),
+            NameId = GetNullableIntArg(args, "--name-id", null),
+            Languages = GetListArg(args, "--langs"),
         });
 
         foreach (var check in report.Checks) Console.WriteLine(check);
@@ -144,21 +149,26 @@ static class Program
         Console.WriteLine("NrHeroBuilder — Nightreign New Character Framework");
         Console.WriteLine();
         Console.WriteLine("Usage:");
-        Console.WriteLine("  NrHeroBuilder build --config <hero.json|dir> [options]");
-        Console.WriteLine("  NrHeroBuilder verify --config <hero.json|dir> --package <dir> [--slot n] [--name-id n]");
+        Console.WriteLine("  NrHeroBuilder build [--config <hero.json|dir>] [options]");
+        Console.WriteLine("  NrHeroBuilder verify --package <dir> [--config <hero.json|dir>] [options]");
         Console.WriteLine("  NrHeroBuilder version");
         Console.WriteLine("  NrHeroBuilder list-packs [--heroes <dir>]");
         Console.WriteLine();
         Console.WriteLine("Build options:");
+        Console.WriteLine("  --config <path>             build one pack (default: scan --heroes)");
+        Console.WriteLine("  --heroes <dir>              hero packs directory (default: repo/heroes)");
+        Console.WriteLine("  --registry <file>           slot registry (default: repo/build/registry.json)");
         Console.WriteLine("  --game <dir>                Nightreign Game directory (or NIGHTREIGN_GAME_DIR)");
         Console.WriteLine("  --vanilla-regulation <bin>  use a specific vanilla regulation.bin");
         Console.WriteLine("  --out <dir>                 output package directory (default: dist)");
-        Console.WriteLine("  --slot <n>                  custom hero slot (default: 11)");
-        Console.WriteLine("  --name-id <n>               FMG name id (default: 288100; Stage 1 uses textBase)");
-        Console.WriteLine("  --langs <a,b>               languages to build (default: all in hero.json)");
+        Console.WriteLine("  --slot <n>                  legacy single-pack slot override (bypasses registry)");
+        Console.WriteLine("  --name-id <n>               legacy single-pack name id (writes name only)");
+        Console.WriteLine("  --langs <a,b>               languages to build (default: all 15)");
         Console.WriteLine("  --defs <dir>                paramdefs directory");
         Console.WriteLine("  --dictionary <file>         NR file dictionary");
+        Console.WriteLine("  --report <file>             build report path (default: repo/build/report.json)");
         Console.WriteLine("  --no-msg                    do not build message binders");
+        Console.WriteLine("  --no-runtime                do not write profile.me3/README.md");
         Console.WriteLine("  --keep-out                  do not delete the output directory first");
         Console.WriteLine("  --apply-stats               apply stats.levels (experimental, Stage 2)");
     }

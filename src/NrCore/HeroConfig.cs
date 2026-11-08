@@ -20,6 +20,9 @@ namespace NrCore
         public HeroWeapon Weapon { get; set; }
         public HeroAssets Assets { get; set; }
 
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> Extra { get; set; } = new Dictionary<string, JsonElement>();
+
         [JsonIgnore]
         public string ConfigPath { get; private set; }
 
@@ -63,6 +66,12 @@ namespace NrCore
         {
             var errors = new List<string>();
             var warnings = new List<string>();
+
+            if (Extra != null)
+            {
+                if (Extra.ContainsKey("id") || Extra.ContainsKey("slot"))
+                    errors.Add("hero.json must not contain 'id' or 'slot'; the builder assigns slots through registry.json");
+            }
 
             if (SchemaVersion != 1)
                 errors.Add($"schemaVersion must be 1 (got {SchemaVersion})");
