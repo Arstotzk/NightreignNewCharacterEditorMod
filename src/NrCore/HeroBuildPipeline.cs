@@ -34,7 +34,11 @@ namespace NrCore
 
         public bool IncludeMessages { get; set; } = true;
         public bool CleanOut { get; set; } = true;
-        public bool ApplyStats { get; set; }
+
+        /// <summary>Apply stats.levels to HeroStatusParam, CharaInitParam and HeroMenuParam grades.</summary>
+        public bool ApplyStats { get; set; } = true;
+
+        public bool StrictStats { get; set; }
         public bool GenerateRuntimeFiles { get; set; } = true;
 
         /// <summary>Languages to build. Null means all 15 game languages.</summary>
@@ -184,6 +188,8 @@ namespace NrCore
                 Regulation.Extract(vanilla, paramsDir);
 
                 CheckParamIdConflicts(paramsDir, defsDir, packs, report);
+                if (options.ApplyStats)
+                    CheckStatBudgets(paramsDir, defsDir, packs, report, options.StrictStats);
 
                 // Reserve slots before writing output. Slots are never reused, even if a later step fails.
                 if (registry != null) registry.SaveAs(registry.Path);
@@ -367,7 +373,9 @@ namespace NrCore
             if (pack.Config.Appearance?.Armor != null)
                 info.Warnings.Add("appearance.armor is not applied in Stage 1 (planned for Stage 5).");
             if (pack.Config.Stats?.Levels?.Count > 0 && !applyStats)
-                info.Warnings.Add("stats.levels is present but not applied in Stage 1; stats are applied in Stage 2.");
+                info.Warnings.Add("stats.levels is present but stats application is disabled (--no-stats).");
+            if (applyStats && pack.Config.Stats?.Levels?.Count == 4 && pack.Config.Stats.Grades == null)
+                info.Warnings.Add("stats.grades is missing; hero-select grades will be cloned from " + pack.Config.CloneFrom + ".");
 
             if (pack.Config.Assets != null)
             {
@@ -567,17 +575,131 @@ namespace NrCore
                 {
                     var row = ParamSet.FindRow(param, ids.HeroStatusBase + i);
                     var level = stats.Levels[i];
-                    ParamSet.Set(row, "statVigor", (byte)level.Vigor);
-                    ParamSet.Set(row, "statMind", (byte)level.Mind);
-                    ParamSet.Set(row, "statEndurance", (byte)level.Endurance);
-                    ParamSet.Set(row, "statStrength", (byte)level.Strength);
-                    ParamSet.Set(row, "statDexterity", (byte)level.Dexterity);
-                    ParamSet.Set(row, "statIntelligence", (byte)level.Intelligence);
-                    ParamSet.Set(row, "statFaith", (byte)level.Faith);
-                    ParamSet.Set(row, "statArcane", (byte)level.Arcane);
+                    ParamSet.Set(row, "totalLevel", (ushort)level.Level);
+                    ParamSet.Set(row, "statVigor", (sbyte)level.Vigor);
+                    ParamSet.Set(row, "statMind", (sbyte)level.Mind);
+                    ParamSet.Set(row, "statEndurance", (sbyte)level.Endurance);
+                    ParamSet.Set(row, "statStrength", (sbyte)level.Strength);
+                    ParamSet.Set(row, "statDexterity", (sbyte)level.Dexterity);
+                    ParamSet.Set(row, "statIntelligence", (sbyte)level.Intelligence);
+                    ParamSet.Set(row, "statFaith", (sbyte)level.Faith);
+                    ParamSet.Set(row, "statArcane", (sbyte)level.Arcane);
                 }
             });
+
+            // CharaInitParam: the player row is the level-1 fallback, the menu row is the
+            // max-level (level 15) preset used by the training/preview screens.
+            ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
+            {
+                SetCharaInitStats(ParamSet.FindRow(param, ids.CharaInitPlayer), stats.Levels[0]);
+                SetCharaInitStats(ParamSet.FindRow(param, ids.CharaInitMenu), stats.Levels[3]);
+            });
+
+            if (stats.Grades != null)
+            {
+                ParamSet.Edit(paramsDir, defsDir, "HeroMenuParam", param =>
+                {
+                    var row = ParamSet.FindRow(param, ids.HeroMenuParam);
+                    foreach (var (field, value) in stats.Grades.ParamFields())
+                        ParamSet.Set(row, field, (sbyte)value);
+                });
+            }
         }
+
+        static void SetCharaInitStats(PARAM.Row row, HeroStatLevel level)
+        {
+            ParamSet.Set(row, "baseVit", (byte)level.Vigor);
+            ParamSet.Set(row, "baseWil", (byte)level.Mind);
+            ParamSet.Set(row, "baseEnd", (byte)level.Endurance);
+            ParamSet.Set(row, "baseStr", (byte)level.Strength);
+            ParamSet.Set(row, "baseDex", (byte)level.Dexterity);
+            ParamSet.Set(row, "baseMag", (byte)level.Intelligence);
+            ParamSet.Set(row, "baseFai", (byte)level.Faith);
+            ParamSet.Set(row, "baseLuc", (byte)level.Arcane);
+        }
+
+        static void CheckStatBudgets(
+            string paramsDir, string defsDir, List<Pack> packs, BuildReport report, bool strict)
+        {
+            var param = ParamSet.Load(paramsDir, defsDir, "HeroStatusParam");
+            var levelCount = 4;
+
+            var sums = new (int Min, int Max)[levelCount];
+            var stats = new (int Min, int Max)[levelCount, 8];
+            for (int i = 0; i < levelCount; i++)
+            {
+                int minSum = int.MaxValue, maxSum = int.MinValue;
+                for (int s = 0; s < 8; s++) { stats[i, s] = (int.MaxValue, int.MinValue); }
+
+                for (int hero = 1; hero <= 10; hero++)
+                {
+                    if (!ParamSet.TryFindRow(param, hero * 10000 + i, out var row)) continue;
+                    int sum = 0;
+                    for (int s = 0; s < 8; s++)
+                    {
+                        int value = Convert.ToInt32(ParamSet.Get(row, HeroStatFields[s]));
+                        sum += value;
+                        var (lo, hi) = stats[i, s];
+                        stats[i, s] = (Math.Min(lo, value), Math.Max(hi, value));
+                    }
+                    minSum = Math.Min(minSum, sum);
+                    maxSum = Math.Max(maxSum, sum);
+                }
+                sums[i] = (minSum, maxSum);
+            }
+
+            var errors = new List<string>();
+            foreach (var pack in packs)
+            {
+                var levels = pack.Config.Stats?.Levels;
+                if (levels == null || levels.Count != 4) continue;
+
+                for (int i = 0; i < 4; i++)
+                {
+                    var level = levels[i];
+                    int sum = level.Values().Sum(v => v.Value);
+                    var (minSum, maxSum) = sums[i];
+                    if (sum > maxSum)
+                    {
+                        var message = $"{pack.Name}: stats level {level.Level} total {sum} exceeds vanilla max {maxSum}";
+                        if (strict) errors.Add(message);
+                        else report.Warnings.Add(message + " (budget warning)");
+                    }
+                    else if (sum < minSum)
+                    {
+                        report.Warnings.Add(
+                            $"{pack.Name}: stats level {level.Level} total {sum} is below vanilla min {minSum}");
+                    }
+
+                    for (int s = 0; s < 8; s++)
+                    {
+                        int value = level.Values().ElementAt(s).Value;
+                        var (lo, hi) = stats[i, s];
+                        if (value < lo || value > hi)
+                        {
+                            var message =
+                                $"{pack.Name}: stats level {level.Level} {StatNames[s]} {value} outside vanilla {lo}..{hi}";
+                            if (strict) errors.Add(message);
+                            else report.Warnings.Add(message);
+                        }
+                    }
+                }
+            }
+
+            if (errors.Count > 0) throw new HeroBuildException("stat budget exceeded", errors);
+        }
+
+        static readonly string[] HeroStatFields =
+        {
+            "statVigor", "statMind", "statEndurance", "statStrength",
+            "statDexterity", "statIntelligence", "statFaith", "statArcane",
+        };
+
+        static readonly string[] StatNames =
+        {
+            "vigor", "mind", "endurance", "strength",
+            "dexterity", "intelligence", "faith", "arcane",
+        };
 
         static void CheckVanillaRegulation(string path, FrameworkVersions versions, BuildReport report)
         {

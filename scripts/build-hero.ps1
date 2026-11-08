@@ -9,6 +9,8 @@ param(
   [string[]]$Languages = @(),
   [switch]$NoMsg,
   [switch]$NoRuntime,
+  [switch]$NoStats,
+  [switch]$StrictStats,
   [switch]$NoUi,
   [switch]$RequireUi,
   [switch]$NoBuild
@@ -51,6 +53,8 @@ try {
   if ($Languages.Count -gt 0) { $builderArgs += @('--langs', ($Languages -join ',')) }
   if ($NoMsg) { $builderArgs += '--no-msg' }
   if ($NoRuntime) { $builderArgs += '--no-runtime' }
+  if ($NoStats) { $builderArgs += '--no-stats' }
+  if ($StrictStats) { $builderArgs += '--strict-stats' }
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "hero build failed with exit code $LASTEXITCODE" }

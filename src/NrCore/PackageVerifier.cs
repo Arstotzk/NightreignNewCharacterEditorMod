@@ -15,6 +15,7 @@ namespace NrCore
         public int? Slot { get; set; }
         public int? NameId { get; set; }
         public IReadOnlyList<string> Languages { get; set; }
+        public bool ApplyStats { get; set; } = true;
     }
 
     public sealed class VerifyReport
@@ -71,9 +72,9 @@ namespace NrCore
                     var useTextBase = !options.NameId.HasValue;
 
                     CheckHeroParam(paramsDir, defsDir, ids, nameId, useTextBase, pack, report);
-                    CheckHeroMenuParam(paramsDir, defsDir, ids, pack, report);
-                    CheckCharaInitParam(paramsDir, defsDir, ids, pack, report);
-                    CheckRowRange(paramsDir, defsDir, "HeroStatusParam", ids.HeroStatusBase, 4, pack, report);
+                    CheckHeroMenuParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
+                    CheckCharaInitParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
+                    CheckHeroStatusParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
                     CheckRowRange(paramsDir, defsDir, "HeroOperationExplanationParam", ids.HeroOperationBase, 3, pack, report);
                     CheckMessages(packageDir, pack, ids, nameId, useTextBase, options, report);
                 }
@@ -203,7 +204,7 @@ namespace NrCore
                 Convert.ToInt32(ParamSet.Get(row, "heroStatusParamId")) == ids.HeroStatusBase);
         }
 
-        static void CheckHeroMenuParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report)
+        static void CheckHeroMenuParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report, bool applyStats)
         {
             var param = ParamSet.Load(paramsDir, defsDir, "HeroMenuParam");
             if (!ParamSet.TryFindRow(param, ids.HeroMenuParam, out var row))
@@ -214,9 +215,19 @@ namespace NrCore
             report.Checks.Add($"OK   {pack.Name}: HeroMenuParam row {ids.HeroMenuParam}");
             report.Check($"{pack.Name}: HeroMenuParam.charaInitParamId = {ids.CharaInitPlayer}",
                 Convert.ToInt32(ParamSet.Get(row, "charaInitParamId")) == ids.CharaInitPlayer);
+
+            var grades = pack.Config.Stats?.Grades;
+            if (applyStats && grades != null)
+            {
+                foreach (var (field, expected) in grades.ParamFields())
+                {
+                    report.Check($"{pack.Name}: HeroMenuParam.{field} = {expected}",
+                        Convert.ToInt32(ParamSet.Get(row, field)) == expected);
+                }
+            }
         }
 
-        static void CheckCharaInitParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report)
+        static void CheckCharaInitParam(string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report, bool applyStats)
         {
             var param = ParamSet.Load(paramsDir, defsDir, "CharaInitParam");
             foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
@@ -229,6 +240,65 @@ namespace NrCore
                 report.Checks.Add($"OK   {pack.Name}: CharaInitParam row {id}");
                 report.Check($"{pack.Name}: CharaInitParam[{id}].heroId = {ids.Slot}",
                     Convert.ToInt32(ParamSet.Get(row, "heroId")) == ids.Slot);
+            }
+
+            var levels = pack.Config.Stats?.Levels;
+            if (!applyStats || levels == null || levels.Count != 4) return;
+            if (ParamSet.TryFindRow(param, ids.CharaInitPlayer, out var player))
+                CheckCharaInitStats(pack, report, "player", player, levels[0]);
+            if (ParamSet.TryFindRow(param, ids.CharaInitMenu, out var menu))
+                CheckCharaInitStats(pack, report, "menu", menu, levels[3]);
+        }
+
+        static void CheckCharaInitStats(
+            VerifyPack pack, VerifyReport report, string label, PARAM.Row row, HeroStatLevel level)
+        {
+            foreach (var (name, value) in level.Values())
+            {
+                var field = CharaInitField(name);
+                report.Check($"{pack.Name}: CharaInitParam[{label}].{field} = {value}",
+                    Convert.ToInt32(ParamSet.Get(row, field)) == value);
+            }
+        }
+
+        static string CharaInitField(string name) => name switch
+        {
+            "vigor" => "baseVit",
+            "mind" => "baseWil",
+            "endurance" => "baseEnd",
+            "strength" => "baseStr",
+            "dexterity" => "baseDex",
+            "intelligence" => "baseMag",
+            "faith" => "baseFai",
+            "arcane" => "baseLuc",
+            _ => throw new ArgumentOutOfRangeException(nameof(name)),
+        };
+
+        static void CheckHeroStatusParam(
+            string paramsDir, string defsDir, HeroIds ids, VerifyPack pack, VerifyReport report, bool applyStats)
+        {
+            var param = ParamSet.Load(paramsDir, defsDir, "HeroStatusParam");
+            var levels = pack.Config.Stats?.Levels;
+            for (int i = 0; i < 4; i++)
+            {
+                var id = ids.HeroStatusBase + i;
+                if (!ParamSet.TryFindRow(param, id, out var row))
+                {
+                    report.Errors.Add($"FAIL {pack.Name}: HeroStatusParam row {id} missing");
+                    continue;
+                }
+                report.Checks.Add($"OK   {pack.Name}: HeroStatusParam row {id}");
+
+                if (!applyStats || levels == null || levels.Count != 4) continue;
+                var level = levels[i];
+                report.Check($"{pack.Name}: HeroStatusParam[{id}].totalLevel = {level.Level}",
+                    Convert.ToInt32(ParamSet.Get(row, "totalLevel")) == level.Level);
+                foreach (var (name, value) in level.Values())
+                {
+                    var field = StatAnalysisReport.FieldFor(name);
+                    report.Check($"{pack.Name}: HeroStatusParam[{id}].{field} = {value}",
+                        Convert.ToInt32(ParamSet.Get(row, field)) == value);
+                }
             }
         }
 

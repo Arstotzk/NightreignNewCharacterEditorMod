@@ -14,6 +14,7 @@ try {
     NameId = 288100
     Languages = @('en', 'ru')
     NoRuntime = $true
+    NoStats = $true
     NoUi = $true
   }
   if (![string]::IsNullOrWhiteSpace($Game)) { $common.Game = $Game }
@@ -23,7 +24,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "baseline build failed with exit code $LASTEXITCODE" }
 
   $exe = Join-Path $root 'src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe'
-  & $exe verify --config $common.Config --package $Out --slot 11 --name-id 288100 --langs en,ru
+  & $exe verify --config $common.Config --package $Out --slot 11 --name-id 288100 --langs en,ru --no-stats
   if ($LASTEXITCODE -ne 0) { throw "baseline verification failed with exit code $LASTEXITCODE" }
 
   $package = Resolve-Path $Out

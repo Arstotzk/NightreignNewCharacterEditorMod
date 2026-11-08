@@ -4,6 +4,9 @@
   "type": "object",
   "additionalProperties": true,
   "required": ["schemaVersion", "guid", "cloneFrom", "locales"],
+  "$defs": {
+    "grade": { "type": "string", "enum": ["S", "A", "B", "C", "D"] }
+  },
   "not": {
     "anyOf": [
       { "required": ["id"] },
@@ -65,6 +68,21 @@
               "arcane": { "type": "integer", "minimum": 1, "maximum": 99 }
             }
           }
+        },
+        "grades": {
+          "type": "object",
+          "description": "Hero-select letter grades. S is the best, D is the worst.",
+          "properties": {
+            "hp": { "$ref": "#/$defs/grade" },
+            "fp": { "$ref": "#/$defs/grade" },
+            "stamina": { "$ref": "#/$defs/grade" },
+            "strength": { "$ref": "#/$defs/grade" },
+            "dexterity": { "$ref": "#/$defs/grade" },
+            "intelligence": { "$ref": "#/$defs/grade" },
+            "faith": { "$ref": "#/$defs/grade" },
+            "arcane": { "$ref": "#/$defs/grade" }
+          },
+          "additionalProperties": false
         }
       }
     },

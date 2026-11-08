@@ -15,6 +15,7 @@ static class Program
             {
                 "build" => Build(args),
                 "verify" => Verify(args),
+                "stats" => Stats(args),
                 "version" => Version(),
                 "list-packs" => ListPacks(args),
                 _ => UsageAndFail(),
@@ -53,7 +54,8 @@ static class Program
             NameId = GetNullableIntArg(args, "--name-id", null),
             IncludeMessages = !HasFlag(args, "--no-msg"),
             CleanOut = !HasFlag(args, "--keep-out"),
-            ApplyStats = HasFlag(args, "--apply-stats"),
+            ApplyStats = !HasFlag(args, "--no-stats"),
+            StrictStats = HasFlag(args, "--strict-stats"),
             GenerateRuntimeFiles = !HasFlag(args, "--no-runtime"),
             Languages = GetListArg(args, "--langs"),
             ReportPath = GetArg(args, "--report"),
@@ -98,6 +100,7 @@ static class Program
             Slot = GetNullableIntArg(args, "--slot", null),
             NameId = GetNullableIntArg(args, "--name-id", null),
             Languages = GetListArg(args, "--langs"),
+            ApplyStats = !HasFlag(args, "--no-stats"),
         });
 
         foreach (var check in report.Checks) Console.WriteLine(check);
@@ -105,6 +108,31 @@ static class Program
         foreach (var error in report.Errors) Console.WriteLine(error);
         Console.WriteLine(report.Success ? "VERIFY OK" : $"VERIFY FAILED ({report.Errors.Count} errors)");
         return report.Success ? 0 : 2;
+    }
+
+    static int Stats(string[] args)
+    {
+        var config = GetArg(args, "--config");
+        if (!string.IsNullOrWhiteSpace(config) && Directory.Exists(config))
+            config = Path.Combine(config, "hero.json");
+
+        var report = StatAnalysis.Analyze(new StatAnalysisOptions
+        {
+            GameDir = GetArg(args, "--game"),
+            VanillaRegulation = GetArg(args, "--vanilla-regulation"),
+            ParamdefsDir = GetArg(args, "--defs"),
+            ConfigPath = config,
+            JsonPath = GetArg(args, "--json"),
+        });
+
+        Console.Write(report.ToText());
+        if (!string.IsNullOrWhiteSpace(report.ConfigPath) &&
+            report.Checks.Any(c => !c.TotalWithinBudget))
+        {
+            Console.Error.WriteLine("stat budget exceeded");
+            return 2;
+        }
+        return 0;
     }
 
     static int Version()
@@ -151,6 +179,7 @@ static class Program
         Console.WriteLine("Usage:");
         Console.WriteLine("  NrHeroBuilder build [--config <hero.json|dir>] [options]");
         Console.WriteLine("  NrHeroBuilder verify --package <dir> [--config <hero.json|dir>] [options]");
+        Console.WriteLine("  NrHeroBuilder stats [--config <hero.json|dir>] [--json <file>] [options]");
         Console.WriteLine("  NrHeroBuilder version");
         Console.WriteLine("  NrHeroBuilder list-packs [--heroes <dir>]");
         Console.WriteLine();
@@ -170,7 +199,15 @@ static class Program
         Console.WriteLine("  --no-msg                    do not build message binders");
         Console.WriteLine("  --no-runtime                do not write profile.me3/README.md");
         Console.WriteLine("  --keep-out                  do not delete the output directory first");
-        Console.WriteLine("  --apply-stats               apply stats.levels (experimental, Stage 2)");
+        Console.WriteLine("  --no-stats                  do not apply stats.levels (debug/baseline)");
+        Console.WriteLine("  --strict-stats              fail the build when stats leave the vanilla budget");
+        Console.WriteLine();
+        Console.WriteLine("Verify options:");
+        Console.WriteLine("  --no-stats                  skip stats/grades checks (matches a --no-stats build)");
+        Console.WriteLine();
+        Console.WriteLine("Stats options:");
+        Console.WriteLine("  --config <path>             hero config to compare against vanilla ranges");
+        Console.WriteLine("  --json <file>               write the analysis as JSON");
     }
 
     static string GetArg(string[] args, string name)

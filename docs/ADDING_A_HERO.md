@@ -178,11 +178,20 @@ Four entries with `level` = `1`, `2`, `12`, `15`:
     { "level": 2,  "vigor": 10, "mind": 8,  "endurance": 16, "strength": 8,  "dexterity": 18, "intelligence": 5, "faith": 5, "arcane": 5 },
     { "level": 12, "vigor": 24, "mind": 16, "endurance": 34, "strength": 14, "dexterity": 34, "intelligence": 8, "faith": 8, "arcane": 8 },
     { "level": 15, "vigor": 30, "mind": 20, "endurance": 42, "strength": 18, "dexterity": 42, "intelligence": 10, "faith": 10, "arcane": 10 }
-  ]
+  ],
+  "grades": {
+    "hp": "B", "fp": "C", "stamina": "A",
+    "strength": "D", "dexterity": "A", "intelligence": "D",
+    "faith": "D", "arcane": "B"
+  }
 }
 ```
 
-The builder validates the total stat budget against vanilla heroes.
+`stats.levels` is applied to `HeroStatusParam`, `CharaInitParam` and the
+hero-select grades. The builder checks the total stat budget against the ten
+vanilla heroes and reports per-stat deviations. See `docs/STATS.md` for the
+vanilla table, the budget, and the grade mapping (`S` is best, `D` is worst).
+`--no-stats` disables stat application (used by the Stage 0 baseline).
 
 ### `appearance`
 
@@ -345,8 +354,9 @@ Stage 1 limitations:
 
 - only the character name, skill/ultimate/passive titles and summaries, and
   background are written to FMG;
-- stats, skills, armor, weapons and assets are validated but not applied yet
-  (Stages 2, 4, 5, 6);
+- stats are now applied to `HeroStatusParam`, `CharaInitParam` and the hero-select
+  grades (Stage 2); skills, armor, weapons and assets are still validated but not
+  applied yet (Stages 4, 5, 6);
 - portraits and ability icons are still reused from `cloneFrom` (Stage 7).
 
 The old manual `NrRegTool`/`NrParamTool`/`FmgTool` pipeline still works and is

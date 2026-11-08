@@ -34,7 +34,17 @@
       { "level": 2,  "vigor": 14, "mind": 6,  "endurance": 13, "strength": 7,  "dexterity": 18, "intelligence": 4, "faith": 4, "arcane": 11 },
       { "level": 12, "vigor": 38, "mind": 13, "endurance": 34, "strength": 14, "dexterity": 46, "intelligence": 7, "faith": 7, "arcane": 13 },
       { "level": 15, "vigor": 46, "mind": 16, "endurance": 42, "strength": 18, "dexterity": 58, "intelligence": 8, "faith": 8, "arcane": 16 }
-    ]
+    ],
+    "grades": {
+      "hp": "B",
+      "fp": "C",
+      "stamina": "A",
+      "strength": "D",
+      "dexterity": "A",
+      "intelligence": "D",
+      "faith": "D",
+      "arcane": "B"
+    }
   },
 
   "appearance": {

@@ -5,6 +5,8 @@ param(
   [string]$Game = "",
   [string]$VanillaRegulation = "",
   [string[]]$Languages = @(),
+  [switch]$NoStats,
+  [switch]$StrictStats,
   [switch]$NoUi,
   [switch]$RequireUi,
   [switch]$NoBuild
@@ -29,12 +31,15 @@ try {
     $builderArgs += @('--vanilla-regulation', (Join-Path $root 'research\vanilla\regulation.bin'))
   }
   if ($Languages.Count -gt 0) { $builderArgs += @('--langs', ($Languages -join ',')) }
+  if ($NoStats) { $builderArgs += '--no-stats' }
+  if ($StrictStats) { $builderArgs += '--strict-stats' }
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "dist build failed with exit code $LASTEXITCODE" }
 
   $verifyArgs = @('verify', '--package', $Out, '--heroes', $Heroes, '--registry', $Registry)
   if ($Languages.Count -gt 0) { $verifyArgs += @('--langs', ($Languages -join ',')) }
+  if ($NoStats) { $verifyArgs += '--no-stats' }
   & $exe @verifyArgs
   if ($LASTEXITCODE -ne 0) { throw "dist verification failed with exit code $LASTEXITCODE" }
 

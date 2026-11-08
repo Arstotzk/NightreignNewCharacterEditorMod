@@ -115,6 +115,16 @@ namespace NrCore
                 }
             }
 
+            if (Stats?.Grades != null)
+            {
+                foreach (var (name, value) in Stats.Grades.Values())
+                {
+                    if (string.IsNullOrWhiteSpace(value)) continue;
+                    if (!HeroGrades.TryParse(value, out _))
+                        errors.Add($"stats.grades.{name} must be one of S, A, B, C, D (got '{value}')");
+                }
+            }
+
             if (Appearance != null)
             {
                 if (Appearance.Scale < 0.5 || Appearance.Scale > 2.0)
@@ -151,6 +161,87 @@ namespace NrCore
     public sealed class HeroStats
     {
         public List<HeroStatLevel> Levels { get; set; } = new List<HeroStatLevel>();
+        public HeroGrades Grades { get; set; }
+    }
+
+    /// <summary>
+    /// Hero-select stat grades. The game stores 0..4 where 0 is S (best) and 4 is D (worst).
+    /// </summary>
+    public sealed class HeroGrades
+    {
+        public string Hp { get; set; }
+        public string Fp { get; set; }
+        public string Stamina { get; set; }
+        public string Strength { get; set; }
+        public string Dexterity { get; set; }
+        public string Intelligence { get; set; }
+        public string Faith { get; set; }
+        public string Arcane { get; set; }
+
+        public IEnumerable<(string Name, string Value)> Values()
+        {
+            yield return ("hp", Hp);
+            yield return ("fp", Fp);
+            yield return ("stamina", Stamina);
+            yield return ("strength", Strength);
+            yield return ("dexterity", Dexterity);
+            yield return ("intelligence", Intelligence);
+            yield return ("faith", Faith);
+            yield return ("arcane", Arcane);
+        }
+
+        public static bool TryParse(string value, out int stored)
+        {
+            stored = -1;
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            switch (value.Trim().ToUpperInvariant())
+            {
+                case "S": stored = 0; return true;
+                case "A": stored = 1; return true;
+                case "B": stored = 2; return true;
+                case "C": stored = 3; return true;
+                case "D": stored = 4; return true;
+                default:
+                    if (int.TryParse(value, out var numeric) && numeric >= 0 && numeric <= 4)
+                    {
+                        stored = numeric;
+                        return true;
+                    }
+                    return false;
+            }
+        }
+
+        public static string ToLetter(int stored) => stored switch
+        {
+            0 => "S",
+            1 => "A",
+            2 => "B",
+            3 => "C",
+            4 => "D",
+            _ => "?",
+        };
+
+        public IEnumerable<(string Field, int Value)> ParamFields()
+        {
+            foreach (var (name, value) in Values())
+            {
+                if (TryParse(value, out var stored))
+                    yield return (FieldName(name), stored);
+            }
+        }
+
+        public static string FieldName(string name) => name switch
+        {
+            "hp" => "hpGrade",
+            "fp" => "fpGrade",
+            "stamina" => "staminaGrade",
+            "strength" => "strengthGrade",
+            "dexterity" => "dexterityGrade",
+            "intelligence" => "intelligenceGrade",
+            "faith" => "faithGrade",
+            "arcane" => "arcaneGrade",
+            _ => throw new ArgumentOutOfRangeException(nameof(name)),
+        };
     }
 
     public sealed class HeroStatLevel
