@@ -5,6 +5,7 @@ param(
   [int]$GapMs = 50,
   [int]$SettleMs = 250,
   [switch]$NoFocus,
+  [switch]$FocusOnly,
   [string]$Screenshot = ""
 )
 $ErrorActionPreference = 'Stop'
@@ -14,14 +15,39 @@ if (-not ('NrGameInput' -as [type])) {
 using System;
 using System.Runtime.InteropServices;
 public static class NrGameInput {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct INPUT { public uint type; public InputUnion U; }
+  [StructLayout(LayoutKind.Explicit, Size = 32)]
+  public struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+
+  [DllImport("user32.dll", SetLastError = true)]
+  public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern IntPtr SetFocus(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+  public static uint Key(ushort vk, ushort scan, bool up, bool extended) {
+    INPUT input = new INPUT();
+    input.type = 1;
+    input.U.ki = new KEYBDINPUT();
+    input.U.ki.wVk = vk;
+    input.U.ki.wScan = scan;
+    input.U.ki.dwFlags = (uint)((up ? 2 : 0) | (extended ? 1 : 0));
+    input.U.ki.time = 0;
+    input.U.ki.dwExtraInfo = IntPtr.Zero;
+    return SendInput(1, new INPUT[] { input }, Marshal.SizeOf(typeof(INPUT)));
+  }
 }
 "@
 }
 
-# VK, scan code, extended
 $script:NrKeys = @{
   'Up'    = @(0x26, 0x48, $true)
   'Down'  = @(0x28, 0x50, $true)
@@ -46,6 +72,28 @@ $script:NrKeys = @{
   'F4' = @(0x73, 0x3E, $false)
 }
 
+function Focus-Game {
+  param([string]$Name = "nightreign")
+  $proc = Get-Process -Name $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $proc) { throw "process '$Name' is not running" }
+
+  $hWnd = $proc.MainWindowHandle
+  [uint32]$processId = 0
+  $gameThread = [NrGameInput]::GetWindowThreadProcessId($hWnd, [ref]$processId)
+  $current = [NrGameInput]::GetCurrentThreadId()
+  [NrGameInput]::AttachThreadInput($current, $gameThread, $true) | Out-Null
+  [NrGameInput]::ShowWindow($hWnd, 9) | Out-Null
+  [NrGameInput]::SetForegroundWindow($hWnd) | Out-Null
+  [NrGameInput]::SetActiveWindow($hWnd) | Out-Null
+  [NrGameInput]::SetFocus($hWnd) | Out-Null
+  [NrGameInput]::AttachThreadInput($current, $gameThread, $false) | Out-Null
+  Start-Sleep -Milliseconds 100
+  if ([NrGameInput]::GetForegroundWindow() -ne $hWnd) {
+    throw "failed to focus '$Name'"
+  }
+  return $proc
+}
+
 function Send-GameKey {
   param(
     [Parameter(Mandatory = $true)][string]$Key,
@@ -54,19 +102,19 @@ function Send-GameKey {
   $spec = $script:NrKeys[$Key]
   if (-not $spec) { throw "unknown key '$Key' (known: $($script:NrKeys.Keys -join ', '))" }
   $vk, $scan, $extended = $spec
-  $downFlags = if ($extended) { 1 } else { 0 }
-  $upFlags = $downFlags -bor 2
 
-  [NrGameInput]::keybd_event([byte]$vk, [byte]$scan, [uint32]$downFlags, [UIntPtr]::Zero)
+  $sent = [NrGameInput]::Key([uint16]$vk, [uint16]$scan, $false, [bool]$extended)
+  if ($sent -eq 0) { throw "SendInput failed for '$Key' (game may be elevated)" }
   Start-Sleep -Milliseconds $Hold
-  [NrGameInput]::keybd_event([byte]$vk, [byte]$scan, [uint32]$upFlags, [UIntPtr]::Zero)
+  $sent = [NrGameInput]::Key([uint16]$vk, [uint16]$scan, $true, [bool]$extended)
+  if ($sent -eq 0) { throw "SendInput failed for '$Key' keyup" }
 }
 
 function Send-GameSequence {
   param(
     [Parameter(Mandatory = $true)][string]$Keys,
     [int]$Hold = 20,
-    [int]$Gap = 35,
+    [int]$Gap = 50,
     [int]$Settle = 250
   )
 
@@ -95,17 +143,10 @@ function Send-GameSequence {
   if ($Settle -gt 0) { Start-Sleep -Milliseconds $Settle }
 }
 
-function Focus-Game {
-  param([string]$Name = "nightreign")
-  $proc = Get-Process -Name $Name -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $proc) { throw "process '$Name' is not running" }
-  [NrGameInput]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
-  Start-Sleep -Milliseconds 60
-  return $proc
-}
+if (-not $NoFocus) { Focus-Game -Name $ProcessName | Out-Null }
+if ($FocusOnly) { return }
 
 if ($Sequence) {
-  if (-not $NoFocus) { Focus-Game -Name $ProcessName | Out-Null }
   Send-GameSequence -Keys $Sequence -Hold $HoldMs -Gap $GapMs -Settle $SettleMs
 }
 
