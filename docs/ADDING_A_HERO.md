@@ -149,7 +149,12 @@ Steam library. Or build once as the mod author; players install the prebuilt
 
 There is no `id` or `slot`. Slots are assigned by the builder and tracked in `registry.json`.
 
-### `replaceHero` (workaround for the 11th-slot blocker)
+### `replaceHero` (diagnostic only — not the target feature)
+
+> **This is not the intended mod feature.** The mod must keep all 10 vanilla
+> heroes selectable. `replaceHero` overwrites one of them and is kept only as a
+> diagnostic workaround for testing stats/skills while the real 11th-slot
+> blocker is solved in native code. See `docs/NEW_CHARACTER_RESEARCH.md` §0.2.
 
 The game currently rejects selecting a custom `heroId` above 10. As a workaround,
 a pack can overwrite an existing vanilla hero instead of adding a new slot:

@@ -151,4 +151,8 @@ For every hero with `stats.levels`:
   vanilla slot now applies the build. In the hub the character had HP 160 /
   FP 65 / Stamina 60 at level 1 (previously Recluse 200/80/54), and the choice
   survived closing and reopening character select. This unblocks the remaining
-  in-game checks (Stages 2–6). The true 11th slot is still blocked.
+  in-game checks (Stages 2–6). **However, Path A replaces a vanilla hero and is
+  therefore only a diagnostic workaround, not the target mod feature.** An
+  alias with `CharaInitParam.heroId = 1` made the 11th row selectable, but the
+  game loaded Wylder's name/skills/stats and used his save slot; see
+  `docs/NEW_CHARACTER_RESEARCH.md`.
