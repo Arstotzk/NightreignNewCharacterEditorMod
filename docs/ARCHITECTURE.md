@@ -31,6 +31,9 @@ dist/
     enus/menu_dlc01.msgbnd.dcx
     rusru/menu_dlc01.msgbnd.dcx
     ...
+  menu/
+    02_600_heroselect.gfx              # 5×3 UI override
+    02_810_trainingareaheroselect.gfx  # 5×3 UI override
   profile.me3
   README.md
 ```
@@ -211,6 +214,19 @@ Builder обрабатывает все папки `heroes/*/hero.json` и од�
 - Тексты пишутся для всех 15 языков, отсутствующие переводы падают в `en`.
 - `dist/profile.me3` и `dist/README.md` генерируются автоматически.
 - `scripts/build-dist.ps1` собирает и сразу проверяет пакет.
+
+### UI-оверрайд 5×3 (Stage 1.5)
+
+- `scripts/build-ui-overrides.ps1` берёт ванильные
+  `menu/02_600_heroselect.gfx` и `02_810_trainingareaheroselect.gfx` из `data0`,
+  добавляет третий ряд `Item_2_0..Item_2_4` и кладёт результат в `dist/menu/`.
+- Для конвертации используется FFDec (`tools/FFDec/ffdec.jar`) + JRE;
+  XML правит `scripts/gfx_add_row.py`.
+- `scripts/build-dist.ps1` вызывает UI-оверрайд автоматически; при отсутствии
+  инструментов выводит предупреждение и продолжает сборку (или падает с
+  `-RequireUi`).
+- Движок сам заполняет третий ряд героями 11–15; ванильные 10 остаются на
+  первых двух рядах.
 
 ### «Добавил файл и запустил»
 

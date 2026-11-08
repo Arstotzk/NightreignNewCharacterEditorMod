@@ -300,7 +300,7 @@ me3.exe launch -g nightreign --package dist --savefile NR0000_test.sl2
 | Symptom | Likely cause |
 |---|---|
 | Game crashes on boot | Invalid `regulation.bin`; rebuild with the framework |
-| Hero not visible | Slot beyond UI scroll; scroll the grid; check `slot` |
+| Hero not visible | Slot beyond the 15 visible slots; rebuild with the UI override or check `slot` |
 | Name shows as numbers/empty | Missing FMG entry or wrong `characterNameId` |
 | Wrong portrait | Portrait IDs ignored or asset missing |
 | Stats unchanged | `stats.levels` not applied or invalid |
@@ -320,7 +320,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build-dist.ps1
 
 This scans `heroes/`, reads `build/registry.json`, assigns slots (starting at
 11), and writes `dist/regulation.bin` plus FMG binders for all 15 languages.
-It also generates `dist/profile.me3` and `dist/README.md`.
+It also generates `dist/profile.me3`, `dist/README.md`, and the **5×3 character
+select UI override** in `dist/menu/` (requires FFDec, a JRE, and Python; the
+build warns and skips the UI override if they are missing).
 
 Build a single pack (still registry-based):
 

@@ -5,6 +5,8 @@ param(
   [string]$Game = "",
   [string]$VanillaRegulation = "",
   [string[]]$Languages = @(),
+  [switch]$NoUi,
+  [switch]$RequireUi,
   [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -35,6 +37,13 @@ try {
   if ($Languages.Count -gt 0) { $verifyArgs += @('--langs', ($Languages -join ',')) }
   & $exe @verifyArgs
   if ($LASTEXITCODE -ne 0) { throw "dist verification failed with exit code $LASTEXITCODE" }
+
+  if (-not $NoUi) {
+    $uiArgs = @{ Out = $Out }
+    if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
+    if ($RequireUi) { $uiArgs.RequireTools = $true }
+    & (Join-Path $PSScriptRoot 'build-ui-overrides.ps1') @uiArgs
+  }
 
   Write-Host "Dist: $Out"
 } finally {

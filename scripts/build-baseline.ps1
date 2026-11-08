@@ -14,6 +14,7 @@ try {
     NameId = 288100
     Languages = @('en', 'ru')
     NoRuntime = $true
+    NoUi = $true
   }
   if (![string]::IsNullOrWhiteSpace($Game)) { $common.Game = $Game }
   if ($NoBuild) { $common.NoBuild = $true }

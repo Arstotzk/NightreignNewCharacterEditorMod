@@ -9,6 +9,8 @@ param(
   [string[]]$Languages = @(),
   [switch]$NoMsg,
   [switch]$NoRuntime,
+  [switch]$NoUi,
+  [switch]$RequireUi,
   [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -52,6 +54,14 @@ try {
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "hero build failed with exit code $LASTEXITCODE" }
+
+  if (-not $NoUi) {
+    $uiArgs = @{ Out = $Out }
+    if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
+    if ($RequireUi) { $uiArgs.RequireTools = $true }
+    & (Join-Path $PSScriptRoot 'build-ui-overrides.ps1') @uiArgs
+  }
+
   Write-Host "Package: $Out"
 } finally {
   Pop-Location
