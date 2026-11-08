@@ -1,0 +1,16 @@
+[package]
+name = "nr_hero_select_plugin"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+retour = "0.3"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = false

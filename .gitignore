@@ -9,6 +9,10 @@
 /dist/
 /dist_test/
 /dist_replace/
+/dist_plugin/
+
+# Rust build output
+/src/NrHeroSelectPlugin/target/
 
 # Builder reports (written next to the package)
 *.build-report.json
