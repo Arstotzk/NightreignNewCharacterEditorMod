@@ -1,7 +1,0 @@
-Nightreign save backup
-Created: 2026-11-08T12:12:43.2086388+07:00
-Source: C:\Users\Данил\AppData\Roaming\Nightreign\76561198057471168
-SteamID64: 76561198057471168
-Files: NR0000.sl2, NR0000.sl2.bak, steam_autocloud.vdf, GraphicsConfig.xml
-Restore: copy NR0000.sl2 back to the source folder while the game is closed.
-

@@ -1,0 +1,30 @@
+# Third-party tools and binaries
+/tools/
+
+# Extracted game data, dumps, screenshots, temp research
+/research/
+
+# Built mod packages / test packages
+/mod/
+
+# Save backups
+/backup/
+
+# Temporary game copies
+/game_vanilla/
+
+# .NET build outputs
+**/bin/
+**/obj/
+*.user
+.vs/
+
+# Logs and temp
+*.log
+*.tmp
+*.bak
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
