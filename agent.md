@@ -51,11 +51,12 @@
 - Sekiro будет установлен для Mist Raven; ER + DLC — для брони и оружия. Двойной прыжок — DLL-плагин.
 - **Этап 0 выполнен (2026-11-08):** общая логика вынесена в `src/NrCore`; `NrHeroBuilder` собирает пакет из `hero.json`; абсолютные пути убраны; версия зафиксирована в `framework/vendor/versions.json`; baseline воспроизводится `scripts/build-baseline.ps1` и проверяется `NrHeroBuilder verify`.
 - **Проверка Stage 0:** параметры собранного `mod/baseline` побайтово совпадают с прежним ручным `mod/hero11name`; имена EN/RU присутствуют в `CL_MenuText.fmg` и `CL_MenuText_dlc01.fmg`.
-- Следующий этап: **Этап 1** — `registry.json`, GUID → слот, мультигерой, полная локализация, `build --game --out`.
-- Сетка выбора поддерживает больше 10 героев: при 11 героях появляется прокрутка/вторая страница; 11-й слот доступен стрелками.
+- **Этап 1 выполнен (2026-11-08):** `NrHeroBuilder` сканирует `heroes/`, ведёт `build/registry.json` (GUID → слот, `nextSlot`), поддерживает папки и одиночные `*.hero.json`, собирает один `regulation.bin` + FMG для всех 15 языков, пишет `dist/profile.me3` и `dist/README.md`.
+- **Проверка Stage 1:** в игре видны **Cuervo (слот 11)** и **Example Hero (слот 12)** с корректными RU-именами/описаниями; `NrHeroBuilder verify` — 526 проверок, 0 ошибок.
+- Сетка выбора поддерживает больше 10 героев: новые герои на второй странице; из сетки 5×2 нужно перейти к последнему ванильному герою и нажать `Right`/`Down`.
 - Подготовлен план развития и документация: `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/ADDING_A_HERO.md`, `docs/hero.schema.json`.
 - Создан черновой конфиг героя: `heroes/cuervo/hero.json`.
-- Следующий этап: framework-рефакторинг, config-driven builder, уникальные статы (Dex/End), UI-обнаружимость.
+- Следующий этап: **Этап 1.5** — визуальный скроллбар/обнаружимость новых героев в UI.
 
 ## 3. Окружение и пути
 
@@ -76,8 +77,11 @@
 | NrRegTool | прототип | `src/NrRegTool` | decrypt/encrypt `regulation.bin` через `SFUtil`, extract/apply параметров |
 | NrArchiveTool | прототип | `src/NrArchiveTool` | чтение/извлечение файлов из BHD/BHDT через `BinderArchive` + NR-словарь |
 | FmgTool | прототип | `src/FmgTool` | чтение/правка/добавление записей FMG |
-| NrCore | Stage 0 | `src/NrCore` | общая библиотека: params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, конфиг, clone/build/verify |
-| NrHeroBuilder | Stage 0 | `src/NrHeroBuilder` | CLI `build` / `verify` / `version` / `list-packs` |
+| NrCore | Stage 1 | `src/NrCore` | общая библиотека: params, regulation, FMG, msg-биндеры, BHD/BHDT, версии, ID, registry, конфиг, clone/build/verify |
+| NrHeroBuilder | Stage 1 | `src/NrHeroBuilder` | CLI `build` / `verify` / `version` / `list-packs` |
+| build-dist.ps1 | Stage 1 | `scripts` | собрать все паки в один `dist/` и проверить |
+| game-input.ps1 | тест | `scripts` | быстрый ввод клавиш в игру (scan-коды, настраиваемые задержки) |
+| open-character-select.ps1 | тест | `scripts` | быстро открыть выбор персонажа (`M` → `↓` → `F`) |
 | .NET SDK | 10.0.301 | система | сборка утилиты |
 | Python | 3.12.10 | система | вспомогательные скрипты |
 | Node.js | установлен | система | вспомогательные скрипты |
@@ -228,21 +232,27 @@ ID строк: `1000..1007` для героев 1–8, `2008..2009` для ге�
   → me3 launch (offline)
 ```
 
-### Команды (Stage 0, основной путь)
+### Команды (Stage 1, основной путь)
 ```powershell
-# один скрипт: читает heroes/cuervo/hero.json, собирает regulation.bin + FMG имени
+# все паки из heroes/ -> один dist/ + build/registry.json, затем verify
+powershell -ExecutionPolicy Bypass -File scripts\build-dist.ps1
+
+# один пак (registry-based, textBase)
 powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
   -Config heroes\cuervo\hero.json -Out mod\cuervo
 
-# проверка пакета (строки героя + имена EN/RU)
+# проверка всего dist/
 src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
-  --config heroes\cuervo\hero.json --package mod\cuervo --slot 11 --name-id 288100
+  --package dist --heroes heroes --registry build\registry.json
 
-# воспроизвести и проверить baseline
+# воспроизвести Stage 0 baseline (legacy name-id 288100)
 powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
 
 # запуск (офлайн)
-tools\me3\bin\me3.exe launch -g nightreign --package mod\cuervo
+tools\me3\bin\me3.exe launch -g nightreign --package dist
+
+# быстрый ввод для тестов (scan-коды; 20/50 мс надёжно, 10/15 может терять ввод)
+powershell -ExecutionPolicy Bypass -File scripts\open-character-select.ps1 -Extra "Down,Right"
 ```
 
 Ручной путь (`NrRegTool`/`NrParamTool`/`FmgTool`) сохранён для отладки:
@@ -294,22 +304,28 @@ me3 подтверждает override в логе:
 | `regulation.bin` после WitchyBND | ❌ краш `c0000005` |
 | `regulation.bin` после `SFUtil` (roundtrip) | ✅ игра работает |
 | Вход в выбор персонажа | ✅ `M` → `↓` → `F` |
-| Сетка выбора | 11 слотов, прокрутка работает |
+| Сетка выбора | 5×2; при >10 героях появляется вторая страница |
 | Мод с 11-м героем | ✅ отображается и выбирается |
-| Уникальное имя | ✅ «Новый герой» через FMG 288100 |
+| Уникальное имя | ✅ «Новый герой» через FMG 288100 (Stage 0) |
+| **Stage 1: 2 героя (11, 12)** | ✅ Cuervo и Example Hero видны в меню, RU-тексты корректны |
+| **Stage 1: FMG 15 языков** | ✅ 526 проверок `verify`, 0 ошибок |
+| **Stage 1: registry** | ✅ GUID → слот; удаление пака не сдвигает остальные |
+| **Stage 1: одиночный `*.hero.json`** | ✅ сборка и verify проходят |
+| **Stage 1: конфликты** | ✅ дубли GUID, `slot` в конфиге, пустой `name` — ошибки сборки |
 
 ### Поведение сетки (подтверждено)
 - Базовая сетка — 5 колонок × 2 ряда.
-- При 11 героях появляется вертикальная прокрутка: видны 6 слотов (5 верхних + 1 нижний), остальные доступны на предыдущей «странице».
+- При >10 героях появляется вторая страница: новые герои находятся после последнего ванильного героя.
+- Чтобы дойти до новых героев: из сетки 5×2 встать на последнего ванильного (нижний правый), затем `Right`; 11-й герой — первый на второй странице, 12-й — следующий `Right`.
 - Навигация линейная по индексу героя; при выходе за пределы видимой области сетка прокручивается.
-- 11-й герой (последний) достигается стрелками; его карточка показывает скопированные у Wylder имя и способности.
+- Быстрый ввод для тестов: `scripts/game-input.ps1` (20 мс hold / 50 мс gap надёжно; 10/15 мс может терять нажатия).
 
 ### Причина краша (решено)
 WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.bin`, но обратная сборка даёт файл ~1.88 МБ вместо ~1.97 МБ, который игра не принимает. Рабочий путь — `SFUtil.DecryptNightreignRegulation` / `EncryptNightreignRegulation` (`Keys.NR_REGULATION_KEY`, AES-CBC, DCX_ZSTD).
 
 ## 8. Главные неизвестные
 
-1. **Максимум слотов UI.** 11 героев работают, сетка прокручивается. Верхний предел (12, 16, 20?) и точное поведение прокрутки ещё не проверены.
+1. **Максимум слотов UI.** 12 героев работают (11 и 12 на второй странице). Верхний предел (16, 20?) и точное поведение прокрутки ещё не проверены.
 2. **Как игра сопоставляет heroId, HeroMenuParam и CharaInitParam.**
    - по ID строки, по индексу, по порядку?
    - важно ли ID `2010` или достаточно любого уникального?
@@ -335,7 +351,7 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 | Этап | Суть | Статус |
 |---|---|---|
 | 0 | Стабилизация MVP, вынос логики в `NrCore` | ✅ выполнено 2026-11-08 |
-| 1 | Config-driven builder, hero packs, мультигерой | следующая сессия |
+| 1 | Config-driven builder, hero packs, мультигерой | ✅ выполнено 2026-11-08 |
 | 1.5 | UI: третья строка / визуальный скроллбар / сортировка | исследование |
 | 2 | Уникальные статы (Dex/End), баланс | запланировано |
 | 3 | Проверка выбора и сейва на копии | запланировано |
@@ -392,4 +408,9 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 - Абсолютные пути удалены из кода; добавлены `framework/vendor/versions.json` (1.03.3 / 1.03.5, SHA-256 ванильного regulation) и авто-поиск игры через `--game`/`NIGHTREIGN_GAME_DIR`/Steam.
 - Собран `mod/baseline`; `NrHeroBuilder verify` подтвердил все строки героя и имена. Параметры побайтово совпадают с `mod/hero11name`.
 - Добавлены `scripts/build-hero.ps1`, `scripts/build-baseline.ps1`, `baseline/manifest.json`; решение `NrFramework.slnx`.
-- Следующий этап: **Этап 1** — `registry.json`, GUID → слот, мультигерой, полная локализация, `build --game --out`.
+- **Этап 1 завершён:** добавлены `HeroRegistry` (`build/registry.json`, GUID → слот, `nextSlot`, атомарная запись), мультигеройная сборка, одиночные `*.hero.json`, проверка конфликтов ID/GUID, FMG для всех 15 языков с fallback EN, `dist/profile.me3` + `dist/README.md`.
+- `NrHeroBuilder build` без `--config` сканирует `heroes/`; `verify` проверяет все паки и все языки. `scripts/build-dist.ps1` собирает и проверяет `dist/`.
+- Проверено в игре: Cuervo (слот 11) и Example Hero (слот 12) видны в меню выбора; RU-имена и описания корректны.
+- Проверено: 526 проверок verify (2 героя × 15 языков), 0 ошибок; registry сохраняет слоты после удаления пака; конфликты GUID/`slot`/`name` дают понятные ошибки.
+- Добавлены `scripts/game-input.ps1` и `scripts/open-character-select.ps1` для быстрого тестирования меню (scan-коды, 20/50 мс).
+- Следующий этап: **Этап 1.5** — визуальный скроллбар/обнаружимость новых героев в UI.

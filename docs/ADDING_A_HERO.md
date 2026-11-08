@@ -99,6 +99,14 @@ There is **no `id` or `slot`** in the config. The builder assigns the next free 
 
 ### 4.3 Build
 
+Build all packs into one shared package:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-dist.ps1
+```
+
+Or build one pack:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
   -Config heroes\my_hero\hero.json -Out mod\my_hero
@@ -252,6 +260,18 @@ You do **not** choose a slot. The builder:
 
 All internal param/text IDs are derived from that slot. Never hardcode them in your pack.
 
+Text IDs use `textBase = 900000 + slot * 100`:
+
+| Offset | Text |
+|---|---|
+| +0 | character name |
+| +1 / +2 | character skill title / summary |
+| +3 / +4 | ultimate art title / summary |
+| +5 / +6 | passive ability title / summary |
+| +7 | background description |
+
+For slot 11 the range is `901100..901107`; for slot 12 it is `901200..901207`.
+
 If two packs somehow map to the same slot, the build fails before writing anything.
 
 ---
@@ -290,43 +310,46 @@ Always keep a save backup before testing.
 
 ---
 
-## 9. Current workflow (Stage 0)
+## 9. Current workflow (Stage 1)
 
-The Stage 0 builder reads one hero config and produces a ready me3 package:
+Build **all** hero packs into one shared package:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-dist.ps1
+```
+
+This scans `heroes/`, reads `build/registry.json`, assigns slots (starting at
+11), and writes `dist/regulation.bin` plus FMG binders for all 15 languages.
+It also generates `dist/profile.me3` and `dist/README.md`.
+
+Build a single pack (still registry-based):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
   -Config heroes\cuervo\hero.json -Out mod\cuervo
 ```
 
-It builds:
-
-- `mod\cuervo\regulation.bin` — hero slot cloned from `cloneFrom`;
-- `mod\cuervo\msg\<lang>\menu_dlc01.msgbnd.dcx` — the character name for every
-  language in `hero.json`.
-
-Verify the package:
+Verify a package:
 
 ```powershell
 src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe verify `
-  --config heroes\cuervo\hero.json --package mod\cuervo --slot 11 --name-id 288100
+  --package dist --heroes heroes --registry build\registry.json
 ```
 
-Reproduce the known-good baseline:
+Slots are stable: a GUID keeps its slot in `registry.json`; removing one pack
+does not shift the others, and a removed slot is not reused.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-baseline.ps1
-```
+Stage 1 limitations:
 
-Stage 0 limitations:
-
-- the slot is explicit (`--slot`, default `11`); `registry.json` and multiple
-  heroes arrive in Stage 1;
-- only the character name is written to FMG; other localized strings are Stage 1;
-- stats, skills, armor, weapons and assets are validated but not applied yet.
+- only the character name, skill/ultimate/passive titles and summaries, and
+  background are written to FMG;
+- stats, skills, armor, weapons and assets are validated but not applied yet
+  (Stages 2, 4, 5, 6);
+- portraits and ability icons are still reused from `cloneFrom` (Stage 7).
 
 The old manual `NrRegTool`/`NrParamTool`/`FmgTool` pipeline still works and is
-kept for debugging.
+kept for debugging. The Stage 0 baseline (`--slot 11 --name-id 288100`) remains
+reproducible with `scripts\build-baseline.ps1`.
 
 ---
 

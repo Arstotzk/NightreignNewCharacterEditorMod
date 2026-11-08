@@ -4,6 +4,12 @@
   "type": "object",
   "additionalProperties": true,
   "required": ["schemaVersion", "guid", "cloneFrom", "locales"],
+  "not": {
+    "anyOf": [
+      { "required": ["id"] },
+      { "required": ["slot"] }
+    ]
+  },
   "properties": {
     "schemaVersion": { "type": "integer", "const": 1 },
     "guid": {
