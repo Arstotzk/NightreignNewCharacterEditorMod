@@ -147,5 +147,8 @@ For every hero with `stats.levels`:
   fresh expedition (or a fresh character) is required to see the new numbers.
   This is why the status page still showed HP 200 / FP 80 / Stamina 54 with an
   extreme diagnostic build.
-- Remaining in-game check: start a new expedition, confirm HP/FP/Stamina and the
-  hero-select grades, then record the result here.
+- **2026-11-08, Path A (`replaceHero: wylder`):** switching to the replaced
+  vanilla slot now applies the build. In the hub the character had HP 160 /
+  FP 65 / Stamina 60 at level 1 (previously Recluse 200/80/54), and the choice
+  survived closing and reopening character select. This unblocks the remaining
+  in-game checks (Stages 2–6). The true 11th slot is still blocked.

@@ -67,7 +67,8 @@ static class Program
         Console.WriteLine($"  regulation: {report.Regulation}");
         foreach (var hero in report.Heroes.OrderBy(h => h.Slot))
         {
-            Console.WriteLine($"  slot {hero.Slot}: {hero.Pack} ({hero.Guid}) textMode={hero.TextMode}");
+            var label = hero.ReplacesHero.HasValue ? $"replaces vanilla {hero.Slot}" : $"slot {hero.Slot}";
+            Console.WriteLine($"  {label}: {hero.Pack} ({hero.Guid}) textMode={hero.TextMode}");
             foreach (var pair in hero.Ids)
                 Console.WriteLine($"    {pair.Key} = {pair.Value}");
             foreach (var warning in hero.Warnings) Console.WriteLine($"    warning: {warning}");

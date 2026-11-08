@@ -139,6 +139,7 @@ Steam library. Or build once as the mod author; players install the prebuilt
 | `guid` | string | yes | UUID generated once; stable identity |
 | `internalName` | string | no | Debug name |
 | `cloneFrom` | string | yes | Base hero id (`wylder`, `guardian`, ...) |
+| `replaceHero` | string | no | Overwrite an existing vanilla hero instead of adding a new slot. Workaround for the 11th-slot blocker; see 5.1. |
 | `locales` | object | yes | Localized strings |
 | `stats` | object | no | Level 1/2/12/15 stat presets |
 | `appearance` | object | no | Armor, scale |
@@ -147,6 +148,39 @@ Steam library. Or build once as the mod author; players install the prebuilt
 | `assets` | object | no | Portrait and icons |
 
 There is no `id` or `slot`. Slots are assigned by the builder and tracked in `registry.json`.
+
+### `replaceHero` (workaround for the 11th-slot blocker)
+
+The game currently rejects selecting a custom `heroId` above 10. As a workaround,
+a pack can overwrite an existing vanilla hero instead of adding a new slot:
+
+```json
+{
+  "cloneFrom": "wylder",
+  "replaceHero": "wylder"
+}
+```
+
+The builder then rewrites that vanilla hero's rows (`HeroParam`, `HeroMenuParam`,
+`CharaInitParam`, `HeroStatusParam`, `HeroOperationExplanationParam`) and writes
+the pack's texts into FMG. The game selects the vanilla slot, but the menu and
+in-game data are the custom hero's.
+
+Trade-offs:
+
+- the original vanilla hero is no longer available;
+- model, weapon, animations and icons still come from `cloneFrom` until Stages
+  5–7 are implemented;
+- this is **not** an extra slot; it is a playable workaround that unblocks
+  in-game testing of stats/skills.
+
+Build a replacement package with a normal single-pack build (do not put it in
+`heroes/` if you also want to build the normal 11th-slot package):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-hero.ps1 `
+  -Config heroes\cuervo\replace.hero.json -Out dist_replace -NoUi
+```
 
 ### `locales`
 

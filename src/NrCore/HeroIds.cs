@@ -28,6 +28,21 @@ namespace NrCore
             Slot = slot;
         }
 
+        HeroIds(int slot, bool vanilla)
+        {
+            if (!vanilla)
+                throw new ArgumentException("use HeroIds(int) for custom slots", nameof(vanilla));
+            if (slot < 1 || slot > HeroCatalog.VanillaByName.Count)
+                throw new ArgumentOutOfRangeException(nameof(slot), $"vanilla hero id must be 1..{HeroCatalog.VanillaByName.Count}");
+            Slot = slot;
+        }
+
+        /// <summary>
+        /// IDs of an existing vanilla hero. Used by replaceHero mode, where a pack
+        /// overwrites a vanilla slot instead of adding a new one.
+        /// </summary>
+        public static HeroIds ForVanillaHero(int heroId) => new HeroIds(heroId, true);
+
         public int TextId(int offset) => TextBase + offset;
         public int StatusId(int levelIndex) => HeroStatusBase + levelIndex;
         public int OperationId(int index) => HeroOperationBase + index;

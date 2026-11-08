@@ -13,6 +13,14 @@ namespace NrCore
         public string Guid { get; set; }
         public string InternalName { get; set; }
         public string CloneFrom { get; set; }
+
+        /// <summary>
+        /// Optional vanilla hero name or id (1..10). When set, the pack overwrites that
+        /// vanilla slot instead of creating a new custom slot. This is the "Path A"
+        /// workaround: the game selects a vanilla hero, but all of its data is replaced.
+        /// </summary>
+        public string ReplaceHero { get; set; }
+
         public Dictionary<string, HeroLocale> Locales { get; set; } = new Dictionary<string, HeroLocale>();
         public HeroStats Stats { get; set; }
         public HeroAppearance Appearance { get; set; }
@@ -83,6 +91,18 @@ namespace NrCore
             {
                 try { HeroCatalog.ResolveVanillaId(CloneFrom); }
                 catch (Exception ex) { errors.Add(ex.Message); }
+            }
+
+            if (!string.IsNullOrWhiteSpace(ReplaceHero))
+            {
+                try
+                {
+                    HeroCatalog.ResolveVanillaId(ReplaceHero);
+                    if (string.Equals(ReplaceHero.Trim(), CloneFrom?.Trim(), StringComparison.OrdinalIgnoreCase))
+                        warnings.Add($"replaceHero uses '{ReplaceHero}' as both carrier and clone source; " +
+                                     "the vanilla hero's own data is reused as the base.");
+                }
+                catch (Exception ex) { errors.Add("replaceHero: " + ex.Message); }
             }
 
             if (Locales == null || Locales.Count == 0)

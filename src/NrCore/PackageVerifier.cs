@@ -67,7 +67,7 @@ namespace NrCore
 
                 foreach (var pack in packs)
                 {
-                    var ids = new HeroIds(pack.Slot);
+                    var ids = pack.ReplacesHero ? HeroIds.ForVanillaHero(pack.Slot) : new HeroIds(pack.Slot);
                     var nameId = options.NameId ?? ids.TextBase;
                     var useTextBase = !options.NameId.HasValue;
 
@@ -93,6 +93,7 @@ namespace NrCore
             public string Name;
             public HeroConfig Config;
             public int Slot;
+            public bool ReplacesHero;
         }
 
         static List<VerifyPack> LoadPacks(VerifyOptions options, VerifyReport report)
@@ -117,16 +118,8 @@ namespace NrCore
             }
 
             HeroRegistry registry = null;
-            if (!options.Slot.HasValue)
-            {
-                var registryPath = options.RegistryPath ?? Path.Combine(RepoLayout.FindRoot(), "build", "registry.json");
-                if (!File.Exists(registryPath))
-                {
-                    report.Errors.Add($"FAIL registry not found: {registryPath}");
-                    return new List<VerifyPack>();
-                }
-                registry = HeroRegistry.Load(registryPath);
-            }
+            var registryLoaded = false;
+            var registryPath = options.RegistryPath ?? Path.Combine(RepoLayout.FindRoot(), "build", "registry.json");
 
             var packs = new List<VerifyPack>();
             foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
@@ -141,15 +134,44 @@ namespace NrCore
                         continue;
                     }
 
+                    int? replaceHeroId = null;
+                    if (!string.IsNullOrWhiteSpace(config.ReplaceHero))
+                    {
+                        replaceHeroId = HeroCatalog.ResolveVanillaId(config.ReplaceHero);
+                        if (options.Slot.HasValue)
+                        {
+                            report.Errors.Add($"FAIL {path}: --slot cannot be combined with replaceHero");
+                            continue;
+                        }
+                    }
+
                     int slot;
                     if (options.Slot.HasValue)
                     {
                         slot = options.Slot.Value;
                     }
-                    else if (!registry.TryGetSlot(config.Guid, out slot))
+                    else if (replaceHeroId.HasValue)
                     {
-                        report.Errors.Add($"FAIL {path}: GUID {config.Guid} is not in registry");
-                        continue;
+                        slot = replaceHeroId.Value;
+                    }
+                    else
+                    {
+                        if (!registryLoaded)
+                        {
+                            registryLoaded = true;
+                            if (!File.Exists(registryPath))
+                            {
+                                report.Errors.Add($"FAIL registry not found: {registryPath}");
+                                return new List<VerifyPack>();
+                            }
+                            registry = HeroRegistry.Load(registryPath);
+                        }
+
+                        if (!registry.TryGetSlot(config.Guid, out slot))
+                        {
+                            report.Errors.Add($"FAIL {path}: GUID {config.Guid} is not in registry");
+                            continue;
+                        }
                     }
 
                     packs.Add(new VerifyPack
@@ -158,6 +180,7 @@ namespace NrCore
                         Name = HeroPacks.PackName(path),
                         Config = config,
                         Slot = slot,
+                        ReplacesHero = replaceHeroId.HasValue,
                     });
                 }
                 catch (Exception ex)

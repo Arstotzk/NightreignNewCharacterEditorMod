@@ -8,6 +8,7 @@
 /mod/
 /dist/
 /dist_test/
+/dist_replace/
 
 # Builder reports (written next to the package)
 *.build-report.json

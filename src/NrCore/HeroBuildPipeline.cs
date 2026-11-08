@@ -54,6 +54,10 @@ namespace NrCore
         public string Guid { get; set; }
         public int Slot { get; set; }
         public string CloneFrom { get; set; }
+
+        /// <summary>Vanilla hero id overwritten by this pack (replaceHero mode), or null.</summary>
+        public int? ReplacesHero { get; set; }
+
         public string TextMode { get; set; }
         public Dictionary<string, int> Ids { get; set; } = new Dictionary<string, int>();
         public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
@@ -139,6 +143,7 @@ namespace NrCore
             public HeroIds Ids;
             public int NameId;
             public bool UseTextBase;
+            public int? ReplaceHeroId;
             public List<string> Warnings { get; } = new List<string>();
         }
 
@@ -200,13 +205,25 @@ namespace NrCore
 
                 foreach (var pack in packs)
                 {
-                    HeroCloner.Clone(paramsDir, defsDir, new CloneHeroOptions
+                    if (pack.ReplaceHeroId.HasValue)
                     {
-                        NewSlot = pack.Ids.Slot,
-                        FromHero = HeroCatalog.ResolveVanillaId(pack.Config.CloneFrom),
-                        NameId = pack.NameId,
-                        OverwriteExisting = false,
-                    });
+                        HeroCloner.Replace(paramsDir, defsDir, new ReplaceHeroOptions
+                        {
+                            TargetHero = pack.ReplaceHeroId.Value,
+                            FromHero = HeroCatalog.ResolveVanillaId(pack.Config.CloneFrom),
+                            NameId = pack.NameId,
+                        });
+                    }
+                    else
+                    {
+                        HeroCloner.Clone(paramsDir, defsDir, new CloneHeroOptions
+                        {
+                            NewSlot = pack.Ids.Slot,
+                            FromHero = HeroCatalog.ResolveVanillaId(pack.Config.CloneFrom),
+                            NameId = pack.NameId,
+                            OverwriteExisting = false,
+                        });
+                    }
 
                     if (pack.UseTextBase)
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
@@ -320,11 +337,30 @@ namespace NrCore
             var used = new HashSet<int>();
             foreach (var pack in packs.OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase))
             {
-                int slot = options.Slot ?? registry.GetOrAssignSlot(pack.Config.Guid, pack.Name);
+                int? replaceHeroId = null;
+                if (!string.IsNullOrWhiteSpace(pack.Config.ReplaceHero))
+                {
+                    replaceHeroId = HeroCatalog.ResolveVanillaId(pack.Config.ReplaceHero);
+                    if (options.Slot.HasValue)
+                        throw new HeroBuildException("--slot cannot be combined with replaceHero",
+                            new[] { $"{pack.Name}: replaceHero already fixes the target slot to {replaceHeroId}" });
+                }
+
+                int slot;
+                if (replaceHeroId.HasValue)
+                {
+                    slot = replaceHeroId.Value;
+                }
+                else
+                {
+                    slot = options.Slot ?? registry.GetOrAssignSlot(pack.Config.Guid, pack.Name);
+                }
+
                 if (!used.Add(slot))
                     throw new HeroBuildException("slot conflict", new[] { $"slot {slot} is assigned to more than one hero pack" });
 
-                pack.Ids = new HeroIds(slot);
+                pack.ReplaceHeroId = replaceHeroId;
+                pack.Ids = replaceHeroId.HasValue ? HeroIds.ForVanillaHero(slot) : new HeroIds(slot);
                 pack.UseTextBase = !options.NameId.HasValue;
                 pack.NameId = options.NameId ?? pack.Ids.TextBase;
 
@@ -335,6 +371,7 @@ namespace NrCore
                     Guid = pack.Config.Guid,
                     Slot = slot,
                     CloneFrom = pack.Config.CloneFrom,
+                    ReplacesHero = replaceHeroId,
                     TextMode = pack.UseTextBase ? "textBase" : "legacy",
                     Ids = new Dictionary<string, int>
                     {
@@ -357,6 +394,7 @@ namespace NrCore
             {
                 foreach (var info in report.Heroes)
                 {
+                    if (info.ReplacesHero.HasValue) continue;
                     if (!registry.TryGetSlot(info.Guid, out var registered) || registered != info.Slot)
                         throw new HeroBuildException("registry inconsistency",
                             new[] { $"GUID {info.Guid} was not registered at slot {info.Slot}" });
@@ -366,6 +404,11 @@ namespace NrCore
 
         static void AddStageWarnings(Pack pack, HeroBuildInfo info, bool applyStats)
         {
+            if (info.ReplacesHero.HasValue)
+                info.Warnings.Add(
+                    $"replaceHero: overwrites vanilla hero {info.ReplacesHero} in place; " +
+                    "the original vanilla character is no longer available");
+
             if (pack.Config.Skills != null)
                 info.Warnings.Add("skills.* is not applied in Stage 1 (planned for Stage 4).");
             if (pack.Config.Weapon != null && pack.Config.Weapon.RightHand >= 0)
@@ -436,6 +479,9 @@ namespace NrCore
             var errors = new List<string>();
             foreach (var pack in packs)
             {
+                // replaceHero intentionally reuses vanilla row IDs.
+                if (pack.ReplaceHeroId.HasValue) continue;
+
                 CheckFree(paramsDir, defsDir, "HeroParam", pack.Ids.HeroParam, pack, errors);
                 CheckFree(paramsDir, defsDir, "HeroMenuParam", pack.Ids.HeroMenuParam, pack, errors);
                 CheckFree(paramsDir, defsDir, "CharaInitParam", pack.Ids.CharaInitPlayer, pack, errors);
@@ -746,7 +792,10 @@ namespace NrCore
             foreach (var info in report.Heroes.OrderBy(h => h.Slot))
             {
                 var name = info.Names.TryGetValue("engus", out var en) ? en : info.Pack;
-                sb.AppendLine($"- Slot {info.Slot}: **{name}** (`{info.Pack}`)");
+                if (info.ReplacesHero.HasValue)
+                    sb.AppendLine($"- Replaces vanilla slot {info.Slot}: **{name}** (`{info.Pack}`)");
+                else
+                    sb.AppendLine($"- Slot {info.Slot}: **{name}** (`{info.Pack}`)");
             }
             sb.AppendLine();
             sb.AppendLine("## Run (offline only)");
