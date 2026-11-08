@@ -1,0 +1,602 @@
+[
+  {
+    "ID": 100,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 1,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144710,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 101,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 1,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144810,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 102,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 1,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144910,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 200,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 2,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144720,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 201,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 2,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144820,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 202,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 2,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144920,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 300,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 3,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144730,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 301,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 3,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144830,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 302,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 3,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144930,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 400,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 4,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144740,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 401,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 4,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144840,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 402,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 4,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144940,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 500,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 5,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144750,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 501,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 5,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144851,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 502,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 5,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144950,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 600,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 6,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144760,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 601,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 6,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144861,
+    "spEffectId": 603050,
+    "shortcutTextId": 144862
+  },
+  {
+    "ID": 602,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 6,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144960,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 700,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 7,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144770,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 701,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 7,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144871,
+    "spEffectId": 603060,
+    "shortcutTextId": 144872
+  },
+  {
+    "ID": 702,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 7,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144970,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 800,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 8,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144780,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 801,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 8,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144881,
+    "spEffectId": 603070,
+    "shortcutTextId": 144882
+  },
+  {
+    "ID": 802,
+    "Name": "",
+    "disableParam_NT": 0,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 8,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144981,
+    "spEffectId": 603071,
+    "shortcutTextId": 144982
+  },
+  {
+    "ID": 900,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 9,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144790,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 901,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 9,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144890,
+    "spEffectId": 603080,
+    "shortcutTextId": 144891
+  },
+  {
+    "ID": 902,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 9,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144990,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 1000,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 10,
+    "displaySlot": 0,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144795,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  },
+  {
+    "ID": 1001,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 10,
+    "displaySlot": 1,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144895,
+    "spEffectId": 603090,
+    "shortcutTextId": 144896
+  },
+  {
+    "ID": 1002,
+    "Name": "",
+    "disableParam_NT": 1,
+    "disableParamReserve1": 0,
+    "disableParamReserve2": [
+      0,
+      0,
+      0
+    ],
+    "heroId": 10,
+    "displaySlot": 2,
+    "midPadding": [
+      0,
+      0
+    ],
+    "hintTextId": 144995,
+    "spEffectId": -1,
+    "shortcutTextId": -1
+  }
+]
