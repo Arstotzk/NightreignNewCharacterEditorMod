@@ -6,6 +6,8 @@
 
 # Built mod packages / test packages
 /mod/
+/dist/
+/dist_test/
 
 # Builder reports (written next to the package)
 *.build-report.json

@@ -1,12 +1,14 @@
 param(
   [string]$Config = "heroes\cuervo\hero.json",
   [string]$Out = "",
-  [int]$Slot = 11,
-  [int]$NameId = 288100,
+  [int]$Slot = 0,
+  [int]$NameId = 0,
+  [string]$Registry = "",
   [string]$Game = "",
   [string]$VanillaRegulation = "",
   [string[]]$Languages = @(),
   [switch]$NoMsg,
+  [switch]$NoRuntime,
   [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -20,7 +22,6 @@ try {
 
   $exe = Join-Path $root 'src\NrHeroBuilder\bin\Release\net10.0\NrHeroBuilder.exe'
   if (!(Test-Path $exe)) { throw "builder not found: $exe (run without -NoBuild)" }
-
   if (!(Test-Path $Config)) { throw "hero config not found: $Config" }
 
   if ([string]::IsNullOrWhiteSpace($Out)) {
@@ -35,7 +36,10 @@ try {
     $Out = Join-Path $root "mod\$packName"
   }
 
-  $builderArgs = @('build', '--config', $Config, '--out', $Out, '--slot', $Slot, '--name-id', $NameId)
+  $builderArgs = @('build', '--config', $Config, '--out', $Out)
+  if ($Slot -gt 0) { $builderArgs += @('--slot', $Slot) }
+  if ($NameId -gt 0) { $builderArgs += @('--name-id', $NameId) }
+  if (![string]::IsNullOrWhiteSpace($Registry)) { $builderArgs += @('--registry', $Registry) }
   if (![string]::IsNullOrWhiteSpace($Game)) { $builderArgs += @('--game', $Game) }
   if (![string]::IsNullOrWhiteSpace($VanillaRegulation)) {
     $builderArgs += @('--vanilla-regulation', $VanillaRegulation)
@@ -44,6 +48,7 @@ try {
   }
   if ($Languages.Count -gt 0) { $builderArgs += @('--langs', ($Languages -join ',')) }
   if ($NoMsg) { $builderArgs += '--no-msg' }
+  if ($NoRuntime) { $builderArgs += '--no-runtime' }
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "hero build failed with exit code $LASTEXITCODE" }
