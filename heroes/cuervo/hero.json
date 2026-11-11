@@ -2,38 +2,82 @@
   "schemaVersion": 1,
   "guid": "f942e376-be20-4538-b32e-26c0e13f6164",
   "internalName": "Cuervo",
-  "cloneFrom": "wylder",
-
+  "cloneFrom": "guardian",
   "locales": {
     "en": {
       "name": "Cuervo",
       "skillTitle": "Mist Raven",
-      "skillSummary": "Crouch to evade, teleport behind the locked target, and strike from above with increased damage.",
+      "skillSummary": "Slip away in mist and strike the target from above and behind.",
       "ultimateTitle": "Meteor Drop",
       "ultimateSummary": "Crash down from above, then finish the target with a follow-up strike.",
       "passiveTitle": "Double Jump",
       "passiveSummary": "Jump again while airborne.",
-      "background": "A wanderer who turned the battlefield into a stage for leaps and dives."
+      "background": "A wanderer who turned the battlefield into a stage for leaps and dives.",
+      "skillDescription": "Drop low to slip under an attack, then vanish in mist and reappear behind the locked-on target.\nThe follow-up plunging strike deals increased damage.",
+      "ultimateDescription": "Leap high into the air and crash down on the target, damaging nearby enemies.\nPress again after landing to deliver a finishing strike.",
+      "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction."
     },
     "ru": {
       "name": "Куэрво",
       "skillTitle": "Туманный ворон",
-      "skillSummary": "Присядьте, уклоняясь от атаки, телепортируйтесь за спину цели в таргете и нанесите удар сверху с повышенным уроном.",
+      "skillSummary": "Уйдите от атаки в тумане и ударьте цель сверху со спины.",
       "ultimateTitle": "Метеоритный удар",
       "ultimateSummary": "Обрушьтесь сверху, а затем добейте цель дополнительной атакой.",
       "passiveTitle": "Двойной прыжок",
       "passiveSummary": "Совершите второй прыжок в воздухе.",
-      "background": "Странник, превративший поле боя в арену для прыжков и пикирований."
+      "background": "Странник, превративший поле боя в арену для прыжков и пикирований.",
+      "skillDescription": "Пригнитесь, чтобы уйти из-под атаки, растворитесь в тумане и появитесь за спиной цели в таргете.\nСледующий удар сверху наносит повышенный урон.",
+      "ultimateDescription": "Взмойте высоко в воздух и обрушьтесь на цель, нанося урон врагам поблизости.\nНажмите снова после приземления, чтобы добить цель.",
+      "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление."
     }
   },
-
   "stats": {
     "_note": "Chosen by project owner: Vig 46, Mind 16, End 42, Str 18, Dex 58, Int 8, Fai 8, Arc 16 at level 15.",
     "levels": [
-      { "level": 1,  "vigor": 7,  "mind": 4,  "endurance": 6,  "strength": 4,  "dexterity": 8,  "intelligence": 2, "faith": 2, "arcane": 10 },
-      { "level": 2,  "vigor": 14, "mind": 6,  "endurance": 13, "strength": 7,  "dexterity": 18, "intelligence": 4, "faith": 4, "arcane": 11 },
-      { "level": 12, "vigor": 38, "mind": 13, "endurance": 34, "strength": 14, "dexterity": 46, "intelligence": 7, "faith": 7, "arcane": 13 },
-      { "level": 15, "vigor": 46, "mind": 16, "endurance": 42, "strength": 18, "dexterity": 58, "intelligence": 8, "faith": 8, "arcane": 16 }
+      {
+        "level": 1,
+        "vigor": 7,
+        "mind": 4,
+        "endurance": 6,
+        "strength": 4,
+        "dexterity": 8,
+        "intelligence": 2,
+        "faith": 2,
+        "arcane": 10
+      },
+      {
+        "level": 2,
+        "vigor": 14,
+        "mind": 6,
+        "endurance": 13,
+        "strength": 7,
+        "dexterity": 18,
+        "intelligence": 4,
+        "faith": 4,
+        "arcane": 11
+      },
+      {
+        "level": 12,
+        "vigor": 38,
+        "mind": 13,
+        "endurance": 34,
+        "strength": 14,
+        "dexterity": 46,
+        "intelligence": 7,
+        "faith": 7,
+        "arcane": 13
+      },
+      {
+        "level": 15,
+        "vigor": 46,
+        "mind": 16,
+        "endurance": 42,
+        "strength": 18,
+        "dexterity": 58,
+        "intelligence": 8,
+        "faith": 8,
+        "arcane": 16
+      }
     ],
     "grades": {
       "hp": "B",
@@ -46,38 +90,26 @@
       "arcane": "B"
     }
   },
-
   "appearance": {
     "scale": 1.0,
     "bodyType": "male",
     "hideHelmet": false,
     "source": {
-      "head": "Raptor's Set",
-      "body": "Raptor's Set",
-      "arms": "Thiollier's Set",
-      "legs": "Thiollier's Set"
+      "model": "Guardian (cloneFrom)"
     },
-    "armor": {
-      "head": 5000000,
-      "body": 5000100,
-      "arms": 5000200,
-      "legs": 5000300
-    }
+    "_note": "Model, armor and body come from cloneFrom (Guardian) until custom assets exist."
   },
-
   "skills": {
     "passive": "double_jump",
     "character": "mist_raven",
     "ultimate": "meteor_drop"
   },
-
   "weapon": {
-    "source": "Smithscript Cirque (ER DLC)",
-    "rightHand": 3750000,
+    "source": "Hookclaws (paired claws)",
+    "rightHand": 22000000,
     "leftHand": -1,
     "art": 0
   },
-
   "assets": {
     "portrait": "assets/portrait.png",
     "iconPassive": "assets/icon_passive.png",
