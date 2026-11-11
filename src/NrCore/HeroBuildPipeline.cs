@@ -233,6 +233,7 @@ namespace NrCore
                     if (pack.UseTextBase)
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
+                    ApplyParamRows(paramsDir, defsDir, pack);
                     ApplyLoadout(paramsDir, defsDir, pack);
                     ApplyArmorModels(paramsDir, defsDir, pack);
                     if (HasPassive(pack)) ApplyPassiveMarker(paramsDir, defsDir, pack);
@@ -243,6 +244,7 @@ namespace NrCore
 
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
                 AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
+                AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -725,6 +727,93 @@ namespace NrCore
             var outPath = Path.Combine(outDir, MaterialBinder);
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             OodleSupport.RunWithOodle(() => bnd.Write(outPath));
+        }
+
+        static void ApplyParamRows(string paramsDir, string defsDir, Pack pack)
+        {
+            foreach (var entry in pack.Config.Params ?? new List<HeroParamRow>())
+            {
+                ParamSet.Edit(paramsDir, defsDir, entry.Param, param =>
+                {
+                    var row = new PARAM.Row(ParamSet.FindRow(param, entry.From)) { ID = entry.Id };
+                    foreach (var (field, value) in entry.Set)
+                    {
+                        if (field.StartsWith("_")) continue;
+                        var raw = value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() : value.GetRawText();
+                        ParamSet.Set(row, field, ParamSet.ConvertValue(ParamSet.Get(row, field), raw));
+                    }
+                    ParamSet.AddOrReplace(param, row);
+                });
+            }
+        }
+
+        const string AnimDir = @"W:\CL\data\Target\INTERROOT_win64\chr\c0000\";
+
+        /// <summary>
+        /// Adds packs' assets/anim/ files to the player's anim binders: aNN.tae into
+        /// chr/c0000.anibnd, aNNN_XXXXXX.hkx into chr/c0000_a{NNN/10}x.anibnd (NNN &lt; 100).
+        /// ER and NR share the compendium of these binders, so ER hkx load as is.
+        /// </summary>
+        static void AddAnimations(List<Pack> packs, string gameDir, string dictionaryPath, string outDir)
+        {
+            var files = packs
+                .Select(p => Path.Combine(Path.GetDirectoryName(p.Path), "assets", "anim"))
+                .Where(Directory.Exists)
+                .SelectMany(Directory.GetFiles)
+                .ToList();
+            if (files.Count == 0) return;
+            if (gameDir == null) throw new HeroBuildException("assets/anim needs the game folder (--game)");
+
+            var targets = new Dictionary<string, List<(int Id, string Name, string Path)>>();
+            foreach (var file in files)
+            {
+                var name = Path.GetFileName(file);
+                var stem = Path.GetFileNameWithoutExtension(file);
+                string binder; int id; string inner;
+                if (name.EndsWith(".tae", StringComparison.OrdinalIgnoreCase))
+                {
+                    int tae = int.Parse(stem.Substring(1));
+                    binder = "chr/c0000.anibnd.dcx"; id = 5000000 + tae; inner = AnimDir + @"tae\" + name;
+                }
+                else if (name.EndsWith(".hkx", StringComparison.OrdinalIgnoreCase))
+                {
+                    int group = int.Parse(stem.Substring(1, 3)), anim = int.Parse(stem.Substring(5));
+                    if (group >= 100) throw new HeroBuildException($"assets/anim/{name}: only a000..a099 are supported");
+                    var bucket = $"a{group / 10}x";
+                    binder = $"chr/c0000_{bucket}.anibnd.dcx"; id = 1000000000 + group * 1000000 + anim;
+                    inner = AnimDir + $@"hkx\{bucket}_compendium\" + name;
+                }
+                else continue;
+                if (!targets.TryGetValue(binder, out var list)) targets[binder] = list = new();
+                list.Add((id, inner, file));
+            }
+
+            foreach (var (binder, list) in targets)
+            {
+                var bytes = ExtractGameFile(gameDir, dictionaryPath, binder);
+                var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
+                foreach (var (id, inner, path) in list)
+                {
+                    bnd.Files.RemoveAll(f => f.ID == id);
+                    bnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, id, inner, File.ReadAllBytes(path)));
+                }
+                bnd.Files.Sort((a, b) => a.ID.CompareTo(b.ID));
+                var outPath = Path.Combine(outDir, binder);
+                Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+                OodleSupport.RunWithOodle(() => bnd.Write(outPath));
+            }
+        }
+
+        static byte[] ExtractGameFile(string gameDir, string dictionaryPath, string relative)
+        {
+            foreach (var archive in new[] { "data0", "data1", "data2", "data3", "dlc01" })
+            {
+                var bhd = Path.Combine(gameDir, archive + ".bhd");
+                if (!File.Exists(bhd)) continue;
+                try { return Archive.ExtractFile(bhd, Path.Combine(gameDir, archive + ".bdt"), RepoLayout.FindDictionary(dictionaryPath), "/" + relative); }
+                catch (FileNotFoundException) { }
+            }
+            throw new HeroBuildException($"'{relative}' not found in the game archives");
         }
 
         static bool HasPassive(Pack pack) =>

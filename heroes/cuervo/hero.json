@@ -120,11 +120,37 @@
     "ultimate": "meteor_drop"
   },
   "weapon": {
-    "source": "Hookclaws (paired claws)",
-    "rightHand": 22000000,
+    "source": "Smithscript Cirque (ER DLC, recon: Hookclaws params + ER model/motion)",
+    "rightHand": 64510000,
     "leftHand": -1,
     "art": 0
   },
+  "params": [
+    {
+      "param": "EquipParamWeapon",
+      "id": 64510000,
+      "from": 22000000,
+      "set": {
+        "_note": "Stage 5 recon: ER 64510000 model and motion category on top of Hookclaws; behavior, art and icon stay Hookclaws.",
+        "equipModelId": 1572,
+        "equipModelCategory": 7,
+        "weaponCategory": 3,
+        "wepmotionCategory": 58,
+        "guardmotionCategory": 2,
+        "weight": 2,
+        "attackBasePhysics": 100,
+        "attackBaseStamina": 45,
+        "correctStrength": 35,
+        "correctAgility": 50,
+        "isThrustAttackType": 0,
+        "traceDmyIdHead0": 300,
+        "traceSfxId1": -1,
+        "traceDmyIdHead1": -1,
+        "traceSfxId2": -1,
+        "originEquipWep": 64510000
+      }
+    }
+  ],
   "assets": {
     "portrait": "assets/portrait.png",
     "iconPassive": "assets/icon_passive.png",

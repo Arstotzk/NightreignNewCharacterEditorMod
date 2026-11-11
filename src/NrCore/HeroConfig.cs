@@ -27,6 +27,8 @@ namespace NrCore
         public HeroSkills Skills { get; set; }
         public HeroWeapon Weapon { get; set; }
         public HeroAssets Assets { get; set; }
+        /// <summary>Extra param rows: clone row From into Id, then set fields (e.g. ER imports).</summary>
+        public List<HeroParamRow> Params { get; set; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Extra { get; set; } = new Dictionary<string, JsonElement>();
@@ -343,6 +345,15 @@ namespace NrCore
         public string Ultimate { get; set; }
         /// <summary>Disable the gameplay ability weapons (empty skill test).</summary>
         public bool Disable { get; set; }
+    }
+
+    public sealed class HeroParamRow
+    {
+        public string Param { get; set; }
+        public int Id { get; set; }
+        public int From { get; set; }
+        /// <summary>Field -> value (JSON number/string/bool), converted to the field's type.</summary>
+        public Dictionary<string, System.Text.Json.JsonElement> Set { get; set; } = new();
     }
 
     public sealed class HeroWeapon
