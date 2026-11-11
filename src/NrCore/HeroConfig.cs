@@ -310,8 +310,8 @@ namespace NrCore
         public double? Scale { get; set; }
         /// <summary>Vanilla hero whose body type (tUnknown_1, tUnknown_16d, CharacterScale) is used.</summary>
         public string BodyFrom { get; set; }
-        /// <summary>EquipParamProtector.equipModelId of the body (bd_m_XXXX in assets/parts).</summary>
-        public int? BodyModel { get; set; }
+        /// <summary>equipModelId per piece (hd/bd/am/lg_m_XXXX in assets/parts); -1 keeps the armor's model.</summary>
+        public HeroArmor Models { get; set; }
         public string BodyType { get; set; }
         public bool HideHelmet { get; set; }
         public Dictionary<string, string> Source { get; set; } = new Dictionary<string, string>();

@@ -37,8 +37,8 @@ namespace NrCore
         public int PassiveDodgeSpEffect => PassiveSpEffect + 1;
         // Own helm row carrying the marker as a resident SpEffect (vanilla armor ends at 5079300).
         public int PassiveHelm => 5100000 + 1000 * (Slot - FirstCustomSlot);
-        /// <summary>Own copy of the body armor that carries appearance.bodyModel.</summary>
-        public int BodyArmor => PassiveHelm + 100;
+        /// <summary>Own copies of the armor pieces that carry appearance.models (head = PassiveHelm).</summary>
+        public int ArmorCopy(int piece) => PassiveHelm + 100 * piece;
 
         public HeroIds(int slot)
         {

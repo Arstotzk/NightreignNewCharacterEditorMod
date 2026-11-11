@@ -95,9 +95,15 @@
     "scale": 1.0,
     "bodyType": "male",
     "hideHelmet": false,
-    "bodyModel": 1450,
+    "models": {
+      "_note": "ER models in assets/parts: head/arms/legs Thiollier's Set (DLC, 2750), body Raptor's Black Feathers (1450).",
+      "head": 2750,
+      "body": 1450,
+      "arms": 2750,
+      "legs": 2750
+    },
     "armor": {
-      "_note": "Stage 2: Wylder parts; body model swapped to ER Raptor's Black Feathers (bd_m_1450, assets/parts from ER Data0).",
+      "_note": "Stage 2: Wylder parts; models replaced by appearance.models.",
       "head": 5000000,
       "body": 5000100,
       "arms": 5000200,

@@ -234,7 +234,7 @@ namespace NrCore
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
                     ApplyLoadout(paramsDir, defsDir, pack);
-                    ApplyBodyModel(paramsDir, defsDir, pack);
+                    ApplyArmorModels(paramsDir, defsDir, pack);
                     if (HasPassive(pack)) ApplyPassiveMarker(paramsDir, defsDir, pack);
 
                     if (options.ApplyStats && pack.Config.Stats?.Levels?.Count == 4)
@@ -643,26 +643,40 @@ namespace NrCore
         }
 
         /// <summary>
-        /// appearance.bodyModel: own copy of the body armor with another equipModelId.
-        /// The whole hero look in NR is the bd part, so this swaps the model.
+        /// appearance.models: own copies of the armor pieces with another model
+        /// (e.g. ER parts). The game draws a piece only with the right model category
+        /// and gender (ER/NR: head 5, body 2, arms 1, legs 6; gender 4 = both).
         /// </summary>
-        static void ApplyBodyModel(string paramsDir, string defsDir, Pack pack)
+        static void ApplyArmorModels(string paramsDir, string defsDir, Pack pack)
         {
-            int? model = pack.Config.Appearance?.BodyModel;
-            if (!model.HasValue) return;
+            var models = pack.Config.Appearance?.Models;
+            if (models == null) return;
             var ids = pack.Ids;
-            int body = 0;
+            string[] fields = { "equip_Helm", "equip_Armer", "equip_Gaunt", "equip_Leg" };
+            byte[] categories = { 5, 2, 1, 6 };
+            int[] wanted = models.Values().Select(v => v.Value).ToArray();
+            var source = new int[4];
             ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
             {
-                body = (int)ParamSet.Get(ParamSet.FindRow(param, ids.CharaInitPlayer), "equip_Armer");
-                foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
-                    ParamSet.Set(ParamSet.FindRow(param, id), "equip_Armer", ids.BodyArmor);
+                for (int i = 0; i < 4; i++)
+                {
+                    if (wanted[i] < 0) continue;
+                    source[i] = (int)ParamSet.Get(ParamSet.FindRow(param, ids.CharaInitPlayer), fields[i]);
+                    foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
+                        ParamSet.Set(ParamSet.FindRow(param, id), fields[i], ids.ArmorCopy(i));
+                }
             });
             ParamSet.Edit(paramsDir, defsDir, "EquipParamProtector", param =>
             {
-                var row = new PARAM.Row(ParamSet.FindRow(param, body)) { ID = ids.BodyArmor };
-                ParamSet.Set(row, "equipModelId", (ushort)model.Value);
-                ParamSet.AddOrReplace(param, row);
+                for (int i = 0; i < 4; i++)
+                {
+                    if (wanted[i] < 0) continue;
+                    var row = new PARAM.Row(ParamSet.FindRow(param, source[i])) { ID = ids.ArmorCopy(i) };
+                    ParamSet.Set(row, "equipModelId", (ushort)wanted[i]);
+                    ParamSet.Set(row, "equipModelCategory", categories[i]);
+                    ParamSet.Set(row, "equipModelGender", (byte)4);
+                    ParamSet.AddOrReplace(param, row);
+                }
             });
         }
 
