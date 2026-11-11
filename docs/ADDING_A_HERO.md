@@ -258,7 +258,10 @@ icons to your hero's `HeroParam` (name or id 1..10). Use `-1` for empty armor.
 }
 ```
 
-Skill **behaviors** are still Stage 4. `skills.disable: true` sets
+`passive` (any non-empty value) gives the hero a marker SpEffect with the
+passive title/summary, see section 6. The behavior itself is an HKS addon in
+`framework/hks/` (Cuervo: `cuervo_double_jump.lua`). Other skill
+**behaviors** are still Stage 4. `skills.disable: true` sets
 `characterSkillWeapon` and `ultimateArtWeapon` to `-1` and removes the
 `HeroOperationExplanationParam` SpEffects, so skill/ultimate do nothing. The
 panel texts come from `hero.json` (`skillTitle`, `skillSummary`, etc.).
@@ -336,6 +339,15 @@ Text IDs use `textBase = 900000 + slot * 100`:
 | +8 / +9 / +10 | skill / ultimate / passive long description |
 
 For slot 11 the range is `901100..901110`; for slot 12 it is `901200..901210`.
+
+Param rows added when `skills.passive` is set:
+
+| Param | ID | Slot 11 |
+|---|---|---|
+| `SpEffectParam` (passive marker, shown in the status screen) | `700000 + 1000 * (slot - 1)` | `710000` |
+| `EquipParamProtector` (copy of the hero's helm carrying the marker) | `5100000 + 1000 * (slot - 11)` | `5100000` |
+
+HKS addons in `framework/hks/*.lua` check the marker with `env(1116, id)`.
 
 If two packs somehow map to the same slot, the build fails before writing anything.
 

@@ -693,6 +693,30 @@ powershell -ExecutionPolicy Bypass -File scripts\select-hero.ps1 `
 
 ---
 
+## 10.1 HKS (`/action/script/c0000.hks`) — логика действий игрока
+
+Не нативный хук, но тоже точка расширения (2026-11-11, этапы 0–1
+`docs/SKILLS_WEAPON_PLAN.md`). Игра принимает `c0000.hks` **исходным текстом
+Lua**; me3 подменяет файл (`override=...ction\script\c0000.hks` в логе).
+Сборка: `scripts/build-hks.ps1` (декомпиляция ванили + `framework/hks/*.lua`
+в конце файла + `scripts/hks_fix.py`). Без `hks_fix.py` скрипт молча не
+грузится (сломанный `heroFootOffsetTables`) — герой не ходит.
+
+| Вызов | Значение |
+|---|---|
+| `env(1116, id)` | на персонаже есть SpEffect `id` (маркеры пассивок) |
+| `env(1106, 6)` | запрос прыжка (`ACTION_ARM_CHANGE_STYLE = 6`) |
+| `env(201)` | на земле (ванильный сброс `ISENABLE_WALLJUMP`) |
+| `env(371)` | индекс героя (`IndexHero`; `HERO_TANK` и т.п.) |
+| `env(1001)` | выносливость |
+| `env(2012)` | контакт со стеной (прыжок от стены) |
+| `ExecWallJump()` | вызывается в `JumpCommonFunction`, `Jump_Loop_onUpdate`, `SuperJumpLoop_onUpdate` — точка для действий в воздухе |
+| `Update()` | глобальный покадровый апдейт |
+
+Пассивки ванильных героев — резидентные SpEffect брони
+(`EquipParamProtector.residentSpEffectId*`) и код по `PlayerCommonParam`;
+таблицы по `heroId` для них нет.
+
 ## 11. Чек-лист нового хука
 
 1. Определить RVA и сигнатуру (ABI, аргументы, возврат).
