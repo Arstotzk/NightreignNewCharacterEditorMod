@@ -234,6 +234,7 @@ namespace NrCore
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
                     ApplyLoadout(paramsDir, defsDir, pack);
+                    if (HasPassive(pack)) ApplyPassiveMarker(paramsDir, defsDir, pack);
 
                     if (options.ApplyStats && pack.Config.Stats?.Levels?.Count == 4)
                         ApplyStats(paramsDir, defsDir, pack.Ids, pack.Config.Stats);
@@ -498,6 +499,11 @@ namespace NrCore
                     CheckFree(paramsDir, defsDir, "HeroStatusParam", pack.Ids.HeroStatusBase + i, pack, errors);
                 for (int i = 0; i < 3; i++)
                     CheckFree(paramsDir, defsDir, "HeroOperationExplanationParam", pack.Ids.HeroOperationBase + i, pack, errors);
+                if (HasPassive(pack))
+                {
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect, pack, errors);
+                    CheckFree(paramsDir, defsDir, "EquipParamProtector", pack.Ids.PassiveHelm, pack, errors);
+                }
             }
 
             if (errors.Count > 0) throw new HeroBuildException("param ID conflict(s)", errors);
@@ -619,6 +625,50 @@ namespace NrCore
             });
         }
 
+        static bool HasPassive(Pack pack) =>
+            !pack.ReplaceHeroId.HasValue && !string.IsNullOrWhiteSpace(pack.Config.Skills?.Passive);
+
+        /// <summary>
+        /// Gives the hero a passive marker SpEffect (PassiveSpEffect) that HKS addons
+        /// check with env(1116, id). Vanilla passives are resident SpEffects of the
+        /// hero's armor (Guardian 5001100 -> 701550, Ironeye 5002100 -> 702000), so the
+        /// marker goes on an own copy of the hero's helm. It is shown in the status
+        /// screen ("Special effect") with the pack's passive title/summary.
+        /// </summary>
+        static void ApplyPassiveMarker(string paramsDir, string defsDir, Pack pack)
+        {
+            var ids = pack.Ids;
+            ParamSet.Edit(paramsDir, defsDir, "SpEffectParam", param =>
+            {
+                // 702000 (Ironeye item discovery): permanent, listed in the status screen.
+                var row = new PARAM.Row(ParamSet.FindRow(param, 702000)) { ID = ids.PassiveSpEffect };
+                ParamSet.Set(row, "stateInfo", (ushort)0);
+                ParamSet.Set(row, "itemDropRate", 0f);
+                ParamSet.Set(row, "spEffectTextId_1", ids.TextBase + PassiveTextOffset);
+                ParamSet.AddOrReplace(param, row);
+            });
+
+            int helm = 0;
+            ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
+            {
+                helm = (int)ParamSet.Get(ParamSet.FindRow(param, ids.CharaInitPlayer), "equip_Helm");
+                foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
+                    ParamSet.Set(ParamSet.FindRow(param, id), "equip_Helm", ids.PassiveHelm);
+            });
+
+            ParamSet.Edit(paramsDir, defsDir, "EquipParamProtector", param =>
+            {
+                var row = new PARAM.Row(ParamSet.FindRow(param, helm)) { ID = ids.PassiveHelm };
+                var slot = new[] { "residentSpEffectId", "residentSpEffectId2", "residentSpEffectId3" }
+                    .FirstOrDefault(f => Convert.ToInt32(ParamSet.Get(row, f)) <= 0)
+                    ?? throw new HeroBuildException($"{pack.Name}: helm {helm} has no free resident SpEffect slot");
+                ParamSet.Set(row, slot, ids.PassiveSpEffect);
+                ParamSet.AddOrReplace(param, row);
+            });
+        }
+
+        const int PassiveTextOffset = 5; // TextFields: passiveTitle
+
         /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
         static List<(string Field, int Id)> CustomIconFields(Pack pack)
         {
@@ -666,6 +716,8 @@ namespace NrCore
                 var bnd = MsgBinder.Read(source);
                 UpdateFmg(bnd, MenuTextFmg, packs, language, report);
                 UpdateFmg(bnd, MenuTextDlcFmg, packs, language, report);
+                UpdatePassiveFmg(bnd, "SpEffectName.fmg", packs, language, l => l?.PassiveTitle);
+                UpdatePassiveFmg(bnd, "SpEffectInfo.fmg", packs, language, l => l?.PassiveSummary);
 
                 var outPath = Path.Combine(options.OutDir, "msg", language, "menu_dlc01.msgbnd.dcx");
                 MsgBinder.WritePreservingCompression(bnd, source, outPath);
@@ -699,6 +751,21 @@ namespace NrCore
 
             }
 
+            file.Bytes = fmg.Write();
+        }
+
+        /// <summary>Status-screen texts of the passive marker SpEffect (spEffectTextId_1).</summary>
+        static void UpdatePassiveFmg(
+            BND4 bnd, string fmgName, List<Pack> packs, string language, Func<HeroLocale, string> get)
+        {
+            if (!MsgBinder.TryFindFile(bnd, fmgName, out var file)) return;
+            var fmg = FMG.Read(file.Bytes);
+            foreach (var pack in packs.Where(HasPassive))
+            {
+                var text = get(pack.Config.Locale(language));
+                if (string.IsNullOrWhiteSpace(text)) text = get(pack.Config.Locale("en")) ?? string.Empty;
+                FmgFile.Set(fmg, pack.Ids.TextBase + PassiveTextOffset, text);
+            }
             file.Bytes = fmg.Write();
         }
 

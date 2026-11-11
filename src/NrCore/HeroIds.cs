@@ -29,6 +29,13 @@ namespace NrCore
         public int IconBase => 45000 + 10 * (Slot - FirstCustomSlot);
         public int IconId(int kind) => IconBase + kind;
 
+        // Passive marker. Vanilla hero SpEffects live in 700000 + 1000 * (heroId - 1)
+        // (Wylder 700xxx .. Undertaker 709xxx); custom slots continue that block.
+        // ponytail: free in 1.03.3 up to slot 30 (729xxx); check CheckParamIdConflicts on updates.
+        public int PassiveSpEffect => 700000 + 1000 * (Slot - 1);
+        // Own helm row carrying the marker as a resident SpEffect (vanilla armor ends at 5079300).
+        public int PassiveHelm => 5100000 + 1000 * (Slot - FirstCustomSlot);
+
         public HeroIds(int slot)
         {
             if (slot < FirstCustomSlot)
