@@ -46,15 +46,17 @@ namespace NrCore
                 "paramdefs not found. Pass --defs <dir> or place them in framework/vendor/paramdefs.");
         }
 
-        public static string FindDictionary(string explicitPath = null)
+        /// <param name="gameTag">Smithbox dictionary prefix: NR, ER or SDT.</param>
+        public static string FindDictionary(string explicitPath = null, string gameTag = "NR")
         {
             var candidates = new List<string>();
             if (!string.IsNullOrWhiteSpace(explicitPath)) candidates.Add(explicitPath);
             var root = FindRoot();
-            candidates.Add(Path.Combine(root, "framework", "vendor", "NR-File-Dictionary.json"));
-            candidates.Add(Path.Combine(root, "tools", "Smithbox", "Assets", "File Dictionaries", "NR-File-Dictionary.json"));
-            candidates.Add(Path.Combine(Environment.CurrentDirectory, "framework", "vendor", "NR-File-Dictionary.json"));
-            candidates.Add(Path.Combine(Environment.CurrentDirectory, "tools", "Smithbox", "Assets", "File Dictionaries", "NR-File-Dictionary.json"));
+            var file = $"{gameTag}-File-Dictionary.json";
+            candidates.Add(Path.Combine(root, "framework", "vendor", file));
+            candidates.Add(Path.Combine(root, "tools", "Smithbox", "Assets", "File Dictionaries", file));
+            candidates.Add(Path.Combine(Environment.CurrentDirectory, "framework", "vendor", file));
+            candidates.Add(Path.Combine(Environment.CurrentDirectory, "tools", "Smithbox", "Assets", "File Dictionaries", file));
 
             foreach (var path in candidates)
             {
@@ -62,7 +64,7 @@ namespace NrCore
                     return Path.GetFullPath(path);
             }
             throw new FileNotFoundException(
-                "NR file dictionary not found. Pass --dictionary <path> or place it in framework/vendor/.");
+                $"{gameTag} file dictionary not found. Pass --dictionary <path> or place it in framework/vendor/.");
         }
 
         public static string FindOodleDll(string explicitPath = null)

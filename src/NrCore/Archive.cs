@@ -23,7 +23,9 @@ namespace NrCore
             foreach (var entry in doc.RootElement.GetProperty("Entries").EnumerateArray())
             {
                 var archive = entry.GetProperty("Archive").GetString();
-                if (!string.Equals(archive, archiveName, StringComparison.OrdinalIgnoreCase)) continue;
+                // SDT dictionary has no archive names: every entry may live in any archive.
+                if (!string.IsNullOrEmpty(archive) &&
+                    !string.Equals(archive, archiveName, StringComparison.OrdinalIgnoreCase)) continue;
                 var path = entry.GetProperty("Path").GetString();
                 if (string.IsNullOrEmpty(path)) continue;
                 map[BhdDictionary.ComputeHash(path, bhdGame)] = path;
@@ -32,18 +34,30 @@ namespace NrCore
         }
 
         public static (BinderArchive Archive, Dictionary<ulong, string> Map) Open(
-            string bhdPath, string bdtPath, string dictionaryPath)
+            string bhdPath, string bdtPath, string dictionaryPath, string game = "nr")
         {
             string archiveName = Path.GetFileNameWithoutExtension(bhdPath).ToLowerInvariant();
-            var bhdGame = GameMethods.AsBhdGame(Game.NR) ?? throw new InvalidOperationException("no BHD game mapping");
+            var g = ParseGame(game);
+            var bhdGame = GameMethods.AsBhdGame(g) ?? throw new InvalidOperationException($"no BHD game mapping for {g}");
             var map = LoadDictionary(dictionaryPath, archiveName, bhdGame);
-            return (new BinderArchive(bhdPath, bdtPath, Game.NR), map);
+            return (new BinderArchive(bhdPath, bdtPath, g), map);
         }
 
-        public static IEnumerable<(string Path, long Size)> List(
-            string bhdPath, string bdtPath, string dictionaryPath, string filter = null)
+        /// <summary>Smithbox dictionary prefix for a game name (nr, er, sdt).</summary>
+        public static string DictionaryTag(string game) => ParseGame(game).ToString();
+
+        static Game ParseGame(string game) => game.ToLowerInvariant() switch
         {
-            var (archive, map) = Open(bhdPath, bdtPath, dictionaryPath);
+            "nr" => Game.NR,
+            "er" => Game.ER,
+            "sdt" => Game.SDT,
+            _ => throw new ArgumentException($"unknown game '{game}' (nr, er, sdt)")
+        };
+
+        public static IEnumerable<(string Path, long Size)> List(
+            string bhdPath, string bdtPath, string dictionaryPath, string filter = null, string game = "nr")
+        {
+            var (archive, map) = Open(bhdPath, bdtPath, dictionaryPath, game);
             using (archive)
             {
                 foreach (var file in archive.EnumerateFiles())
@@ -74,9 +88,9 @@ namespace NrCore
         }
 
         public static int ExtractAll(
-            string bhdPath, string bdtPath, string dictionaryPath, string outDir, string filter = null)
+            string bhdPath, string bdtPath, string dictionaryPath, string outDir, string filter = null, string game = "nr")
         {
-            var (archive, map) = Open(bhdPath, bdtPath, dictionaryPath);
+            var (archive, map) = Open(bhdPath, bdtPath, dictionaryPath, game);
             int extracted = 0;
             using (archive)
             {
