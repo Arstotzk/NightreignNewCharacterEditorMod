@@ -1,0 +1,49 @@
+param(
+  [string]$Out = "dist_plugin",
+  [string]$Game = "C:\Program Files (x86)\Steam\steamapps\common\ELDEN RING NIGHTREIGN\Game",
+  # Lua files appended (in name order) after the vanilla decompiled script.
+  # Later global function definitions override the vanilla ones.
+  [string]$Addons = "framework\hks",
+  [switch]$Vanilla
+)
+# Builds <Out>/action/script/c0000.hks as Lua source:
+# vanilla c0000.hks (NR data0) -> DSLuaDecompiler -> + addons -> hks_fix.py
+# (repairs decompiler output, checks Lua 5.1 syntax; needs `pip install lupa`).
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Push-Location $root
+try {
+  $work = Join-Path $root 'build\hks'
+  $bytecode = Join-Path $work 'action\script\c0000.hks'
+  if (-not (Test-Path $bytecode)) {
+    $tool = Join-Path $root 'src\NrArchiveTool\bin\Release\net10.0\NrArchiveTool.exe'
+    & $tool extract "$Game\data0.bhd" "$Game\data0.bdt" $work "/action/script/c0000.hks" | Out-Host
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bytecode)) { throw "c0000.hks extract failed" }
+  }
+
+  $lua = Join-Path $work 'c0000.lua'
+  if (-not (Test-Path $lua) -or (Get-Item $lua).LastWriteTime -lt (Get-Item $bytecode).LastWriteTime) {
+    $dec = Join-Path $root 'tools\DSLuaDecompiler\DSLuaDecompiler.exe'
+    if (-not (Test-Path $dec)) { throw "DSLuaDecompiler not found: $dec (see tools/RE_TOOLS.md)" }
+    $env:DOTNET_ROLL_FORWARD = 'Major'   # built for .NET 7, runs on 8+
+    & $dec $bytecode -o $lua | Out-Host
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $lua)) { throw "decompile failed" }
+  }
+
+  $text = [IO.File]::ReadAllText($lua)   # strips the BOM
+  if (-not $Vanilla -and (Test-Path $Addons)) {
+    foreach ($a in Get-ChildItem $Addons -Filter *.lua | Sort-Object Name) {
+      $text += "`n-- ==== addon: $($a.Name) ====`n" + [IO.File]::ReadAllText($a.FullName)
+      Write-Host "HKS addon: $($a.Name)"
+    }
+  }
+  $joined = Join-Path $work 'c0000.joined.lua'
+  [IO.File]::WriteAllText($joined, $text, (New-Object Text.UTF8Encoding $false))
+  $dest = Join-Path $root (Join-Path $Out 'action\script\c0000.hks')
+  New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+  & python (Join-Path $PSScriptRoot 'hks_fix.py') $joined $dest | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "hks_fix.py failed" }
+  Write-Host "HKS: $dest ($((Get-Item $dest).Length) bytes)"
+} finally {
+  Pop-Location
+}

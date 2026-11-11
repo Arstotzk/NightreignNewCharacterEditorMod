@@ -8,6 +8,7 @@ param(
   [switch]$NoStats,
   [switch]$StrictStats,
   [switch]$NoUi,
+  [switch]$NoHks,
   [switch]$RequireUi,
   [switch]$NoBuild
 )
@@ -51,6 +52,12 @@ try {
 
     & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report (Join-Path $root 'build\report.json') --out $Out
     if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
+  }
+
+  if (-not $NoHks) {
+    $hksArgs = @{ Out = $Out }
+    if (![string]::IsNullOrWhiteSpace($Game)) { $hksArgs.Game = $Game }
+    & (Join-Path $PSScriptRoot 'build-hks.ps1') @hksArgs
   }
 
   Write-Host "Dist: $Out"
