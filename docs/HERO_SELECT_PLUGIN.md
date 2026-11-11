@@ -1,26 +1,54 @@
 # Hero-select me3 plugin
 
-Runtime workaround for the 11th hero slot. It keeps all 10 vanilla heroes and
-makes the custom row selectable by resolving it as a vanilla **carrier**
-(Wylder, heroId 1) while swapping the carrier's param rows with the custom
-hero's rows.
+Makes custom heroes (`heroId >= 11`) selectable in the Roundtable Hold
+"Character select" menu. All 10 vanilla heroes stay selectable and unchanged.
 
-> **Status: experimental.** Test on a save copy. The plugin is version-specific
-> (Nightreign 1.03.3) and patches game memory at runtime.
->
-> Current test results, known issues and the improvement plan are in
-> [`HERO_SELECT_PLUGIN_PLAN.md`](HERO_SELECT_PLUGIN_PLAN.md).
+> **Status:** verified in game 2026-11-11 (Nightreign 1.03.3) on the test save
+> `NR0000_hero_test.sl2`. Offline only.
+
+## Root cause
+
+When `F` is pressed, the dialog queues a "change hero" task (`0x7fb130`)
+carrying the selected `heroId`. The task maps `heroId` to a
+`CharaInitParam` row with a lookup in a `std::map<u8 heroId, i32 charaInitId>`
+(`0x1e55c0`). The map only contains the 10 vanilla heroes (the value includes
+the hero's selected garb, e.g. Revenant → `50560`). For `heroId 11` the
+lookup returns `-1`, and the task silently skips the change. The same lookup
+feeds the menu preview, which is why the custom row's 3D preview was empty.
+
+The game does **not** add a new key to that map when the custom hero is
+selected, so the hook has to stay active.
 
 ## What it does
 
-- `HeroMenuParam` 2010 (`charaInitParamId`) is redirected at runtime from
-  `51000` to `50000`, so the selection manager sees a valid `heroId = 1`.
-- When the custom row is selected, the plugin swaps these rows in memory:
-  - `HeroParam` 11 → 1;
-  - `CharaInitParam` 51000 → 50000 and 31000 → 30000 (with `heroId = 1`);
-  - `HeroStatusParam` 110000..110003 → 10000..10003.
-- When the original Wylder row is selected, the original rows are restored.
-- Data changes are runtime-only; `regulation.bin` is not modified.
+One detour on `0x1e55c0`. If the original lookup fails and
+`11 <= heroId <= 31`, it returns `50000 + 100 * (heroId - 1)`, which is the
+player `CharaInitParam` row NrHeroBuilder writes for that slot
+(`heroId 11 → 51000`). Vanilla lookups are passed through unchanged.
+
+Before hooking, the plugin checks the first 15 bytes of the function. If the
+game was updated and the bytes differ, the hook is **not** installed and the
+reason is logged.
+
+No config file. Log: `%TEMP%\nr_hero_select_plugin.log`.
+
+## Verified behaviour
+
+| Check | Result |
+|---|---|
+| Custom row preview | model is shown |
+| `F` on custom row | hero changes; the "current" marker moves to the custom row |
+| Stats in hub | from the custom `CharaInitParam` (Cuervo: HP 220 / FP 65 / Stamina 60) |
+| Back to Wylder | vanilla Wylder (HP 180 / FP 65 / Stamina 54, own passive/skills) |
+| Restart | custom hero is still current after a restart (even without the plugin) |
+| Vanilla `NR0000.sl2` | unchanged (hash compared) |
+
+Notes:
+
+- Press `F` after the preview has loaded (about 2 s after moving the cursor).
+  An early press was ignored once in testing.
+- Without the plugin a save whose current hero is `heroId 11` still loads,
+  but the custom row cannot be selected again.
 
 ## Build
 
@@ -31,14 +59,14 @@ Requirements:
 - MinGW gcc (needed by `retour`):
   `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT`
 
-Build and deploy:
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-hero-plugin.ps1
 ```
 
-The script copies the DLL to `dist_plugin/natives/hero_select.dll` and ensures
-`dist_plugin/profile.me3` contains the native entry.
+The script copies the DLL to `dist_plugin/natives/hero_select.dll` and makes
+sure `dist_plugin/profile.me3` has the native entry and the separate save.
+
+Unit check: `cargo test --release --manifest-path src\NrHeroSelectPlugin\Cargo.toml`.
 
 ## Run
 
@@ -46,67 +74,21 @@ The script copies the DLL to `dist_plugin/natives/hero_select.dll` and ensures
 tools\me3\bin\me3.exe launch -p dist_plugin\profile.me3
 ```
 
-The profile uses a separate save:
+The profile uses `savefile = "NR0000_hero_test.sl2"`, so vanilla progress in
+`NR0000.sl2` is not touched.
 
-```toml
-savefile = "NR0000_hero_test.sl2"
-```
+## Not solved yet
 
-On the first launch me3 copies the existing base save to that name. The vanilla
-`NR0000.sl2` is then not used by the mod profile, so vanilla progress stays
-separate.
+- Expedition (run) not tested.
+- Model, animations and skills are whatever the custom `CharaInitParam` /
+  ability weapons point to (currently a Wylder clone).
+- Per-hero data such as garbs or relic presets for `heroId 11` is unexplored.
 
-Then open **Выбор персонажа**. The custom row resolves as a second Wylder-like
-row and should be the second entry (index 1). Hover it: the panel should show
-**Куэрво** and the custom passive/skill/ultimate. Press `F`.
-
-The plugin log is written to:
-
-```text
-%TEMP%\nr_hero_select_plugin.log
-```
-
-## If the custom row is at a different index
-
-The UI sorts the patched row next to Wylder. If the order changes (more custom
-packs, different pack order), create:
-
-```text
-%TEMP%\nr_hero_select_plugin.cfg
-```
-
-with:
-
-```ini
-custom_index=2
-```
-
-and relaunch the game. `custom_index` is the 0-based position of the custom row
-in the character-select grid/list.
-
-## Current limitations
-
-- The custom hero uses Wylder's slot inside the mod save (`NR0000_hero_test.sl2`)
-  because the engine keys saves by `heroId`. The vanilla `NR0000.sl2` stays
-  separate when the profile's `savefile` is set; still keep a backup.
-- Only one custom row is handled: `HeroMenuParam` 2010 / `HeroParam` 11 /
-  `CharaInitParam` 50000..51000 / `HeroStatusParam` 110000..110003.
-- Model, weapon and icons are still Wylder's (the pack is a Wylder clone).
-- Game updates change RVAs; re-check them before use.
-- Offline only.
-
-## RVAs used (Nightreign 1.03.3)
+## RVAs (Nightreign 1.03.3)
 
 | Symbol | RVA |
 |---|---|
-| `GetParam` | `0xe9e680` |
-| `HeroMenuParam` entry accessor | `0xe77ae0` |
-| `HeroSelectDialog` update | `0x9d8190` |
-| param manager global | `0x3c28880` |
-| `CharaInitParam.heroId` getter | `0xe87df0` (reference only) |
-
-Param IDs: `CharaInitParam=0x18`, `HeroStatusParam=0x19`,
-`HeroMenuParam=0xd1`, `HeroParam=0xda`.
-
-Row sizes: `HeroParam=0xb0`, `CharaInitParam=0x140`,
-`HeroStatusParam=0x1c`. `heroId` offset in `CharaInitParam`: `0xde`.
+| `HeroCharaInitMap::find(map, heroId) -> i32` (hooked) | `0x1e55c0` |
+| change-hero task (reads `heroId` at `task+8`) | `0x7fb130` |
+| `ApplyCharaInit(player, charaInitId)` | `0x202aa0` |
+| `CharaInitById(out, id)` | `0xe88090` |

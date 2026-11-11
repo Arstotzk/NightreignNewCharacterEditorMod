@@ -203,6 +203,7 @@ Available strings:
 | `ultimateTitle` / `ultimateSummary` | Ultimate art |
 | `passiveTitle` / `passiveSummary` | Passive ability |
 | `background` | Background description |
+| `skillDescription` / `ultimateDescription` / `passiveDescription` | Long ability texts (Visual Codex, view `1`); fall back to the summary |
 
 Missing translations fall back to `en`.
 
@@ -237,11 +238,14 @@ vanilla table, the budget, and the grade mapping (`S` is best, `D` is worst).
 ```json
 "appearance": {
   "scale": 1.0,
-  "armor": { "head": 5000000, "body": 5000100, "arms": 5000200, "legs": 5000300 }
+  "armor": { "head": 5000000, "body": 5000100, "arms": 5000200, "legs": 5000300 },
+  "iconHero": "guardian"
 }
 ```
 
-Use `EquipParamProtector` IDs. `-1` means empty.
+`appearance.armor` is written to both `CharaInitParam` rows (player + menu).
+`appearance.iconHero` copies the vanilla hero's portraits and skill/passive
+icons to your hero's `HeroParam` (name or id 1..10). Use `-1` for empty armor.
 
 ### `skills`
 
@@ -249,11 +253,15 @@ Use `EquipParamProtector` IDs. `-1` means empty.
 "skills": {
   "passive": "lightfoot",
   "character": "skyward_leap",
-  "ultimate": "meteor_drop"
+  "ultimate": "meteor_drop",
+  "disable": true
 }
 ```
 
-Skill definitions live in framework presets or your pack. See `docs/SKILLS.md` (planned).
+Skill **behaviors** are still Stage 4. `skills.disable: true` sets
+`characterSkillWeapon` and `ultimateArtWeapon` to `-1` and removes the
+`HeroOperationExplanationParam` SpEffects, so skill/ultimate do nothing. The
+panel texts come from `hero.json` (`skillTitle`, `skillSummary`, etc.).
 
 ### `weapon`
 
@@ -265,7 +273,9 @@ Skill definitions live in framework presets or your pack. See `docs/SKILLS.md` (
 }
 ```
 
-Use `EquipParamWeapon` IDs. `art` is a `SwordArtsParam` ID or a custom skill id.
+Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
+`CharaInitParam` rows; all other weapon slots are set to `-1`. `art` is a
+`SwordArtsParam` ID or a custom skill id.
 
 ### `assets`
 
@@ -278,7 +288,13 @@ Use `EquipParamWeapon` IDs. `art` is a `SwordArtsParam` ID or a custom skill id.
 }
 ```
 
-Image import is a later stage; for now these are ignored with a warning.
+PNG files, any size (they are resized). `portrait` becomes the grid portrait,
+the small portrait and the HUD icon; the other three are the ability icons.
+`scripts/build-dist.ps1` packs them into one DXT5 atlas and adds it to copies of
+`menu/01_common_{h,l}.tpf.dcx` and `.sblytbnd.dcx` (sprites
+`MENU_MenuIcon_<id>`, ids `45000 + 10 * (slot - 11) + 0..5`). Missing files
+keep the `cloneFrom` (or `iconHero`) icons. Needs Python with Pillow and
+WitchyBND in `tools/`.
 
 ---
 
@@ -317,8 +333,9 @@ Text IDs use `textBase = 900000 + slot * 100`:
 | +3 / +4 | ultimate art title / summary |
 | +5 / +6 | passive ability title / summary |
 | +7 | background description |
+| +8 / +9 / +10 | skill / ultimate / passive long description |
 
-For slot 11 the range is `901100..901107`; for slot 12 it is `901200..901207`.
+For slot 11 the range is `901100..901110`; for slot 12 it is `901200..901210`.
 
 If two packs somehow map to the same slot, the build fails before writing anything.
 
@@ -396,7 +413,7 @@ Stage 1 limitations:
 - stats are now applied to `HeroStatusParam`, `CharaInitParam` and the hero-select
   grades (Stage 2); skills, armor, weapons and assets are still validated but not
   applied yet (Stages 4, 5, 6);
-- portraits and ability icons are still reused from `cloneFrom` (Stage 7).
+- portraits and ability icons come from `assets` when present, otherwise from `cloneFrom`.
 
 The old manual `NrRegTool`/`NrParamTool`/`FmgTool` pipeline still works and is
 kept for debugging. The Stage 0 baseline (`--slot 11 --name-id 288100`) remains

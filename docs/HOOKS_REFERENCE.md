@@ -266,9 +266,9 @@ slots[i]   = mgr + 0x18 + i*0x2e0
 
 | Функция | Статус |
 |---|---|
-| резолвер 3D-модели по `heroId`/`CharaInitParam` | **unknown** |
+| резолвер 3D-модели превью | решено: та же таблица `0x1e55c0` (§6) |
 | активация character skill/ultimate (behavior/SpEffect) | **unknown** |
-| commit выбора слота после UI `F` | **unknown** |
+| commit выбора после UI `F` | найден: задача `0x7fb130` (§6) |
 
 Для поиска использовать call-stack’и:
 - `0xe87df0` (heroId): `0x200d2e`, `0x202837`, `0x202b12`, `0x202cb7`,
@@ -446,85 +446,35 @@ BND4, 14 записей:
 
 ---
 
-## 6. Что уже захукано в плагине
+## 6. Что захукано в плагине (2026-11-11)
 
-| RVA | Hook/patch | Флаг |
+Один детур, см. `docs/HERO_SELECT_PLUGIN.md`:
+
+| RVA | Что | Логика |
 |---|---|---|
-| `0xe77ae0` | `entry_hook` | always |
-| `0x9d8190` | `update_hook` | always |
-| `0x20e780` | `slot_get_hook` | `test_slot10` |
-| `0x20e860` | `slot_flag_get_hook` | `test_slot10` |
-| `0x20ed90` | `slot_flag_clear_hook` | `test_slot10` |
-| `0x20edb0` | `slot_flag_set_hook` | `test_slot10` |
-| `0x20edd0` | `slot_init_hook` | `test_slot10` |
-| `0x6b1609` | patch `09 → 0a` | `test_slot10` |
-| `0xfa0610` | `read_char_buffer_hook` | `test_slot10` |
-| `0xfa0da0` | `write_entry_hook` | `test_slot10` |
-| `0x6b20e0` | `save_char_slot_hook` | `test_slot10` |
-| `0x6b211d` | patch `09 → 0a` | `test_slot10` |
+| `0x1e55c0` | `HeroCharaInitMap::find(map, u8 heroId) -> i32` | если оригинал вернул `-1` и `heroId` 11..31, вернуть `50000 + 100*(heroId-1)` |
 
-Логика entry/update:
-- `entry_hook(out, idx)`:
-  - вызывает оригинал;
-  - если `*(out) == 2010` — при `test_patch_entry=1` патчит
-    `*(out+8)+4` на `preview_chara_init`;
-  - `set_mode(1)` вызывается **только если** `CUSTOM_SELECTED == 1`.
-- `update_hook(this, ...)`:
-  - читает `idx` из `this+0xebc`;
-  - **не инициализирует параметры** на ванильных строках: `init_state`
-    вызывается только когда выбрана кастомная строка;
-  - `set_mode(1/0)` только по факту выбора кстомной строки.
+Найдено дифференциальной трассировкой (Frida, `research/re_validator/`):
 
-Slot 10 (side-file):
-- `read_char_buffer_hook(mgr, buf, size)`: при `slot == 10 && size >= 0x100000`
-  читает `nr_hero_slot10.sav`; если файла нет — копирует буфер из
-  `slot10_seed_slot` (по умолчанию 0) и возвращает успех;
-- `save_char_slot_hook(slot)`: помечает контекст сохранения;
-- `write_entry_hook(mgr, buf, idx)`: при `idx == 10` внутри
-  `save_character_slot` пишет 1 МиБ в side-file и **не трогает** BND4
-  (реальная `USERDATA_10` остаётся целой).
+- `0x7fb130` — задача «сменить героя»: `heroId` в `task+8`; вызывает
+  `0x1e55c0([global+0x60], heroId)`; при `-1` или совпадении с текущим
+  `[player+0x868]` молча выходит, иначе `ApplyCharaInit` (`0x202aa0`).
+- `0x202aa0(rcx, player, charaInitId)` — применяет строку `CharaInitParam`
+  к персонажу (`[player+0xe8] = id`, `heroId` в `+0xc7`).
+- `0x1e55c0` — `std::map` (red-black tree): ключ `u8` в `node+0x1c`, значение
+  `i32` в `node+0x24`, флаг nil в `node+0x19`. Значения у ванильных героев
+  включают облик: Revenant → `50560`, Recluse → `50660`.
+- `0x1e5610` — десериализация этой таблицы (из сейва, `count <= 0xff`).
+- `0x213b30` — диспетчер отложенных задач (`obj->vtable[0x10]`).
 
-Swap:
-- `HeroParam 11 → carrier`;
-- `CharaInit 51000 → carrier` (heroId = carrier);
-- `HeroStatus 110000..110003 → carrier base`;
-- restore при выборе оригинала.
-
----
+Старые хуки (`0xe77ae0` entry, `0x9d8190` update, slot-10, `0xfa0610`,
+`0xfa0da0`, `0x6b20e0`, патчи `0x6b1609`/`0x6b211d`) **удалены**: гипотеза
+«10 save-слотов = 10 героев» опровергнута. `USERDATA_0..9` — это 10 слотов
+сохранения, как в Elden Ring, а выбор героя пишет в текущий слот (E-08).
 
 ## 7. Конфиг плагина
 
-Файл: `dist_plugin/natives/nr_hero_select_plugin.cfg`.
-
-| Ключ | Смысл |
-|---|---|
-| `custom_index` | fallback UI-индекс кастомной строки |
-| `test_patch_entry` | `1` — entry-патч; `0` — вариант B |
-| `preview_chara_init` | ID, на который патчится `HeroMenuParam 2010` |
-| `test_clear_perks` | обнулить тексты/иконки перков |
-| `test_override_armor` | подменить броню |
-| `test_override_weapon` | подменить оружие |
-| `test_swap_status` | копировать `HeroStatusParam` |
-| `blank_text_id` | значение для очищенных полей |
-| `carrier_hero` | heroId носителя (1..10) |
-| `carrier_hero_id` | heroId, который пишется в CharaInit |
-| `carrier_chara_init` | player CharaInit row носителя |
-| `carrier_chara_init_menu` | menu CharaInit row носителя |
-| `carrier_status_base` | база HeroStatus носителя |
-| `icon_proper` / `icon_simple` | портреты иконки |
-| `armor_helm/armer/gaunt/leg` | броня |
-| `weapon_right_1` | правое оружие |
-| `disable_skills` | `-1` в ability weapons |
-| `clear_descriptions` | обнулить длинные описания |
-| `test_slot10` | включить экспериментальные хуки слота 10 |
-| `slot10_file` | путь к side-file 11-го героя (пусто = рядом с DLL) |
-| `slot10_seed_slot` | слот-донор для первого чтения буфера (0..9) |
-| `enable_swap` | ставить ли хуки подмены строк (0 = отключить) |
-| `swap_writes` | 0 = хуки только пробрасывают вызов (debug) |
-| `enable_entry_hook` / `enable_update_hook` | раздельное включение детуров |
-| `update_level` | 0..3, глубина логики в `0x9d8190` (debug) |
-
----
+Удалён. Плагин без настроек.
 
 ## 8. Инструменты и трассировка
 
@@ -736,7 +686,7 @@ powershell -ExecutionPolicy Bypass -File scripts\select-hero.ps1 `
   это не успех выбора 11-го.
 - **Навыки**: `spEffectId=-1`/ability weapon `-1` не убирают эффект;
   нужен хук активации.
-- **Модель**: `heroId 11` не резолвится; копирование `CharaInit` не помогает.
+- **Модель/выбор `heroId 11`**: блокировала таблица `heroId → charaInitId` (`0x1e55c0`), см. §6.
 - **Экипировка существующего персонажа** хранится в сейве; `CharaInit`
   влияет на нового персонажа/стартовый пресет.
 - **Онлайн запрещён**; EAC не загружать; только офлайн и копия сейва.
