@@ -91,13 +91,20 @@
     }
   },
   "appearance": {
+    "bodyFrom": "wylder",
     "scale": 1.0,
     "bodyType": "male",
     "hideHelmet": false,
-    "source": {
-      "model": "Guardian (cloneFrom)"
+    "armor": {
+      "_note": "Stage 2.2 slot test: head Ironeye, body Wylder, arms Raider, legs Executor.",
+      "head": 5002000,
+      "body": 5000100,
+      "arms": 5004200,
+      "legs": 5007300
     },
-    "_note": "Model, armor and body come from cloneFrom (Guardian) until custom assets exist."
+    "source": {
+      "model": "Wylder body type (bodyFrom)"
+    }
   },
   "skills": {
     "passive": "double_jump",

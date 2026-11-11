@@ -149,6 +149,11 @@ namespace NrCore
             {
                 if (Appearance.Scale < 0.5 || Appearance.Scale > 2.0)
                     errors.Add("appearance.scale must be 0.5..2.0");
+                if (!string.IsNullOrWhiteSpace(Appearance.BodyFrom))
+                {
+                    try { HeroCatalog.ResolveVanillaId(Appearance.BodyFrom); }
+                    catch (Exception ex) { errors.Add("appearance.bodyFrom: " + ex.Message); }
+                }
                 if (!string.IsNullOrWhiteSpace(Appearance.IconHero))
                 {
                     try { HeroCatalog.ResolveVanillaId(Appearance.IconHero); }
@@ -301,7 +306,10 @@ namespace NrCore
 
     public sealed class HeroAppearance
     {
-        public double Scale { get; set; } = 1.0;
+        /// <summary>CharaInitParam.CharacterScale; null keeps the cloned/bodyFrom value.</summary>
+        public double? Scale { get; set; }
+        /// <summary>Vanilla hero whose body type (tUnknown_1, tUnknown_16d, CharacterScale) is used.</summary>
+        public string BodyFrom { get; set; }
         public string BodyType { get; set; }
         public bool HideHelmet { get; set; }
         public Dictionary<string, string> Source { get; set; } = new Dictionary<string, string>();

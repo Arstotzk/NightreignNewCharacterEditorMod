@@ -539,14 +539,26 @@ namespace NrCore
             bool armor = cfg.Appearance?.Armor != null;
             bool weapon = cfg.Weapon != null;
             bool disableSkills = cfg.Skills?.Disable == true;
+            string bodyFrom = cfg.Appearance?.BodyFrom;
+            double? scale = cfg.Appearance?.Scale;
+            bool body = !string.IsNullOrWhiteSpace(bodyFrom) || scale.HasValue;
 
-            if (armor || weapon || disableSkills)
+            if (armor || weapon || disableSkills || body)
             {
                 ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
                 {
                     foreach (var id in new[] { pack.Ids.CharaInitPlayer, pack.Ids.CharaInitMenu })
                     {
                         var row = ParamSet.FindRow(param, id);
+                        if (!string.IsNullOrWhiteSpace(bodyFrom))
+                        {
+                            // Body type lives in these CharaInit fields (Wylder 10/0/1.0, Guardian 11/5/1.15).
+                            int src = id == pack.Ids.CharaInitPlayer ? 50000 : 30000;
+                            var from = ParamSet.FindRow(param, src + 100 * (HeroCatalog.ResolveVanillaId(bodyFrom) - 1));
+                            foreach (var f in new[] { "tUnknown_1", "tUnknown_16d", "CharacterScale" })
+                                ParamSet.Set(row, f, ParamSet.Get(from, f));
+                        }
+                        if (scale.HasValue) ParamSet.Set(row, "CharacterScale", (float)scale.Value);
                         if (armor)
                         {
                             ParamSet.Set(row, "equip_Helm", cfg.Appearance.Armor.Head);
