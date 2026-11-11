@@ -21,6 +21,14 @@ namespace NrCore
         public int HeroOperationBase => Slot * 100;
         public int TextBase => 900000 + Slot * 100;
 
+        // Menu icons (sprite MENU_MenuIcon_<id> in 01_common atlases). Vanilla uses
+        // 31xxx and 40000..42999; custom slots get 10 ids each from 45000.
+        // ponytail: 45000 + 10 * (slot - 11) stays below 50000 up to slot 510.
+        public const int IconPortrait = 0, IconPortraitSmall = 1, IconSkill = 2,
+            IconUltimate = 3, IconPassive = 4, IconHud = 5;
+        public int IconBase => 45000 + 10 * (Slot - FirstCustomSlot);
+        public int IconId(int kind) => IconBase + kind;
+
         public HeroIds(int slot)
         {
             if (slot < FirstCustomSlot)

@@ -149,6 +149,11 @@ namespace NrCore
             {
                 if (Appearance.Scale < 0.5 || Appearance.Scale > 2.0)
                     errors.Add("appearance.scale must be 0.5..2.0");
+                if (!string.IsNullOrWhiteSpace(Appearance.IconHero))
+                {
+                    try { HeroCatalog.ResolveVanillaId(Appearance.IconHero); }
+                    catch (Exception ex) { errors.Add("appearance.iconHero: " + ex.Message); }
+                }
                 if (Appearance.Armor != null)
                 {
                     foreach (var (name, id) in Appearance.Armor.Values())
@@ -176,6 +181,11 @@ namespace NrCore
         public string PassiveTitle { get; set; }
         public string PassiveSummary { get; set; }
         public string Background { get; set; }
+
+        /// <summary>Long texts (ability detail view). Fall back to the summary when empty.</summary>
+        public string SkillDescription { get; set; }
+        public string UltimateDescription { get; set; }
+        public string PassiveDescription { get; set; }
     }
 
     public sealed class HeroStats
@@ -296,6 +306,8 @@ namespace NrCore
         public bool HideHelmet { get; set; }
         public Dictionary<string, string> Source { get; set; } = new Dictionary<string, string>();
         public HeroArmor Armor { get; set; }
+        /// <summary>Vanilla hero whose portraits/icons are reused (name or id 1..10).</summary>
+        public string IconHero { get; set; }
     }
 
     public sealed class HeroArmor
@@ -319,6 +331,8 @@ namespace NrCore
         public string Passive { get; set; }
         public string Character { get; set; }
         public string Ultimate { get; set; }
+        /// <summary>Disable the gameplay ability weapons (empty skill test).</summary>
+        public bool Disable { get; set; }
     }
 
     public sealed class HeroWeapon

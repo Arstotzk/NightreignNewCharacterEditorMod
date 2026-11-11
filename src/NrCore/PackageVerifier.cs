@@ -41,6 +41,7 @@ namespace NrCore
         {
             "name", "skillTitle", "skillSummary", "ultimateTitle",
             "ultimateSummary", "passiveTitle", "passiveSummary", "background",
+            "skillDescription", "ultimateDescription", "passiveDescription",
         };
 
         public static VerifyReport Verify(VerifyOptions options)
@@ -401,6 +402,9 @@ namespace NrCore
             5 => "passiveAbilityTitleId",
             6 => "passiveAbilitySummaryId",
             7 => "backgroundDescriptionId",
+            8 => "characterSkillDescriptionId",
+            9 => "ultimateArtDescriptionId",
+            10 => "passiveAbilityDescriptionId",
             _ => throw new ArgumentOutOfRangeException(nameof(offset)),
         };
 
@@ -422,6 +426,9 @@ namespace NrCore
             "passiveTitle" => locale?.PassiveTitle,
             "passiveSummary" => locale?.PassiveSummary,
             "background" => locale?.Background,
+            "skillDescription" => locale?.SkillDescription ?? locale?.SkillSummary,
+            "ultimateDescription" => locale?.UltimateDescription ?? locale?.UltimateSummary,
+            "passiveDescription" => locale?.PassiveDescription ?? locale?.PassiveSummary,
             _ => null,
         };
     }

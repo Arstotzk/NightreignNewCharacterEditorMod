@@ -133,6 +133,9 @@ namespace NrCore
             new TextField("passiveAbilityTitleId", 5, "passiveTitle", l => l?.PassiveTitle),
             new TextField("passiveAbilitySummaryId", 6, "passiveSummary", l => l?.PassiveSummary),
             new TextField("backgroundDescriptionId", 7, "background", l => l?.Background),
+            new TextField("characterSkillDescriptionId", 8, "skillDescription", l => l?.SkillDescription ?? l?.SkillSummary),
+            new TextField("ultimateArtDescriptionId", 9, "ultimateDescription", l => l?.UltimateDescription ?? l?.UltimateSummary),
+            new TextField("passiveAbilityDescriptionId", 10, "passiveDescription", l => l?.PassiveDescription ?? l?.PassiveSummary),
         };
 
         sealed class Pack
@@ -145,6 +148,8 @@ namespace NrCore
             public bool UseTextBase;
             public int? ReplaceHeroId;
             public List<string> Warnings { get; } = new List<string>();
+            /// <summary>Existing vanilla text IDs that the UI reads directly; overwrite for replace packs.</summary>
+
         }
 
         public static BuildReport Build(BuildOptions options)
@@ -227,6 +232,8 @@ namespace NrCore
 
                     if (pack.UseTextBase)
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
+
+                    ApplyLoadout(paramsDir, defsDir, pack);
 
                     if (options.ApplyStats && pack.Config.Stats?.Levels?.Count == 4)
                         ApplyStats(paramsDir, defsDir, pack.Ids, pack.Config.Stats);
@@ -385,6 +392,7 @@ namespace NrCore
                         ["nameId"] = pack.NameId,
                     },
                 };
+                if (!replaceHeroId.HasValue) info.Ids["iconBase"] = pack.Ids.IconBase;
                 info.Warnings.AddRange(pack.Warnings);
                 AddStageWarnings(pack, info, options.ApplyStats);
                 report.Heroes.Add(info);
@@ -409,12 +417,12 @@ namespace NrCore
                     $"replaceHero: overwrites vanilla hero {info.ReplacesHero} in place; " +
                     "the original vanilla character is no longer available");
 
-            if (pack.Config.Skills != null)
-                info.Warnings.Add("skills.* is not applied in Stage 1 (planned for Stage 4).");
-            if (pack.Config.Weapon != null && pack.Config.Weapon.RightHand >= 0)
-                info.Warnings.Add("weapon.* is not applied in Stage 1 (planned for Stage 6).");
-            if (pack.Config.Appearance?.Armor != null)
-                info.Warnings.Add("appearance.armor is not applied in Stage 1 (planned for Stage 5).");
+            if (pack.Config.Skills != null && !pack.Config.Skills.Disable)
+                info.Warnings.Add("skills.* behavior is not applied (texts/loadout only; Stage 4).");
+            if (pack.Config.Skills?.Disable == true)
+                info.Warnings.Add("skills.disable: ability weapons/SpEffects are removed, so skill/ultimate do nothing.");
+            if (pack.Config.Weapon != null && pack.Config.Weapon.RightHand < -1)
+                info.Warnings.Add("weapon.rightHand is invalid; equipment override skipped.");
             if (pack.Config.Stats?.Levels?.Count > 0 && !applyStats)
                 info.Warnings.Add("stats.levels is present but stats application is disabled (--no-stats).");
             if (applyStats && pack.Config.Stats?.Levels?.Count == 4 && pack.Config.Stats.Grades == null)
@@ -512,6 +520,127 @@ namespace NrCore
             });
         }
 
+        /// <summary>
+        /// Applies the pack's declared loadout to its CharaInit rows: armor,
+        /// weapon and (optionally) disabled ability weapons. Also copies the
+        /// selected vanilla hero's portraits/icons for the grid entry.
+        /// </summary>
+        static void ApplyLoadout(string paramsDir, string defsDir, Pack pack)
+        {
+            var cfg = pack.Config;
+            bool armor = cfg.Appearance?.Armor != null;
+            bool weapon = cfg.Weapon != null;
+            bool disableSkills = cfg.Skills?.Disable == true;
+
+            if (armor || weapon || disableSkills)
+            {
+                ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
+                {
+                    foreach (var id in new[] { pack.Ids.CharaInitPlayer, pack.Ids.CharaInitMenu })
+                    {
+                        var row = ParamSet.FindRow(param, id);
+                        if (armor)
+                        {
+                            ParamSet.Set(row, "equip_Helm", cfg.Appearance.Armor.Head);
+                            ParamSet.Set(row, "equip_Armer", cfg.Appearance.Armor.Body);
+                            ParamSet.Set(row, "equip_Gaunt", cfg.Appearance.Armor.Arms);
+                            ParamSet.Set(row, "equip_Leg", cfg.Appearance.Armor.Legs);
+                        }
+                        if (weapon)
+                        {
+                            ParamSet.Set(row, "equip_Wep_Right_1", cfg.Weapon.RightHand);
+                            ParamSet.Set(row, "equip_Wep_Left_1", cfg.Weapon.LeftHand);
+                            ParamSet.Set(row, "equip_Wep_Right_2", -1);
+                            ParamSet.Set(row, "equip_Wep_Right_3", -1);
+                            ParamSet.Set(row, "equip_Wep_Left_2", -1);
+                            ParamSet.Set(row, "equip_Wep_Left_3", -1);
+                        }
+                        if (disableSkills)
+                        {
+                            ParamSet.Set(row, "characterSkillWeapon", -1);
+                            ParamSet.Set(row, "ultimateArtWeapon", -1);
+                        }
+                    }
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(cfg.Appearance?.IconHero))
+            {
+                int iconHero = HeroCatalog.ResolveVanillaId(cfg.Appearance.IconHero);
+                ParamSet.Edit(paramsDir, defsDir, "HeroParam", param =>
+                {
+                    var src = ParamSet.FindRow(param, iconHero);
+                    var dst = ParamSet.FindRow(param, pack.Ids.HeroParam);
+                    foreach (var field in new[]
+                    {
+                        "properPortraitId", "simplePortraitId",
+                        "characterSkillIconId", "ultimateArtIconId",
+                        "passiveAbilityIconId", "smallHudIconId",
+                    })
+                    {
+                        ParamSet.Set(dst, field, ParamSet.Get(src, field));
+                    }
+                });
+            }
+
+            // Custom icon art (packed into the menu atlas by scripts/build_hero_icons.py).
+            var icons = CustomIconFields(pack);
+            if (icons.Count > 0)
+            {
+                ParamSet.Edit(paramsDir, defsDir, "HeroParam", param =>
+                {
+                    var row = ParamSet.FindRow(param, pack.Ids.HeroParam);
+                    foreach (var (field, id) in icons) ParamSet.Set(row, field, id);
+                });
+            }
+
+            // The detailed skill panel uses HeroOperationExplanationParam.
+            // Point it at the pack's texts and optionally remove the ability
+            // SpEffects so pressing the skill/ultimate does nothing.
+            int baseText = pack.Ids.TextBase;
+            ParamSet.Edit(paramsDir, defsDir, "HeroOperationExplanationParam", param =>
+            {
+                int first = pack.Ids.HeroOperationBase;
+                var passive = ParamSet.FindRow(param, first);
+                var skill = ParamSet.FindRow(param, first + 1);
+                var ultimate = ParamSet.FindRow(param, first + 2);
+
+                ParamSet.Set(passive, "hintTextId", baseText + 5);
+                ParamSet.Set(passive, "shortcutTextId", baseText + 6);
+                if (disableSkills) ParamSet.Set(passive, "spEffectId", -1);
+
+                ParamSet.Set(skill, "hintTextId", baseText + 1);
+                ParamSet.Set(skill, "shortcutTextId", baseText + 2);
+                if (disableSkills) ParamSet.Set(skill, "spEffectId", -1);
+
+                ParamSet.Set(ultimate, "hintTextId", baseText + 3);
+                ParamSet.Set(ultimate, "shortcutTextId", baseText + 4);
+                if (disableSkills) ParamSet.Set(ultimate, "spEffectId", -1);
+            });
+        }
+
+        /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
+        static List<(string Field, int Id)> CustomIconFields(Pack pack)
+        {
+            var result = new List<(string, int)>();
+            var assets = pack.Config.Assets;
+            if (assets == null || pack.ReplaceHeroId.HasValue) return result;
+
+            bool Has(string rel) =>
+                !string.IsNullOrWhiteSpace(rel) && File.Exists(Path.Combine(pack.Config.PackDirectory, rel));
+
+            if (Has(assets.Portrait))
+            {
+                result.Add(("properPortraitId", pack.Ids.IconId(HeroIds.IconPortrait)));
+                result.Add(("simplePortraitId", pack.Ids.IconId(HeroIds.IconPortraitSmall)));
+                result.Add(("smallHudIconId", pack.Ids.IconId(HeroIds.IconHud)));
+            }
+            if (Has(assets.IconSkill)) result.Add(("characterSkillIconId", pack.Ids.IconId(HeroIds.IconSkill)));
+            if (Has(assets.IconUltimate)) result.Add(("ultimateArtIconId", pack.Ids.IconId(HeroIds.IconUltimate)));
+            if (Has(assets.IconPassive)) result.Add(("passiveAbilityIconId", pack.Ids.IconId(HeroIds.IconPassive)));
+            return result;
+        }
+
         static void BuildMessages(
             List<Pack> packs, IReadOnlyList<string> languages, BuildOptions options,
             string gameDir, string tempRoot, BuildReport report)
@@ -567,6 +696,7 @@ namespace NrCore
                     WarnIfOccupied(fmg, pack.NameId, text, language, fmgName, pack, report);
                     FmgFile.Set(fmg, pack.NameId, text);
                 }
+
             }
 
             file.Bytes = fmg.Write();
