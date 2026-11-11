@@ -154,10 +154,15 @@
 
 **Стоп-условие:** 1.3 и 1.5. Коммит: `feat(heroes): double jump passive`.
 
-**Обновление 2026-11-12:** владелец выбрал высоту `W_WallJumpReady` (как у
-прыжка от стены) — `W_Jump_N/F` был откатан. Открытые вопросы (инерция при
-беге, тройной прыжок у стены, разметка контакт-типов 2/3) и все измерения —
-`docs/DOUBLE_JUMP_TUNING.md`.
+**Обновление 2026-11-12:** второй прыжок переделан на толчок от стены
+(`W_WallJumpReady` → `W_WallJumpStart`, вариант «стена сзади, толчок вперёд»):
+выше обычного, сохраняет инерцию бега, у стены цепляется с ванильным отскоком
+(до трёх подъёмов). На взлёте 0,6 с без урона и перья — защита и FFX
+Raptor of the Mists (`HeroIds.PassiveDodgeSpEffect`, Cuervo `710001`, вешается
+из HKS через `act(2002)`). Подтверждено владельцем в игре. Подробности,
+ручки настройки и перебранные варианты — `docs/DOUBLE_JUMP_TUNING.md`.
+Коммиты: `feat(heroes): wall-kick double jump with run carry and wall chaining`,
+`feat(heroes): dodge window and feathers on double jump`.
 
 ### Этап 2 — внешность: броня из Elden Ring на обычной модели
 
