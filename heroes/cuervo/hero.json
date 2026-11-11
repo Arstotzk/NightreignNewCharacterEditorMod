@@ -96,8 +96,8 @@
     "bodyType": "male",
     "hideHelmet": false,
     "models": {
-      "_note": "ER models in assets/parts: head/arms/legs Thiollier's Set (DLC, 2750), body Raptor's Black Feathers (1450).",
-      "head": 2750,
+      "_note": "ER models in assets/parts: head Skeletal Mask (1450), body Raptor's Black Feathers (1450), arms/legs Thiollier's Set (DLC, 2750).",
+      "head": 1450,
       "body": 1450,
       "arms": 2750,
       "legs": 2750
