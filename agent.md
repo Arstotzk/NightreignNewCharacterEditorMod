@@ -55,6 +55,7 @@
 - `docs/hero.schema.json` — JSON-схема конфига.
 - `docs/STATS.md` — ванильные статы, бюджет и итоговые числа Cuervo.
 - `docs/NEW_CHARACTER_RESEARCH.md` — почему 11-й слот не выбирается и план глубокого модинга (DLL/save edit/замена героя).
+- `docs/SKILLS_WEAPON_PLAN.md` — план: двойной прыжок, навык Mist Raven, ульта, оружие Smithscript Cirque из DLC ER (поэтапные проверки).
 - `docs/BACKLOG.md` — задачи на доработку (включая скроллбар для >15 героев).
 - `heroes/cuervo/hero.json` — конфиг нашего героя (черновой).
 
