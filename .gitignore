@@ -10,6 +10,7 @@
 /dist_test/
 /dist_replace/
 /dist_plugin/
+/dist_executor/
 
 # Rust build output
 /src/NrHeroSelectPlugin/target/
