@@ -113,6 +113,24 @@ try {
     Log "Nightreign Save Editor: tools\NightreignSaveEditor"
   } catch { Log "NIGHTREIGN SAVE EDITOR FAILED: $($_.Exception.Message)" }
 
+  # --- DSLuaDecompiler (ER/NR HKS fork; built for .NET 7, run with DOTNET_ROLL_FORWARD=Major) ---
+  try {
+    $zip = Join-Path $dl 'DSLuaDecompiler-1.1.5.zip'
+    Download -Url 'https://github.com/ElaDiDu/DSLuaDecompiler/releases/download/v1.1.5/DSLuaDecompiler.zip' -OutFile $zip
+    $dest = Join-Path $tools 'DSLuaDecompiler'
+    if (-not (Test-Path $dest)) { Expand-Zip -Zip $zip -Dest $dest }
+    Log "DSLuaDecompiler: tools\DSLuaDecompiler"
+  } catch { Log "DSLUADECOMPILER FAILED: $($_.Exception.Message)" }
+
+  # --- DSAnimStudio (TAE / animation viewer) ---
+  try {
+    $zip = Join-Path $dl 'DSAS-V5-RC6.1.zip'
+    Download -Url 'https://github.com/Meowmaritus/DSAnimStudio/releases/download/ver5.0-rc6.1/DSAS-V5-RC6.1.zip' -OutFile $zip
+    $dest = Join-Path $tools 'DSAnimStudio'
+    if (-not (Test-Path $dest)) { Expand-Zip -Zip $zip -Dest $dest }
+    Log "DSAnimStudio: tools\DSAnimStudio"
+  } catch { Log "DSANIMSTUDIO FAILED: $($_.Exception.Message)" }
+
   # --- Frida ---
   if (-not $SkipFrida) {
     try {
