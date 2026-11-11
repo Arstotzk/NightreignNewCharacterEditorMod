@@ -242,6 +242,7 @@ namespace NrCore
                 }
 
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
+                AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -689,6 +690,41 @@ namespace NrCore
             Directory.CreateDirectory(dst);
             foreach (var file in Directory.GetFiles(src))
                 File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), true);
+        }
+
+        const string MaterialBinder = "material/allmaterial_dlc01.matbinbnd.dcx";
+        const string MaterialDir = @"W:\CL\data\Target\INTERROOT_win64\material\matbin_DLC01\Parts_DLC01\matxml\";
+
+        /// <summary>
+        /// Adds packs' assets/material/*.matbin (materials of imported ER parts, which NR
+        /// lacks, e.g. ER DLC armor) to NR's allmaterial_dlc01 binder in the package.
+        /// Without them the part loads but is not drawn.
+        /// </summary>
+        static void AddMaterials(List<Pack> packs, string gameDir, string dictionaryPath, string outDir)
+        {
+            var files = packs
+                .Select(p => Path.Combine(Path.GetDirectoryName(p.Path), "assets", "material"))
+                .Where(Directory.Exists)
+                .SelectMany(d => Directory.GetFiles(d, "*.matbin"))
+                .ToList();
+            if (files.Count == 0) return;
+            if (gameDir == null) throw new HeroBuildException("assets/material needs the game folder (--game)");
+
+            var bytes = Archive.ExtractFile(
+                Path.Combine(gameDir, "data0.bhd"), Path.Combine(gameDir, "data0.bdt"),
+                RepoLayout.FindDictionary(dictionaryPath), "/" + MaterialBinder);
+            var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
+            var byName = bnd.Files.ToDictionary(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
+            int nextId = bnd.Files.Max(f => f.ID) + 1;
+            foreach (var file in files)
+            {
+                var name = Path.GetFileName(file);
+                if (byName.TryGetValue(name, out var existing)) { existing.Bytes = File.ReadAllBytes(file); continue; }
+                bnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, nextId++, MaterialDir + name, File.ReadAllBytes(file)));
+            }
+            var outPath = Path.Combine(outDir, MaterialBinder);
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+            OodleSupport.RunWithOodle(() => bnd.Write(outPath));
         }
 
         static bool HasPassive(Pack pack) =>
