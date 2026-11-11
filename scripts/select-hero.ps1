@@ -1,5 +1,6 @@
 param(
   [string]$Package = "dist",
+  [string]$Profile = "",
   [int]$Slot = 0,
   [string]$Navigate = "",
   [string]$Screenshot = "",
@@ -52,19 +53,30 @@ try {
 
   if (-not $NoLaunch) {
     $me3 = Join-Path $root 'tools\me3\bin\me3.exe'
-    $packagePath = (Resolve-Path $Package).Path
-    Write-Host "launching $packagePath"
-    Start-Process -FilePath $me3 -ArgumentList @('launch', '-g', 'nightreign', '--package', $packagePath) -WorkingDirectory $root | Out-Null
+    if (-not [string]::IsNullOrWhiteSpace($Profile)) {
+      $profilePath = (Resolve-Path $Profile).Path
+      Write-Host "launching profile $profilePath"
+      Start-Process -FilePath $me3 -ArgumentList @('launch', '-p', $profilePath) -WorkingDirectory $root | Out-Null
+    } else {
+      $packagePath = (Resolve-Path $Package).Path
+      Write-Host "launching $packagePath"
+      Start-Process -FilePath $me3 -ArgumentList @('launch', '-g', 'nightreign', '--package', $packagePath) -WorkingDirectory $root | Out-Null
+    }
     Wait-ForGame 60 | Out-Null
 
-    Wait-State 'title' 120 | Out-Null
-
-    $state = $null
-    for ($i = 0; $i -lt 10 -and -not $state; $i++) {
-      Send-Keys 'Enter' 200
-      try { $state = Wait-State 'dialog,mainmenu' 3 } catch { }
+    # The title screen is sometimes skipped entirely (dialog/main menu already
+    # visible), so accept any of the three as the starting point.
+    $state = Wait-State 'title,dialog,mainmenu' 120
+    if ($state -eq 'title') {
+      # The first key after launch is sometimes swallowed; retry Enter.
+      $next = $null
+      for ($i = 0; $i -lt 10 -and -not $next; $i++) {
+        Send-Keys 'Enter' 200
+        try { $next = Wait-State 'dialog,mainmenu' 3 } catch { }
+      }
+      if (-not $next) { throw "title did not advance" }
+      $state = $next
     }
-    if (-not $state) { throw "title did not advance" }
 
     if ($state -eq 'dialog') {
       $ok = $false
@@ -110,16 +122,18 @@ try {
   if ($Confirm) {
     Send-Keys 'F' 500
     Wait-State 'hub' 60 | Out-Null
-    $after = [IO.Path]::ChangeExtension($Screenshot, $null).TrimEnd('.') + "_after.png"
+    $base = [IO.Path]::ChangeExtension($Screenshot, $null)
+    if ($base.EndsWith('.')) { $base = $base.Substring(0, $base.Length - 1) }
+    $after = $base + "_after.png"
     & (Join-Path $PSScriptRoot 'screenshot.ps1') -Out $after
     Write-Host "screenshot: $after"
 
     if ($Reopen) {
       Send-Keys 'M,Wait:500,Down,Wait:300,F' 500
       Wait-State 'charselect' 15 | Out-Null
-      $reopen = [IO.Path]::ChangeExtension($Screenshot, $null).TrimEnd('.') + "_reopen.png"
-      & (Join-Path $PSScriptRoot 'screenshot.ps1') -Out $reopen
-      Write-Host "screenshot: $reopen"
+      $reopenShot = $base + "_reopen.png"
+      & (Join-Path $PSScriptRoot 'screenshot.ps1') -Out $reopenShot
+      Write-Host "screenshot: $reopenShot"
     }
   }
 
