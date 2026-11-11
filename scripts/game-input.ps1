@@ -32,6 +32,7 @@ public static class NrGameInput {
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
 
   public static uint Key(ushort vk, ushort scan, bool up, bool extended) {
     INPUT input = new INPUT();
@@ -101,6 +102,12 @@ function Send-GameKey {
     [Parameter(Mandatory = $true)][string]$Key,
     [int]$Hold = 20
   )
+  if ($Key -eq 'LMB') {
+    [NrGameInput]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds $Hold
+    [NrGameInput]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    return
+  }
   $spec = $script:NrKeys[$Key]
   if (-not $spec) { throw "unknown key '$Key' (known: $($script:NrKeys.Keys -join ', '))" }
   $vk, $scan, $extended = $spec
@@ -124,6 +131,16 @@ function Send-GameSequence {
   foreach ($raw in $tokens) {
     if ($raw -match '^(?:wait|sleep):(\d+)$') {
       Start-Sleep -Milliseconds ([int]$Matches[1])
+      continue
+    }
+
+    # +Key / -Key: press / release only (chords like '+W,Wait:500,F,-W').
+    if ($raw -match '^([+-])(.+)$') {
+      $spec = $script:NrKeys[$Matches[2].ToUpperInvariant()]
+      if (-not $spec) { $spec = $script:NrKeys[$Matches[2]] }
+      if (-not $spec) { throw "unknown key '$($Matches[2])'" }
+      [NrGameInput]::Key([uint16]$spec[0], [uint16]$spec[1], $Matches[1] -eq '-', [bool]$spec[2]) | Out-Null
+      Start-Sleep -Milliseconds $Gap
       continue
     }
 
