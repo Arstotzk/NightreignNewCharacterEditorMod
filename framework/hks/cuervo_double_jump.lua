@@ -6,12 +6,64 @@
 -- on Cuervo's helm as a resident SpEffect.
 CUERVO_DOUBLE_JUMP_SPEFFECT = 710000
 CUERVO_DOUBLE_JUMP_USED = FALSE
+-- TRUE from our take-off until landing / the next vanilla wall jump.
+CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
+-- TRUE while the vanilla WallJumpReady_onUpdate runs (see below).
+CUERVO_IN_VANILLA_WALL_READY = FALSE
+-- Calibration knob: root-motion travel multiplier (act 2001) for the kick while
+-- the stick is held. Vanilla wall jump uses 1..1.4. Raise for more carry.
+CUERVO_DOUBLE_JUMP_TRAVEL = 2
+-- Calibration knob: frames into a wall kick after which Cuervo drops to
+-- Jump_Loop while another kick is still available. The kick animation accepts
+-- the jump button only near its end (owner, 2026-11-12: the next kick worked
+-- just before landing). Lower = earlier next kick, but cuts the kick's rise.
+-- 0 = off (vanilla length).
+CUERVO_WALL_KICK_CANCEL_FRAMES = 25
+CUERVO_WALL_KICK_FRAME = 0
+-- "super": W_SuperJump (spiritstream launch) - normal jump motion, keeps the
+-- run, height from CUERVO_DOUBLE_JUMP_HEIGHT. "wall": wall-kick (above).
+CUERVO_DOUBLE_JUMP_MODE = "wall"
+-- Calibration knob for "super": vanilla passes env(366)/100 here (3000..7500 ->
+-- 30..75 for spiritstreams). Lower = lower jump.
+CUERVO_DOUBLE_JUMP_HEIGHT = 1
+-- "wall" variant knobs (behavior WallJumpStart_<wall>_<input>_CMSG).
+-- Contact = imaginary wall side: 0 front, 1 back, 2/3 sides.
+-- Type = input: 0 none, 1 forward, 2 back, 3/4 sides.
+-- FLIP = turn the back to the stick first (works with contact 0 + type 2, but
+-- the turn is visible). Without FLIP the character keeps facing the stick.
+CUERVO_DOUBLE_JUMP_WALL_CONTACT = 1
+CUERVO_DOUBLE_JUMP_WALL_TYPE = 1
+CUERVO_DOUBLE_JUMP_FLIP = FALSE
 
--- Second take-off in the air: the vanilla ground jump events (same animations,
--- height and landing as a normal jump). Candidates tried 2026-11-11:
--- W_WallJumpReady (higher, wall-kick pose), W_SuperJump (spiritstream launch,
--- far too high), W_Jump_FookShot (back flip, travels far).
+-- The wall-kick leap always carries the character away from the imaginary
+-- wall, so pick the wall opposite the direction the stick points. Standing
+-- still keeps the vanilla "straight up" kick (MoveSpeedLevel 0 -> the ready
+-- state picks WallJumpType 0). Travel direction per contact type was measured
+-- in the training arena 2026-11-12: 0 = forward, 1 = back, 2/3 = sides.
+function CuervoDoubleJumpContactType()
+    if hkbGetVariable("MoveSpeedLevel") == 0 then
+        return 1
+    end
+    local angle = hkbGetVariable("TurnAngle")
+    if angle > -45 and angle < 45 then
+        return 0
+    elseif angle > 135 or angle < -135 then
+        return 1
+    elseif angle > -135 and angle < -45 then
+        return 2
+    end
+    return 3
+end
+
+-- Second take-off in the air: the vanilla wall-jump kick (W_WallJumpReady ->
+-- W_WallJumpStart), without a wall. Higher than a normal jump; the stick picks
+-- the direction (WallJumpReady_onUpdate). Chosen by the owner 2026-11-11 over
+-- W_Jump_N/F (normal height), W_SuperJump (spiritstream launch, far too high)
+-- and W_Jump_FookShot (back flip, travels far).
 function CuervoExecDoubleJump()
+    if CUERVO_IN_VANILLA_WALL_READY == TRUE then
+        return FALSE
+    end
     if CUERVO_DOUBLE_JUMP_USED == TRUE or env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == FALSE then
         return FALSE
     end
@@ -22,22 +74,24 @@ function CuervoExecDoubleJump()
         return FALSE
     end
     CUERVO_DOUBLE_JUMP_USED = TRUE
-    SetVariable("JumpAttackForm", 0)
-    SetVariable("JumpUseMotion_Bool", false)
-    SetVariable("JumpMotion_Override", 0.009999999776482582)
-    SetVariable("JumpAttack_Land", 0)
-    SetVariable("SwingPose", 0)
+    CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
+    act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
     act(2025, env(404))
     SetAIActionState()
-    if GetVariable("MoveSpeedLevel") >= 0.6000000238418579 then
-        SetVariable("JumpDirection", 0)
-        SetVariable("JumpAngle", 0)
-        SetVariable("IsEnableDirectionJumpTAE", true)
-        ExecEvent("W_Jump_F")
-    else
-        SetVariable("JumpReachSelector", 0)
-        ExecEvent("W_Jump_N")
+    if CUERVO_DOUBLE_JUMP_MODE == "super" then
+        CUERVO_DOUBLE_JUMP_ACTIVE = FALSE -- wall-kick overrides stay off
+        SetVariable("JumpAttackForm", 0)
+        SetVariable("JumpUseMotion_Bool", false)
+        SetVariable("JumpMotion_Override", 0.009999999776482582)
+        SetVariable("JumpAttack_Land", 0)
+        SetVariable("SwingPose", 0)
+        SetVariable("IsAttackWhileTorchGuard", CUERVO_DOUBLE_JUMP_HEIGHT)
+        SetVariable("IndexSuperJump", 0)
+        ExecEventAllBody("W_SuperJump")
+        return TRUE
     end
+    SetVariable("Selector_WallContactType", CuervoDoubleJumpContactType())
+    ExecEventAllBody("W_WallJumpReady")
     return TRUE
 end
 
@@ -46,6 +100,7 @@ end
 CUERVO_VANILLA_ExecWallJump = ExecWallJump
 ExecWallJump = function()
     if CUERVO_VANILLA_ExecWallJump() == TRUE then
+        CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
         return TRUE
     end
     return CuervoExecDoubleJump()
@@ -56,6 +111,108 @@ CUERVO_VANILLA_Update = Update
 Update = function()
     if CUERVO_DOUBLE_JUMP_USED == TRUE and env(201) == TRUE then
         CUERVO_DOUBLE_JUMP_USED = FALSE
+        CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
+    end
+    if CUERVO_PENDING_WALL_READY == TRUE and env(201) == TRUE then
+        CUERVO_PENDING_WALL_READY = FALSE
     end
     return CUERVO_VANILLA_Update()
+end
+
+-- Vanilla WallJumpReady_onUpdate re-picks Selector_WallContactType from
+-- ContactWallAngle when the stick is held; in the open air that angle is stale.
+-- The "kick back off the wall" variant (wall in front, input B) flies smoothly,
+-- the "forward" one lurches (owner, 2026-11-12). So for our jump: turn the back
+-- to the stick (act 2029, like the vanilla back jump in ExecJump) and play the
+-- back kick - the character travels where the stick points.
+CUERVO_VANILLA_WallJumpReady_onUpdate = WallJumpReady_onUpdate
+WallJumpReady_onUpdate = function()
+    if CUERVO_DOUBLE_JUMP_ACTIVE == FALSE or hkbGetVariable("MoveSpeedLevel") == 0 then
+        -- The vanilla ready state calls JumpCommonFunction -> ExecWallJump right
+        -- after its kick, while the wall-jump press is still buffered: that
+        -- fired our double jump on the same press, so at a wall you got only
+        -- two take-offs. Block it here; the next press gets the double jump.
+        CUERVO_IN_VANILLA_WALL_READY = TRUE
+        CUERVO_VANILLA_WallJumpReady_onUpdate()
+        CUERVO_IN_VANILLA_WALL_READY = FALSE
+        return
+    end
+    SetAIActionState()
+    if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
+        act(2029, hkbGetVariable("TurnAngle") - 180)
+    else
+        act(2029, hkbGetVariable("TurnAngle"))
+    end
+    act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
+    SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
+    SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
+    ExecEventAllBody("W_WallJumpStart")
+end
+
+-- WallJumpStart_onUpdate calls act(2018) (turn to the stick) every frame, which
+-- would spin the character back around mid-kick. Drop it during our jump.
+-- ponytail: wraps the engine act() globally; one compare per call.
+CUERVO_VANILLA_act = act
+act = function(id, ...)
+    if id == 2018 and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE then
+        return
+    end
+    return CUERVO_VANILLA_act(id, ...)
+end
+
+-- WallJumpStart_onUpdate resets act(2001) to ~1 every frame; keep our boost.
+CUERVO_VANILLA_WallJumpStart_onUpdate = WallJumpStart_onUpdate
+WallJumpStart_onUpdate = function()
+    CUERVO_WALL_KICK_FRAME = CUERVO_WALL_KICK_FRAME + 1
+    if CUERVO_WALL_KICK_CANCEL_FRAMES > 0 and CUERVO_WALL_KICK_FRAME == CUERVO_WALL_KICK_CANCEL_FRAMES
+        and CUERVO_PENDING_WALL_READY == FALSE
+        and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE
+        and (CUERVO_DOUBLE_JUMP_USED == FALSE or ISENABLE_WALLJUMP == TRUE) then
+        ExecEventAllBody("W_Jump_Loop")
+        return
+    end
+    local r = CUERVO_VANILLA_WallJumpStart_onUpdate()
+    if CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and hkbGetVariable("MoveSpeedLevel") > 0 then
+        act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
+    end
+    return r
+end
+
+-- The behavior graph has no WallJumpStart -> WallJumpReady transition (vanilla
+-- allows one wall kick per flight), so a W_WallJumpReady fired during a kick is
+-- dropped: after our kick the wall jump failed, after a wall jump our kick
+-- failed - only two take-offs at a wall. Route it through Jump_Loop
+-- (WallJumpStart_to_Jump_Loop exists) and fire it on the next Jump_Loop update.
+CUERVO_IN_WALL_START = FALSE
+CUERVO_PENDING_WALL_READY = FALSE
+
+CUERVO_VANILLA_WallJumpStart_onActivate = WallJumpStart_onActivate
+WallJumpStart_onActivate = function()
+    CUERVO_IN_WALL_START = TRUE
+    CUERVO_WALL_KICK_FRAME = 0
+    return CUERVO_VANILLA_WallJumpStart_onActivate()
+end
+
+CUERVO_VANILLA_WallJumpStart_onDeactivate = WallJumpStart_onDeactivate
+WallJumpStart_onDeactivate = function()
+    CUERVO_IN_WALL_START = FALSE
+    return CUERVO_VANILLA_WallJumpStart_onDeactivate()
+end
+
+CUERVO_VANILLA_ExecEventAllBody = ExecEventAllBody
+ExecEventAllBody = function(event)
+    if event == "W_WallJumpReady" and CUERVO_IN_WALL_START == TRUE then
+        CUERVO_PENDING_WALL_READY = TRUE
+        return CUERVO_VANILLA_ExecEventAllBody("W_Jump_Loop")
+    end
+    return CUERVO_VANILLA_ExecEventAllBody(event)
+end
+
+CUERVO_VANILLA_Jump_Loop_onUpdate = Jump_Loop_onUpdate
+Jump_Loop_onUpdate = function()
+    if CUERVO_PENDING_WALL_READY == TRUE then
+        CUERVO_PENDING_WALL_READY = FALSE
+        return CUERVO_VANILLA_ExecEventAllBody("W_WallJumpReady")
+    end
+    return CUERVO_VANILLA_Jump_Loop_onUpdate()
 end
