@@ -1,0 +1,159 @@
+"""Pack custom hero icon art into the menu sprite atlases.
+
+Reads the NrHeroBuilder report (hero slots, icon ids, pack configs), builds one
+DXT5 atlas with all custom icons and adds it to copies of the game's
+01_common_{h,l}.tpf.dcx / .sblytbnd.dcx. Results go to <out>/menu/.
+
+Sprite names follow the game: MENU_MenuIcon_<id>.png. Icon ids come from the
+report (Ids.iconBase + kind), kinds must match NrCore.HeroIds.
+
+usage: python scripts/build_hero_icons.py --report build/report.json --out dist_plugin
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+WITCHY = ROOT / 'tools' / 'WitchyBND' / 'WitchyBND.exe'
+ARCHIVE_TOOL = ROOT / 'src' / 'NrArchiveTool' / 'bin' / 'Release' / 'net10.0' / 'NrArchiveTool.exe'
+ATLAS = 'SB_MenuIcon_Mod_0'
+TPF_FORMAT_DXT5 = 5
+
+# (kind offset from NrCore.HeroIds, asset key in hero.json, sprite size in px)
+SPRITES = [
+    (0, 'portrait', 514),      # properPortraitId
+    (1, 'portrait', 200),      # simplePortraitId
+    (5, 'portrait', 148),      # smallHudIconId
+    (2, 'iconSkill', 160),     # characterSkillIconId
+    (3, 'iconUltimate', 210),  # ultimateArtIconId
+    (4, 'iconPassive', 160),   # passiveAbilityIconId
+]
+
+
+def collect(report):
+    sprites = []
+    for hero in report['Heroes']:
+        base = hero['Ids'].get('iconBase')
+        if base is None:
+            continue
+        cfg_path = Path(hero['Config'])
+        assets = {k.lower(): v for k, v in (json.loads(cfg_path.read_text(encoding='utf-8')).get('assets') or {}).items()}
+        for kind, key, size in SPRITES:
+            rel = assets.get(key.lower())
+            if rel and (cfg_path.parent / rel).is_file():
+                img = Image.open(cfg_path.parent / rel).convert('RGBA').resize((size, size), Image.LANCZOS)
+                sprites.append((base + kind, img))
+    return sprites
+
+
+def pack(sprites, width=1024, pad=4):
+    """Shelf packing, tallest first. Returns atlas image and placements."""
+    x = y = shelf = 0
+    places = []
+    for sid, img in sorted(sprites, key=lambda s: -s[1].height):
+        w, h = img.size
+        if x + w > width:
+            x, y, shelf = 0, y + shelf + pad, 0
+        places.append((sid, img, x, y))
+        x += w + pad
+        shelf = max(shelf, h)
+    height = 1 << max(2, (y + shelf - 1).bit_length())
+    atlas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    for _, img, px, py in places:
+        atlas.paste(img, (px, py))
+    return atlas, places
+
+
+def layout_xml(places, size, variant):
+    folder = 'High' if variant == 'h' else 'Low'
+    lines = [f'<TextureAtlas imagePath="W:\\CL\\data\\Target\\INTERROOT_win64\\menu\\ScaleForm\\Tif\\01_Common\\{folder}\\{ATLAS}.tif" width="{size[0]}" height="{size[1]}">']
+    for sid, img, x, y in sorted(places):
+        w, h = img.size
+        lines.append(f'\t<SubTexture name="MENU_MenuIcon_{sid}.png" x="{x}" width="{w}" y="{y}" height="{h}" originalWidth="{w}" originalHeight="{h}" half="0"/>')
+    lines.append('</TextureAtlas>')
+    return '\n'.join(lines) + '\n'
+
+
+def run(*args):
+    r = subprocess.run([str(a) for a in args], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f'failed: {args}\n{r.stdout}\n{r.stderr}')
+
+
+def vanilla_file(name, game_dir, work):
+    """Extract /menu/<name> from data0 (cached under research/menu_arch)."""
+    cached = ROOT / 'research' / 'menu_arch' / 'menu' / name
+    if cached.is_file():
+        return cached
+    if not game_dir:
+        sys.exit(f'{name}: game dir unknown and no cache')
+    run(ARCHIVE_TOOL, 'extract', Path(game_dir) / 'data0.bhd', Path(game_dir) / 'data0.bdt', work / 'arch', f'/menu/{name}')
+    return work / 'arch' / 'menu' / name
+
+
+def unpack(src, work):
+    dst = work / src.name
+    shutil.copy2(src, dst)
+    run(WITCHY, '--passive', dst)
+    return dst, work / src.name.replace('.', '-')
+
+
+def append_before(xml_path, closing_tag, block):
+    text = xml_path.read_text(encoding='utf-8-sig')
+    i = text.rindex(closing_tag)
+    xml_path.write_text(text[:i] + block + text[i:], encoding='utf-8')
+
+
+def build_variant(variant, dds_path, layout, game_dir, work, out_menu):
+    # texture
+    tpf, tpf_dir = unpack(vanilla_file(f'01_common_{variant}.tpf.dcx', game_dir, work), work)
+    shutil.copy2(dds_path, tpf_dir / f'{ATLAS}.dds')
+    append_before(tpf_dir / '_witchy-tpf.xml', '  </textures>',
+                  f'    <texture>\n      <name>{ATLAS}.dds</name>\n      <format>{TPF_FORMAT_DXT5}</format>\n      <flags1>0x00</flags1>\n    </texture>\n')
+    # layout
+    bnd, bnd_dir = unpack(vanilla_file(f'01_common_{variant}.sblytbnd.dcx', game_dir, work), work)
+    (bnd_dir / f'{ATLAS}.layout').write_text(layout(variant), encoding='utf-8')
+    bnd_xml = bnd_dir / '_witchy-bnd4.xml'
+    next_id = 1 + max(int(t.split('</id>')[0]) for t in bnd_xml.read_text(encoding='utf-8-sig').split('<id>')[1:])
+    append_before(bnd_xml, '  </files>',
+                  f'    <file>\n      <flags>Flag1</flags>\n      <id>{next_id}</id>\n      <path>{ATLAS}.layout</path>\n    </file>\n')
+    for folder, packed in ((tpf_dir, tpf), (bnd_dir, bnd)):
+        packed.unlink()
+        run(WITCHY, '--passive', folder)
+        shutil.copy2(packed, out_menu / packed.name)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--report', default=str(ROOT / 'build' / 'report.json'))
+    ap.add_argument('--out', required=True)
+    args = ap.parse_args()
+
+    report = json.loads(Path(args.report).read_text(encoding='utf-8-sig'))
+    sprites = collect(report)
+    if not sprites:
+        print('icons: no custom icon assets, skipped')
+        return
+
+    out_menu = Path(args.out) / 'menu'
+    out_menu.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='nr_icons_') as tmp:
+        work = Path(tmp)
+        atlas, places = pack(sprites)
+        dds = work / f'{ATLAS}.dds'
+        atlas.save(dds, pixel_format='DXT5')
+        atlas.save(out_menu.parent / 'icons_atlas_preview.png')  # handy for checking, ignored by the game
+        for variant in ('h', 'l'):
+            build_variant(variant, dds, lambda v: layout_xml(places, atlas.size, v), report.get('GameDir'), work, out_menu)
+    print(f'icons: {len(places)} sprite(s) -> {out_menu}')
+
+
+if __name__ == '__main__':
+    main()

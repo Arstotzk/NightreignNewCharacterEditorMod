@@ -48,6 +48,9 @@ try {
     if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
     if ($RequireUi) { $uiArgs.RequireTools = $true }
     & (Join-Path $PSScriptRoot 'build-ui-overrides.ps1') @uiArgs
+
+    & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report (Join-Path $root 'build\report.json') --out $Out
+    if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
   }
 
   Write-Host "Dist: $Out"
