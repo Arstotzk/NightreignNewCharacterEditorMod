@@ -234,11 +234,14 @@ namespace NrCore
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
                     ApplyLoadout(paramsDir, defsDir, pack);
+                    ApplyBodyModel(paramsDir, defsDir, pack);
                     if (HasPassive(pack)) ApplyPassiveMarker(paramsDir, defsDir, pack);
 
                     if (options.ApplyStats && pack.Config.Stats?.Levels?.Count == 4)
                         ApplyStats(paramsDir, defsDir, pack.Ids, pack.Config.Stats);
                 }
+
+                foreach (var pack in packs) CopyParts(pack, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -637,6 +640,41 @@ namespace NrCore
                 ParamSet.Set(ultimate, "shortcutTextId", baseText + 4);
                 if (disableSkills) ParamSet.Set(ultimate, "spEffectId", -1);
             });
+        }
+
+        /// <summary>
+        /// appearance.bodyModel: own copy of the body armor with another equipModelId.
+        /// The whole hero look in NR is the bd part, so this swaps the model.
+        /// </summary>
+        static void ApplyBodyModel(string paramsDir, string defsDir, Pack pack)
+        {
+            int? model = pack.Config.Appearance?.BodyModel;
+            if (!model.HasValue) return;
+            var ids = pack.Ids;
+            int body = 0;
+            ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
+            {
+                body = (int)ParamSet.Get(ParamSet.FindRow(param, ids.CharaInitPlayer), "equip_Armer");
+                foreach (var id in new[] { ids.CharaInitPlayer, ids.CharaInitMenu })
+                    ParamSet.Set(ParamSet.FindRow(param, id), "equip_Armer", ids.BodyArmor);
+            });
+            ParamSet.Edit(paramsDir, defsDir, "EquipParamProtector", param =>
+            {
+                var row = new PARAM.Row(ParamSet.FindRow(param, body)) { ID = ids.BodyArmor };
+                ParamSet.Set(row, "equipModelId", (ushort)model.Value);
+                ParamSet.AddOrReplace(param, row);
+            });
+        }
+
+        /// <summary>Copies a pack's assets/parts/* (model files) to the package's parts/.</summary>
+        static void CopyParts(Pack pack, string outDir)
+        {
+            var src = Path.Combine(Path.GetDirectoryName(pack.Path), "assets", "parts");
+            if (!Directory.Exists(src)) return;
+            var dst = Path.Combine(outDir, "parts");
+            Directory.CreateDirectory(dst);
+            foreach (var file in Directory.GetFiles(src))
+                File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), true);
         }
 
         static bool HasPassive(Pack pack) =>

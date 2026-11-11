@@ -40,3 +40,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Game model files extracted from Elden Ring (not redistributable)
+/heroes/*/assets/parts/

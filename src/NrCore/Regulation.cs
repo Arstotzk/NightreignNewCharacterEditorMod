@@ -20,8 +20,12 @@ namespace NrCore
             _ => DCX.Type.DCX_ZSTD,
         };
 
-        public static BND4 Decrypt(string regulationPath) =>
-            SFUtil.DecryptNightreignRegulation(regulationPath);
+        /// <summary>Nightreign regulation; falls back to Elden Ring's key (read-only ER imports).</summary>
+        public static BND4 Decrypt(string regulationPath)
+        {
+            try { return SFUtil.DecryptNightreignRegulation(regulationPath); }
+            catch (Exception) { return SFUtil.DecryptERRegulation(regulationPath); }
+        }
 
         public static void Extract(string regulationPath, string outParamsDir)
         {

@@ -95,15 +95,17 @@
     "scale": 1.0,
     "bodyType": "male",
     "hideHelmet": false,
+    "bodyModel": 1450,
     "armor": {
-      "_note": "Stage 2.2 slot test: head Ironeye, body Wylder, arms Raider, legs Executor.",
-      "head": 5002000,
+      "_note": "Stage 2: Wylder parts; body model swapped to ER Raptor's Black Feathers (bd_m_1450, assets/parts from ER Data0).",
+      "head": 5000000,
       "body": 5000100,
-      "arms": 5004200,
-      "legs": 5007300
+      "arms": 5000200,
+      "legs": 5000300
     },
     "source": {
-      "model": "Wylder body type (bodyFrom)"
+      "model": "Wylder body type (bodyFrom)",
+      "body": "ER 930100 Raptor's Black Feathers, bd_m_1450"
     }
   },
   "skills": {
