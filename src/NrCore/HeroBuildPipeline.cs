@@ -502,6 +502,8 @@ namespace NrCore
                 if (HasPassive(pack))
                 {
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectVfxParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
                     CheckFree(paramsDir, defsDir, "EquipParamProtector", pack.Ids.PassiveHelm, pack, errors);
                 }
             }
@@ -646,6 +648,27 @@ namespace NrCore
                 ParamSet.Set(row, "itemDropRate", 0f);
                 ParamSet.Set(row, "spEffectTextId_1", ids.TextBase + PassiveTextOffset);
                 ParamSet.AddOrReplace(param, row);
+
+                // Timed dodge the HKS addon applies with act(2002) (Cuervo: double jump).
+                // 1570 = Raptor of the Mists protection (all damage cut to 0), set by
+                // its TAE (a757_040000) for 0..0.667 s; here it needs its own duration.
+                var dodge = new PARAM.Row(ParamSet.FindRow(param, 1570)) { ID = ids.PassiveDodgeSpEffect };
+                ParamSet.Set(dodge, "effectEndurance", PassiveDodgeSeconds);
+                ParamSet.Set(dodge, "vfxId", ids.PassiveDodgeSpEffect);
+                ParamSet.AddOrReplace(param, dodge);
+            });
+
+            ParamSet.Edit(paramsDir, defsDir, "SpEffectVfxParam", param =>
+            {
+                // Feather burst of Raptor of the Mists: its TAE spawns FFX 440705 at
+                // dummy poly 220 (event 96). Played once when the dodge starts.
+                // Row 50 (a plain init+midst SFX at dummy poly 220) as the template.
+                var vfx = new PARAM.Row(ParamSet.FindRow(param, 50)) { ID = ids.PassiveDodgeSpEffect };
+                ParamSet.Set(vfx, "midstSfxId", -1);
+                ParamSet.Set(vfx, "midstDmyId", (short)-1);
+                ParamSet.Set(vfx, "initSfxId", 440705);
+                ParamSet.Set(vfx, "initDmyId", (short)220);
+                ParamSet.AddOrReplace(param, vfx);
             });
 
             int helm = 0;
@@ -668,6 +691,8 @@ namespace NrCore
         }
 
         const int PassiveTextOffset = 5; // TextFields: passiveTitle
+        // Calibration knob: dodge window of the passive (Raptor of the Mists: 0.667 s).
+        const float PassiveDodgeSeconds = 0.6f;
 
         /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
         static List<(string Field, int Id)> CustomIconFields(Pack pack)
