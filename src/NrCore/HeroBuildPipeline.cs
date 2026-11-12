@@ -25,6 +25,8 @@ namespace NrCore
         public string OutDir { get; set; } = "dist";
         public string ParamdefsDir { get; set; }
         public string DictionaryPath { get; set; }
+        /// <summary>Mod folder whose chr/c0000.anibnd.dcx replaces the game one as the base (MoreWeapons).</summary>
+        public string AnimBase { get; set; }
 
         /// <summary>Legacy single-pack override. When set, registry is bypassed.</summary>
         public int? Slot { get; set; }
@@ -246,6 +248,7 @@ namespace NrCore
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
                 AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
+                RemoveTaeAnimations(packs, options.AnimBase, gameDir, options.DictionaryPath, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -828,6 +831,35 @@ namespace NrCore
             }
         }
 
+        /// <summary>
+        /// hero.json animRemove {"a251.tae": [31230, ...]}: drops these TAE animations from
+        /// chr/c0000.anibnd so the game falls back to the weapon's base motion category
+        /// (Cirque: jump heavy throws of spAtk 251 become backhand blade (a58) slashes).
+        /// </summary>
+        static void RemoveTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir)
+        {
+            var edits = packs.SelectMany(p => p.Config.AnimRemove ?? new Dictionary<string, List<int>>()).ToList();
+            if (edits.Count == 0) return;
+            const string binder = "chr/c0000.anibnd.dcx";
+            var outPath = Path.Combine(outDir, binder);
+            var basePath = animBase == null ? null : Path.Combine(animBase, binder);
+            var bytes = File.Exists(outPath) ? File.ReadAllBytes(outPath)
+                : basePath != null && File.Exists(basePath) ? File.ReadAllBytes(basePath)
+                : ExtractGameFile(gameDir ?? throw new HeroBuildException("animRemove needs --game or --anim-base"), dictionaryPath, binder);
+            var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
+            foreach (var (taeName, ids) in edits)
+            {
+                var file = bnd.Files.FirstOrDefault(f => Path.GetFileName(f.Name).Equals(taeName, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new HeroBuildException($"animRemove: {taeName} not in {binder}");
+                var tae = TAE.Read(file.Bytes);
+                int removed = tae.Animations.RemoveAll(a => ids.Contains((int)a.ID));
+                if (removed != ids.Count) throw new HeroBuildException($"animRemove: {taeName} has {removed} of {ids.Count} animations");
+                file.Bytes = tae.Write();
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+            OodleSupport.RunWithOodle(() => bnd.Write(outPath));
+        }
+
         static byte[] ExtractGameFile(string gameDir, string dictionaryPath, string relative)
         {
             foreach (var archive in new[] { "data0", "data1", "data2", "data3", "dlc01" })
@@ -957,9 +989,42 @@ namespace NrCore
                 UpdatePassiveFmg(bnd, "SpEffectName.fmg", packs, language, l => l?.PassiveTitle);
                 UpdatePassiveFmg(bnd, "SpEffectInfo.fmg", packs, language, l => l?.PassiveSummary);
 
+                ApplyTexts(bnd, "menu_dlc01", packs, language);
+
                 var outPath = Path.Combine(options.OutDir, "msg", language, "menu_dlc01.msgbnd.dcx");
                 MsgBinder.WritePreservingCompression(bnd, source, outPath);
                 report.MessageBinders.Add(outPath);
+
+                // Other binders (item_dlc01: weapon/skill names) only when a pack has texts for them.
+                var binders = packs.SelectMany(p => p.Config.Texts ?? new List<HeroText>())
+                    .Select(t => t.Binder).Where(b => b != "menu_dlc01").Distinct();
+                foreach (var binder in binders)
+                {
+                    var src = ExtractMsgBinder($"msg/{language}/{binder}.msgbnd.dcx", options.DictionaryPath, gameDir, tempRoot);
+                    if (src == null) { report.Warnings.Add($"msg/{language}/{binder}.msgbnd.dcx not found; skipped."); continue; }
+                    var other = MsgBinder.Read(src);
+                    ApplyTexts(other, binder, packs, language);
+                    var path = Path.Combine(options.OutDir, "msg", language, binder + ".msgbnd.dcx");
+                    MsgBinder.WritePreservingCompression(other, src, path);
+                    report.MessageBinders.Add(path);
+                }
+            }
+        }
+
+        static void ApplyTexts(BND4 bnd, string binder, List<Pack> packs, string language)
+        {
+            foreach (var group in packs.SelectMany(p => p.Config.Texts ?? new List<HeroText>())
+                         .Where(t => t.Binder == binder).GroupBy(t => t.Fmg))
+            {
+                if (!MsgBinder.TryFindFile(bnd, group.Key + ".fmg", out var file))
+                    throw new HeroBuildException($"texts: {group.Key}.fmg not found in {binder}");
+                var fmg = FMG.Read(file.Bytes);
+                foreach (var t in group)
+                {
+                    var text = t.Resolve(language);
+                    if (text != null) FmgFile.Set(fmg, t.Id, text);
+                }
+                file.Bytes = fmg.Write();
             }
         }
 
@@ -1027,9 +1092,11 @@ namespace NrCore
             return string.Empty;
         }
 
-        static string ExtractMenuBinder(string language, string dictionaryPath, string gameDir, string tempRoot)
+        static string ExtractMenuBinder(string language, string dictionaryPath, string gameDir, string tempRoot) =>
+            ExtractMsgBinder(string.Format(MenuBinderPath, language), dictionaryPath, gameDir, tempRoot);
+
+        static string ExtractMsgBinder(string relative, string dictionaryPath, string gameDir, string tempRoot)
         {
-            var relative = string.Format(MenuBinderPath, language);
             if (gameDir != null)
             {
                 var bhd = Path.Combine(gameDir, "data0.bhd");
@@ -1038,7 +1105,7 @@ namespace NrCore
                 {
                     var dict = RepoLayout.FindDictionary(dictionaryPath);
                     var bytes = Archive.ExtractFile(bhd, bdt, dict, "/" + relative);
-                    var path = Path.Combine(tempRoot, $"menu_{language}.msgbnd.dcx");
+                    var path = Path.Combine(tempRoot, relative.Replace('/', '_'));
                     File.WriteAllBytes(path, bytes);
                     return path;
                 }

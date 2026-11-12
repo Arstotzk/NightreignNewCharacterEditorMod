@@ -50,6 +50,7 @@ static class Program
             OutDir = GetArg(args, "--out") ?? "dist",
             ParamdefsDir = GetArg(args, "--defs"),
             DictionaryPath = GetArg(args, "--dictionary"),
+            AnimBase = GetArg(args, "--anim-base"),
             Slot = GetNullableIntArg(args, "--slot", null),
             NameId = GetNullableIntArg(args, "--name-id", null),
             IncludeMessages = !HasFlag(args, "--no-msg"),
@@ -196,6 +197,7 @@ static class Program
         Console.WriteLine("  --langs <a,b>               languages to build (default: all 15)");
         Console.WriteLine("  --defs <dir>                paramdefs directory");
         Console.WriteLine("  --dictionary <file>         NR file dictionary");
+        Console.WriteLine("  --anim-base <dir>           mod folder whose chr/c0000.anibnd.dcx is the base for animRemove");
         Console.WriteLine("  --report <file>             build report path (default: repo/build/report.json)");
         Console.WriteLine("  --no-msg                    do not build message binders");
         Console.WriteLine("  --no-runtime                do not write profile.me3/README.md");

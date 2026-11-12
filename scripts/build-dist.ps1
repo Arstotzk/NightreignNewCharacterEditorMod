@@ -37,6 +37,7 @@ try {
   if ($Languages.Count -gt 0) { $builderArgs += @('--langs', ($Languages -join ',')) }
   if ($NoStats) { $builderArgs += '--no-stats' }
   if ($StrictStats) { $builderArgs += '--strict-stats' }
+  if ($WeaponBase) { $builderArgs += @('--anim-base', $WeaponBase) }
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "dist build failed with exit code $LASTEXITCODE" }
@@ -52,9 +53,12 @@ try {
     $chr = Join-Path $Out 'chr'
     New-Item -ItemType Directory -Force $chr | Out-Null
     foreach ($f in 'c0000.behbnd.dcx', 'c0000.anibnd.dcx', 'c0000_a6x.anibnd.dcx') {
-      if (Test-Path (Join-Path $chr $f)) { throw "$chr\$f was built from hero assets/anim; merge it with $WeaponBase by hand" }
-      Copy-Item (Join-Path $WeaponBase "chr\$f") $chr
+      # c0000.anibnd may already be built by the builder (animRemove) on top of $WeaponBase.
+      if (-not (Test-Path (Join-Path $chr $f))) { Copy-Item (Join-Path $WeaponBase "chr\$f") $chr }
     }
+    # Weapon icons of the DLC weapons (iconId 12272 = Cirque).
+    New-Item -ItemType Directory -Force (Join-Path $Out 'menu') | Out-Null
+    Copy-Item (Join-Path $WeaponBase 'menu\21_common_dlc01_h.*') (Join-Path $Out 'menu')
     # c0000.chrbnd: player FLVER with the weapon dummy polys of the new categories
     # (without it the weapon floats where it was drawn and melee hits nothing).
     # sfx: DLC weapon effects (thrown Cirque trail).

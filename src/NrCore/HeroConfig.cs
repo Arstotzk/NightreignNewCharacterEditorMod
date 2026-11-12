@@ -29,6 +29,10 @@ namespace NrCore
         public HeroAssets Assets { get; set; }
         /// <summary>Extra param rows: clone row From into Id, then set fields (e.g. ER imports).</summary>
         public List<HeroParamRow> Params { get; set; }
+        /// <summary>Extra FMG entries (weapon/skill names etc.) in msg/&lt;lang&gt;/&lt;Binder&gt;.msgbnd.dcx.</summary>
+        public List<HeroText> Texts { get; set; }
+        /// <summary>TAE file name in chr/c0000.anibnd -> animation IDs to remove (fall back to the base motion category).</summary>
+        public Dictionary<string, List<int>> AnimRemove { get; set; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Extra { get; set; } = new Dictionary<string, JsonElement>();
@@ -354,6 +358,21 @@ namespace NrCore
         public int From { get; set; }
         /// <summary>Field -> value (JSON number/string/bool), converted to the field's type.</summary>
         public Dictionary<string, System.Text.Json.JsonElement> Set { get; set; } = new();
+    }
+
+    public sealed class HeroText
+    {
+        /// <summary>Binder name without extension: item_dlc01 or menu_dlc01.</summary>
+        public string Binder { get; set; }
+        public string Fmg { get; set; }
+        public int Id { get; set; }
+        /// <summary>Language (short code like "ru"/"en" or game folder) -> text; "en" is the fallback.</summary>
+        public Dictionary<string, string> Text { get; set; } = new();
+
+        public string Resolve(string language) =>
+            Text.TryGetValue(language, out var t) ? t
+            : Text.TryGetValue(LanguageCodes.ToShort(language), out t) ? t
+            : Text.TryGetValue("en", out t) ? t : null;
     }
 
     public sealed class HeroWeapon
