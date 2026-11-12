@@ -55,6 +55,12 @@ try {
       if (Test-Path (Join-Path $chr $f)) { throw "$chr\$f was built from hero assets/anim; merge it with $WeaponBase by hand" }
       Copy-Item (Join-Path $WeaponBase "chr\$f") $chr
     }
+    # c0000.chrbnd: player FLVER with the weapon dummy polys of the new categories
+    # (without it the weapon floats where it was drawn and melee hits nothing).
+    # sfx: DLC weapon effects (thrown Cirque trail).
+    Copy-Item (Join-Path $WeaponBase 'chr\c0000.chrbnd.dcx') $chr
+    New-Item -ItemType Directory -Force (Join-Path $Out 'sfx') | Out-Null
+    Copy-Item (Join-Path $WeaponBase 'sfx\sfxbnd_commoneffects_dlc01.ffxbnd.dcx') (Join-Path $Out 'sfx')
     Write-Host "Weapon base: $WeaponBase (chr behavior + anims)"
   }
 
