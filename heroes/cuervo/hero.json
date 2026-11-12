@@ -120,37 +120,11 @@
     "ultimate": "meteor_drop"
   },
   "weapon": {
-    "source": "Smithscript Cirque (ER DLC, recon: Hookclaws params + ER model/motion)",
-    "rightHand": 64510000,
+    "source": "Smithscript Cirque (ER DLC) as ported by MoreWeapons: rows in assets/params, model in assets/parts; needs the MoreWeapons behavior/anim/HKS files (build-dist -WeaponBase)",
+    "rightHand": 6460000,
     "leftHand": -1,
     "art": 0
   },
-  "params": [
-    {
-      "param": "EquipParamWeapon",
-      "id": 64510000,
-      "from": 22000000,
-      "set": {
-        "_note": "Stage 5 recon test: Cirque FLVER shipped as wp_a_1152 (Hookclaws model id, test only). Motion category stays Hookclaws (22); cat 58 remap to 51 gave bow stance, anims parked in research/anim_cat58.",
-        "equipModelId": 1152,
-        "equipModelCategory": 7,
-        "weaponCategory": 9,
-        "wepmotionCategory": 22,
-        "guardmotionCategory": 2,
-        "weight": 2,
-        "attackBasePhysics": 100,
-        "attackBaseStamina": 45,
-        "correctStrength": 35,
-        "correctAgility": 50,
-        "isThrustAttackType": 0,
-        "traceDmyIdHead0": 300,
-        "traceSfxId1": -1,
-        "traceDmyIdHead1": -1,
-        "traceSfxId2": -1,
-        "originEquipWep": 64510000
-      }
-    }
-  ],
   "assets": {
     "portrait": "assets/portrait.png",
     "iconPassive": "assets/icon_passive.png",
