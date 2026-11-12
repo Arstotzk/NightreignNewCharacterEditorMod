@@ -125,6 +125,33 @@
     "leftHand": -1,
     "art": 0
   },
+  "params": [
+    {
+      "param": "EquipParamWeapon",
+      "id": 6460000,
+      "from": 6460000,
+      "set": {
+        "_note": "Common rarity; scale with hero level like every vanilla starting weapon (isHeroPointCorrect 1, reinforceTypeId 100).",
+        "rarity": 0,
+        "isHeroPointCorrect": 1,
+        "reinforceTypeId": 100
+      }
+    }
+  ],
+  "animRemove": {
+    "a251.tae": [31230, 31240, 31250, 31260, 31270, 31271, 31272, 31281, 31282,
+                 33230, 33240, 33250, 33260, 33270, 33271, 33272, 33281, 33282]
+  },
+  "texts": [
+    { "binder": "item_dlc01", "fmg": "WeaponName_dlc01", "id": 6460000,
+      "text": { "ru": "Кривые мечи Куэрво", "en": "Cuervo's Curved Blades" } },
+    { "binder": "item_dlc01", "fmg": "ArtsName_dlc01", "id": 4090,
+      "text": { "ru": "Слепая зона", "en": "Blind Spot" } },
+    { "binder": "item_dlc01", "fmg": "ArtsCaption_dlc01", "id": 4090,
+      "text": { "ru": "Навык: Слепая зона\n\nСтремительный рывок за спину врага.", "en": "Skill: Blind Spot\n\nA swift dash behind the foe." } },
+    { "binder": "menu_dlc01", "fmg": "CL_MenuText", "id": 60071,
+      "text": { "ru": "Обратный клинок", "en": "Backhand Blade" } }
+  ],
   "assets": {
     "portrait": "assets/portrait.png",
     "iconPassive": "assets/icon_passive.png",
