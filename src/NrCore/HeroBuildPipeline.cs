@@ -233,6 +233,7 @@ namespace NrCore
                     if (pack.UseTextBase)
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
+                    ApplyParamOverlays(paramsDir, defsDir, pack);
                     ApplyParamRows(paramsDir, defsDir, pack);
                     ApplyLoadout(paramsDir, defsDir, pack);
                     ApplyArmorModels(paramsDir, defsDir, pack);
@@ -727,6 +728,29 @@ namespace NrCore
             var outPath = Path.Combine(outDir, MaterialBinder);
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             OodleSupport.RunWithOodle(() => bnd.Write(outPath));
+        }
+
+        /// <summary>
+        /// Adds the rows of the pack's assets/params/&lt;ParamName&gt;.param (partial params,
+        /// e.g. an ER weapon imported via `NrParamTool keep-rows`) to the regulation.
+        /// Only new IDs: a vanilla row is never overwritten.
+        /// </summary>
+        static void ApplyParamOverlays(string paramsDir, string defsDir, Pack pack)
+        {
+            var dir = Path.Combine(Path.GetDirectoryName(pack.Path), "assets", "params");
+            if (!Directory.Exists(dir)) return;
+            foreach (var file in Directory.GetFiles(dir, "*.param"))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                var overlay = ParamSet.Load(Path.GetDirectoryName(file), defsDir, name);
+                ParamSet.Edit(paramsDir, defsDir, name, param =>
+                {
+                    var taken = overlay.Rows.Where(r => ParamSet.TryFindRow(param, r.ID, out _)).Select(r => r.ID).ToList();
+                    if (taken.Count > 0)
+                        throw new HeroBuildException($"{pack.Name}: assets/params/{name}.param rows already exist", taken.Select(id => id.ToString()).ToList());
+                    foreach (var row in overlay.Rows) param.Rows.Add(new PARAM.Row(row));
+                });
+            }
         }
 
         static void ApplyParamRows(string paramsDir, string defsDir, Pack pack)

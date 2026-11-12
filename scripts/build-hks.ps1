@@ -4,6 +4,9 @@ param(
   # Lua files appended (in name order) after the vanilla decompiled script.
   # Later global function definitions override the vanilla ones.
   [string]$Addons = "framework\hks",
+  # Text c0000.hks + common_define.hks used instead of the decompiled vanilla one
+  # (MoreWeapons: adds the ER DLC weapon categories, e.g. backhand blade 58).
+  [string]$Base = "other_mods\MoreWeapons\action\script",
   [switch]$Vanilla
 )
 # Builds <Out>/action/script/c0000.hks as Lua source:
@@ -22,7 +25,13 @@ try {
   }
 
   $lua = Join-Path $work 'c0000.lua'
-  if (-not (Test-Path $lua) -or (Get-Item $lua).LastWriteTime -lt (Get-Item $bytecode).LastWriteTime) {
+  $dest = Join-Path $root (Join-Path $Out 'action\script\c0000.hks')
+  New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+  if (-not $Vanilla -and $Base -and (Test-Path (Join-Path $Base 'c0000.hks'))) {
+    $lua = Join-Path $Base 'c0000.hks'
+    Copy-Item (Join-Path $Base 'common_define.hks') (Split-Path $dest) -Force
+    Write-Host "HKS base: $Base"
+  } elseif (-not (Test-Path $lua) -or (Get-Item $lua).LastWriteTime -lt (Get-Item $bytecode).LastWriteTime) {
     $dec = Join-Path $root 'tools\DSLuaDecompiler\DSLuaDecompiler.exe'
     if (-not (Test-Path $dec)) { throw "DSLuaDecompiler not found: $dec (see tools/RE_TOOLS.md)" }
     $env:DOTNET_ROLL_FORWARD = 'Major'   # built for .NET 7, runs on 8+
@@ -39,8 +48,6 @@ try {
   }
   $joined = Join-Path $work 'c0000.joined.lua'
   [IO.File]::WriteAllText($joined, $text, (New-Object Text.UTF8Encoding $false))
-  $dest = Join-Path $root (Join-Path $Out 'action\script\c0000.hks')
-  New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
   & python (Join-Path $PSScriptRoot 'hks_fix.py') $joined $dest | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "hks_fix.py failed" }
   Write-Host "HKS: $dest ($((Get-Item $dest).Length) bytes)"

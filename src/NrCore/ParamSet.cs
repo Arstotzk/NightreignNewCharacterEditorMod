@@ -29,6 +29,9 @@ namespace NrCore
         {
             string paramPath = Path.Combine(paramsDir, paramName + ".param");
             string defPath = Path.Combine(defsDir, paramName + ".xml");
+            // BehaviorParam_PC, AtkParam_Pc/_Npc share the def of their base param.
+            if (!File.Exists(defPath))
+                defPath = Path.Combine(defsDir, System.Text.RegularExpressions.Regex.Replace(paramName, "_(Pc|PC|Npc)$", "") + ".xml");
             if (!File.Exists(paramPath)) throw new FileNotFoundException("param not found: " + paramPath);
             return Load(paramPath, defPath);
         }

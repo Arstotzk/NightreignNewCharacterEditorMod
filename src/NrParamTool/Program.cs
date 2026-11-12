@@ -20,6 +20,7 @@ static class Program
                 "rename-row" => RenameRow(args),
                 "clone-block" => CloneBlock(args),
                 "clone-hero" => CloneHero(args),
+                "keep-rows" => KeepRows(args),
                 _ => UsageAndFail(),
             };
         }
@@ -39,6 +40,7 @@ static class Program
         Console.WriteLine("  rename-row <paramPath> <paramdefPath> <oldId> <newId>");
         Console.WriteLine("  clone-block <paramPath> <paramdefPath> <srcFirst> <count> <dstFirst> [--set field=value]");
         Console.WriteLine("  clone-hero <paramsDir> <defsDir> --new-hero-id 11 --clone-from 1 [--name-id 288100]");
+        Console.WriteLine("  keep-rows <paramPath> <paramdefPath> <outPath> <id,id,...>   (partial param for a pack's assets/params)");
     }
 
     static int UsageAndFail() { Usage(); return 1; }
@@ -61,6 +63,19 @@ static class Program
         var param = ParamSet.Load(args[1], args[2]);
         ParamSet.Save(param, args[3]);
         Console.WriteLine("written " + args[3]);
+        return 0;
+    }
+
+    static int KeepRows(string[] args)
+    {
+        if (args.Length < 5) { Usage(); return 1; }
+        var ids = args[4].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        var param = ParamSet.Load(args[1], args[2]);
+        var missing = ids.Where(id => !param.Rows.Any(r => r.ID == id)).ToList();
+        if (missing.Count > 0) throw new InvalidOperationException("rows not found: " + string.Join(",", missing));
+        param.Rows.RemoveAll(r => !ids.Contains(r.ID));
+        ParamSet.Save(param, args[3]);
+        Console.WriteLine($"written {args[3]} ({param.Rows.Count} rows)");
         return 0;
     }
 

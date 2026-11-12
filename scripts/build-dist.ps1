@@ -10,7 +10,10 @@ param(
   [switch]$NoUi,
   [switch]$NoHks,
   [switch]$RequireUi,
-  [switch]$NoBuild
+  [switch]$NoBuild,
+  # Mod whose player behavior/animations/HKS carry the ER DLC weapon categories
+  # (Cuervo's Smithscript Cirque needs them). Empty = vanilla files.
+  [string]$WeaponBase = "other_mods\MoreWeapons"
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -44,6 +47,17 @@ try {
   & $exe @verifyArgs
   if ($LASTEXITCODE -ne 0) { throw "dist verification failed with exit code $LASTEXITCODE" }
 
+  if ($WeaponBase) {
+    if (-not (Test-Path $WeaponBase)) { throw "WeaponBase not found: $WeaponBase (pass -WeaponBase '' for vanilla files)" }
+    $chr = Join-Path $Out 'chr'
+    New-Item -ItemType Directory -Force $chr | Out-Null
+    foreach ($f in 'c0000.behbnd.dcx', 'c0000.anibnd.dcx', 'c0000_a6x.anibnd.dcx') {
+      if (Test-Path (Join-Path $chr $f)) { throw "$chr\$f was built from hero assets/anim; merge it with $WeaponBase by hand" }
+      Copy-Item (Join-Path $WeaponBase "chr\$f") $chr
+    }
+    Write-Host "Weapon base: $WeaponBase (chr behavior + anims)"
+  }
+
   if (-not $NoUi) {
     $uiArgs = @{ Out = $Out }
     if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
@@ -55,7 +69,7 @@ try {
   }
 
   if (-not $NoHks) {
-    $hksArgs = @{ Out = $Out }
+    $hksArgs = @{ Out = $Out; Base = $(if ($WeaponBase) { Join-Path $WeaponBase 'action\script' } else { '' }) }
     if (![string]::IsNullOrWhiteSpace($Game)) { $hksArgs.Game = $Game }
     & (Join-Path $PSScriptRoot 'build-hks.ps1') @hksArgs
   }
