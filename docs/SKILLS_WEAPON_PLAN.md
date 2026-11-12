@@ -267,6 +267,29 @@ Sekiro — только **референс** (поведение, тайминг
 категорией, которая в NR уже есть.
 Коммиты: `feat(builder): import weapon from ER`, `feat(heroes): smithscript cirque`.
 
+**Решение (2026-11-13): порт из мода MoreWeapons (NR).** Новые категории
+движений в NR добавлять можно: MoreWeapons добавляет ~60 оружий DLC ER (в
+т.ч. Cirque: `EquipParamWeapon 6460000`, wepType 94, категория 58, spAtk 251).
+Что для этого нужно (и почему не сработал наш перенос на категорию 51):
+
+- `chr/c0000.behbnd.dcx` — behavior-граф с клипами новых категорий
+  (14 → 16 МБ); `chr/c0000_a6x.anibnd.dcx` — hkx (в т.ч. 74 шт. `a058_*`,
+  `a251_*`); `chr/c0000.anibnd.dcx` — TAE новых категорий;
+- `action/script/common_define.hks` — категории 55–62 в `WeaponCategoryID`,
+  `c0000.hks` — ветки для них (стойка, навык, парные клинки);
+- модель: ER-шный FLVER ссылается на DLC-материал DetailBlend, которого в NR
+  нет, поэтому модель не рисовалась. В MW FLVER пересобран на `c[amsn].mtd`.
+
+Сборка: `build-dist.ps1 -WeaponBase other_mods\MoreWeapons` (по умолчанию)
+копирует три chr-файла и берёт HKS MW как основу вместо декомпилированного
+ванильного (наши аддоны дописываются после). Строки параметров Cirque
+(1 оружие, 154 BehaviorParam_PC, 135 AtkParam_Pc, 42 Bullet, SwordArts 4090 +
+таблица 323060000, WepAbsorpPos 58) вырезаны из regulation MW командой
+`NrParamTool keep-rows` в `heroes/cuervo/assets/params/*.param`; builder
+добавляет их как оверлей (только новые ID). Модель: `assets/parts/wp_a_1572*`
+из MW. Ограничения: имя и иконка оружия пока не добавлены; MW основан на HKS
+1.03.1 и правит TAE общих анимаций, так что регресс ванильных героев нужен.
+
 ---
 
 ## 4. ID для слота 11
