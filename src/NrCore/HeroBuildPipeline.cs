@@ -836,7 +836,8 @@ namespace NrCore
         /// copies TAE animations of another motion category into the target TAE (replacing the
         /// same IDs). The copy plays the source hkx (ImportHKXSourceAnimID = category*1000000+id)
         /// and its attack/bullet events get the judge IDs of judgeMap, so they resolve to the
-        /// target weapon's own BehaviorParam_PC rows.
+        /// target weapon's own BehaviorParam_PC rows. A key may carry a "#name" suffix
+        /// ("a876.tae#raptor") to import into one TAE from several sources.
         /// </summary>
         static void ImportTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir)
         {
@@ -853,7 +854,7 @@ namespace NrCore
                 ?? throw new HeroBuildException($"animImport: {name} not in {binder}");
             foreach (var (taeName, import) in edits)
             {
-                var file = Find(taeName);
+                var file = Find(taeName.Split('#')[0]);
                 var tae = TAE.Read(file.Bytes);
                 var source = TAE.Read(Find(import.From).Bytes);
                 int category = int.Parse(Path.GetFileNameWithoutExtension(import.From).Substring(1));

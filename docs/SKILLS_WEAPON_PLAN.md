@@ -235,6 +235,17 @@ Sekiro — только **референс** (поведение, тайминг
 
 **Стоп-условие:** 3.2–3.5. Коммит: `feat(heroes): mist raven character skill`.
 
+**Сделано 2026-11-13 (3.1 пропущен по решению владельца, 3.2 ждёт теста):**
+- Ability weapon в NR не задаёт навык: у всех `swordArtsParamId = 0`, навык героя зашит в HKS
+  по `env(371)` (`ExecAttack`, `ATTACK_REQUEST_SKILL`; Страж — `W_WindAttackStart`).
+- Анимации навыка оружия берутся из `a(600 + swordArtsType)` навыка в руке: «Слепая зона» → `a876`,
+  у неё только шаги 40080–40088 (`W_SwordArtsRolling`). `animImport "a876.tae#raptor"` копирует
+  Raptor of the Mists `a757` 40000/40005 (присед) и 40010/40015 (взлёт) в свободные ID `a876`.
+- `framework/hks/cuervo_mist_raven.lua`: у Cuervo (маркер `710000`) `W_WindAttackStart` →
+  `W_SwordArtsOneShot` (= Raptor). Взлёт при ударе — ванильный: присед вешает SpEffect `100500`,
+  `ExecDamage` шлёт `W_SwordArtsStandDodge`. L2 по-прежнему «Слепая зона».
+- Builder: ключ `animImport` может иметь суффикс `#имя` (несколько источников в один TAE).
+
 ### Этап 4 — ультимейт «Метеоритный удар»
 
 Основа уже на герое: ульта Стража (`60120000`, «крылья» — взлёт и удар о
