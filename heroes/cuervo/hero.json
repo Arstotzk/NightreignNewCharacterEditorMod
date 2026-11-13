@@ -133,6 +133,7 @@
       "set": {
         "_note": "Common rarity; scale with hero level like every vanilla starting weapon (isHeroPointCorrect 1, reinforceTypeId 100).",
         "rarity": 0,
+        "materialSetId": 0,
         "isHeroPointCorrect": 1,
         "reinforceTypeId": 100
       }
@@ -170,20 +171,26 @@
     {
       "param": "BehaviorParam_PC",
       "id": 300000970,
-      "from": 106003162,
-      "set": { "_note": "NR looks up skill judge 3xxx as 300000000 + (judge - 3000); a676 judges are remapped to 3970-3972 (3162/3165/3169 hit other NR skills' rows). Blind Spot bullet (ER).", "variationId": 0, "behaviorJudgeId": 970 }
+      "from": 300000470,
+      "set": { "_note": "Blind Spot hits (a876 judges 2181-2184 -> 3970-3973): Cirque attack rows.", "behaviorJudgeId": 970, "refType": 0, "refId": 6401970 }
     },
     {
       "param": "BehaviorParam_PC",
       "id": 300000971,
-      "from": 106003165,
-      "set": { "_note": "Blind Spot strike: direct Cirque attack.", "variationId": 0, "behaviorJudgeId": 971, "refType": 0, "refId": 6401970 }
+      "from": 300000470,
+      "set": { "behaviorJudgeId": 971, "refType": 0, "refId": 6401970 }
     },
     {
       "param": "BehaviorParam_PC",
       "id": 300000972,
-      "from": 106003169,
-      "set": { "variationId": 0, "behaviorJudgeId": 972, "refType": 0, "refId": 6401971 }
+      "from": 300000470,
+      "set": { "behaviorJudgeId": 972, "refType": 0, "refId": 6401971 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 300000973,
+      "from": 300000470,
+      "set": { "behaviorJudgeId": 973, "refType": 0, "refId": 6401970 }
     },
     {
       "param": "AtkParam_Pc",
@@ -229,11 +236,11 @@
     }
   ],
   "animImport": {
-    "a676.tae": {
-      "_note": "Blind Spot: same animations, judges moved to free NR skill rows 300000970-972.",
-      "from": "a676.tae",
-      "ids": [40000, 40005],
-      "judgeMap": { "3162": 3970, "3165": 3971, "3169": 3972 }
+    "a876.tae": {
+      "_note": "Blind Spot (swordArtsType 276 -> a876 = 600 + type). NR resolves skill judges 2xxx/3xxx as BehaviorParam_PC 300000000 + judge % 1000; 2181 hit NR's 300000181, 2182-2184 had no rows. Remap to own 3970-3973.",
+      "from": "a876.tae",
+      "ids": [40080, 40081, 40082, 40083, 40084, 40085, 40086, 40087, 40088],
+      "judgeMap": { "2181": 3970, "2182": 3971, "2183": 3972, "2184": 3973 }
     },
     "a251.tae": {
       "_note": "Jump heavy attacks of Hookclaws (a22) instead of Cirque's air throws (spAtk 251). Judges 160/360/361 of the claws are remapped to free Cirque judges 960/965/966 (6401 already uses 160/360 for throws).",
