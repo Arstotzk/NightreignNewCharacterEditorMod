@@ -169,15 +169,21 @@
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 106003165,
-      "from": 106003165,
-      "set": { "_note": "Direct attack instead of bullet 200016165.", "refType": 0, "refId": 6401970 }
+      "id": 300000970,
+      "from": 106003162,
+      "set": { "_note": "NR looks up skill judge 3xxx as 300000000 + (judge - 3000); a676 judges are remapped to 3970-3972 (3162/3165/3169 hit other NR skills' rows). Blind Spot bullet (ER).", "variationId": 0, "behaviorJudgeId": 970 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 106003169,
+      "id": 300000971,
+      "from": 106003165,
+      "set": { "_note": "Blind Spot strike: direct Cirque attack.", "variationId": 0, "behaviorJudgeId": 971, "refType": 0, "refId": 6401970 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 300000972,
       "from": 106003169,
-      "set": { "refType": 0, "refId": 6401971 }
+      "set": { "variationId": 0, "behaviorJudgeId": 972, "refType": 0, "refId": 6401971 }
     },
     {
       "param": "AtkParam_Pc",
@@ -217,6 +223,12 @@
     }
   ],
   "animImport": {
+    "a676.tae": {
+      "_note": "Blind Spot: same animations, judges moved to free NR skill rows 300000970-972.",
+      "from": "a676.tae",
+      "ids": [40000, 40005],
+      "judgeMap": { "3162": 3970, "3165": 3971, "3169": 3972 }
+    },
     "a251.tae": {
       "_note": "Jump heavy attacks of Hookclaws (a22) instead of Cirque's air throws (spAtk 251). Judges 160/360/361 of the claws are remapped to free Cirque judges 960/965/966 (6401 already uses 160/360 for throws).",
       "from": "a22.tae",
@@ -232,6 +244,8 @@
       "text": { "ru": "Слепая зона", "en": "Blind Spot" } },
     { "binder": "item_dlc01", "fmg": "ArtsCaption_dlc01", "id": 4090,
       "text": { "ru": "Навык: Слепая зона\n\nСтремительный рывок за спину врага.", "en": "Skill: Blind Spot\n\nA swift dash behind the foe." } },
+    { "binder": "item_dlc01", "fmg": "ArtsInfo_dlc01", "id": 4090,
+      "text": { "ru": "Пригнувшись, стремительно рвануть к врагу слева и нанести удар.\nВо время рывка вы неуязвимы.", "en": "Crouch, then dash swiftly to the foe's left side and strike.\nYou are invulnerable during the dash." } },
     { "binder": "menu_dlc01", "fmg": "CL_MenuText", "id": 60071,
       "text": { "ru": "Обратный клинок", "en": "Backhand Blade" } }
   ],
