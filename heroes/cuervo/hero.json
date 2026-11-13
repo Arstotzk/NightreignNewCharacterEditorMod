@@ -159,13 +159,13 @@
       "param": "AtkParam_Pc",
       "id": 6401970,
       "from": 6400160,
-      "set": { "_note": "Blind Spot strike (judge 3165): Cirque melee hit with ER motion value 122. The ER bullet hit (6150160) did no damage in NR.", "atkPhysCorrection": 122, "atkMagCorrection": 122, "atkFireCorrection": 122, "atkThunCorrection": 122, "atkDarkCorrection": 122, "ultimateChargeCorrection": 122, "reviveDamageCorrection": 122 }
+      "set": { "_note": "Blind Spot strike (judge 3165): Cirque melee hit with ER motion value 122. The ER bullet hit (6150160) did no damage in NR.", "atkPhysCorrection": 122, "atkMagCorrection": 122, "atkFireCorrection": 122, "atkThunCorrection": 122, "atkDarkCorrection": 122, "ultimateChargeCorrection": 122, "reviveDamageCorrection": 122, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6401971,
       "from": 6400160,
-      "set": { "_note": "Blind Spot follow-up strike (judge 3169), ER motion value 125.", "atkPhysCorrection": 125, "atkMagCorrection": 125, "atkFireCorrection": 125, "atkThunCorrection": 125, "atkDarkCorrection": 125, "ultimateChargeCorrection": 125, "reviveDamageCorrection": 125 }
+      "set": { "_note": "Blind Spot follow-up strike (judge 3169), ER motion value 125.", "atkPhysCorrection": 125, "atkMagCorrection": 125, "atkFireCorrection": 125, "atkThunCorrection": 125, "atkDarkCorrection": 125, "ultimateChargeCorrection": 125, "reviveDamageCorrection": 125, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
     },
     {
       "param": "BehaviorParam_PC",
@@ -220,6 +220,12 @@
       "id": 6400363,
       "from": 6400363,
       "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
+    },
+    {
+      "param": "SwordArtsParam",
+      "id": 4090,
+      "from": 4090,
+      "set": { "_note": "NR attack skills point atkParamId at their hit row; ER icon 7050 is absent in NR, use Bloodhound's Step icon 8481.", "atkParamId": 6401970, "iconId": 8481 }
     }
   ],
   "animImport": {
