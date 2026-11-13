@@ -258,7 +258,7 @@
     { "binder": "item_dlc01", "fmg": "ArtsCaption_dlc01", "id": 4090,
       "text": { "ru": "Навык: Слепая зона\n\nСтремительный рывок за спину врага.", "en": "Skill: Blind Spot\n\nA swift dash behind the foe." } },
     { "binder": "item_dlc01", "fmg": "ArtsInfo_dlc01", "id": 4090,
-      "text": { "ru": "Пригнувшись, стремительно рвануть к врагу слева и нанести удар.\nВо время рывка вы неуязвимы.", "en": "Crouch, then dash swiftly to the foe's left side and strike.\nYou are invulnerable during the dash." } },
+      "text": { "ru": "Пригнувшись, стремительно рвануть к врагу слева и нанести удар.", "en": "Crouch, then dash swiftly to the foe's left side and strike." } },
     { "binder": "menu_dlc01", "fmg": "CL_MenuText", "id": 60071,
       "text": { "ru": "Обратный клинок", "en": "Backhand Blade" } }
   ],
