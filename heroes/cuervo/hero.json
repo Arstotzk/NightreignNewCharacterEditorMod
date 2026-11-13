@@ -242,12 +242,6 @@
       "ids": [40080, 40081, 40082, 40083, 40084, 40085, 40086, 40087, 40088],
       "judgeMap": { "2181": 3970, "2182": 3971, "2183": 3972, "2184": 3973 }
     },
-    "a876.tae#raptor": {
-      "_note": "Character skill Mist Raven: Raptor of the Mists (a757) crouch 40000/40005 and rise 40010/40015 into Blind Spot's a876 (free IDs), played by W_SwordArtsOneShot / W_SwordArtsStandDodge from framework/hks/cuervo_mist_raven.lua.",
-      "from": "a757.tae",
-      "ids": [40000, 40005, 40010, 40015],
-      "judgeMap": {}
-    },
     "a251.tae": {
       "_note": "Jump heavy attacks of Hookclaws (a22) instead of Cirque's air throws (spAtk 251). Judges 160/360/361 of the claws are remapped to free Cirque judges 960/965/966 (6401 already uses 160/360 for throws).",
       "from": "a22.tae",

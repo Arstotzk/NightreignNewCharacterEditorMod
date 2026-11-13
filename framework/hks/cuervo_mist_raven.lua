@@ -1,23 +1,36 @@
--- Cuervo character skill "Mist Raven" (docs/SKILLS_WEAPON_PLAN.md, stage 3, variant A).
+-- Cuervo character skill "Mist Raven" (docs/SKILLS_WEAPON_PLAN.md, stage 3).
 -- Vanilla ExecAttack picks the skill event by env(GetHeroID), which does not
 -- cover Cuervo, so ExecAttack is wrapped and the skill request is handled here
 -- for characters with Cuervo's marker SpEffect.
 --
--- Sequence: feather burst + short damage immunity (PassiveDodgeSpEffect, as the
--- double jump) -> face the locked-on target -> dash jump (W_Jump_D) with boosted
--- root motion, so Cuervo flies through/over the target -> after
--- CUERVO_RAVEN_ATTACK_FRAMES turn back to the target and play the heavy jump
--- attack (Hookclaws anims in a251, see hero.json animImport).
--- ponytail: no real teleport (HKS has no warp); a native warp is variant B.
+-- Sequence:
+-- 1. Gesture "Plea" (GestureParam 100, goods 9041; looped a000 81000/81001)
+--    + dodge SpEffect (feathers, no damage, 0.6 s).
+-- 2. No lock-on: back to idle after CUERVO_RAVEN_DODGE_ONLY_FRAMES (dodge only).
+--    Locked on: after CUERVO_RAVEN_CROUCH_FRAMES warp marker SpEffect (feathers
+--    again) + neutral jump. hero_select.dll (src/NrHeroSelectPlugin/src/warp.rs)
+--    sees the marker and moves Cuervo behind and above the target.
+-- 3. After CUERVO_RAVEN_ATTACK_FRAMES more: x2 attack power SpEffect, turn to
+--    the target, heavy jump attack (Hookclaws anims in a251).
 
--- Calibration knob: root-motion multiplier of the dash jump (vanilla ~1-1.4).
-CUERVO_RAVEN_TRAVEL = 3
--- Calibration knob: frames from take-off to the turn + jump attack.
-CUERVO_RAVEN_ATTACK_FRAMES = 18
+-- Marker + 1/2/3, see HeroBuildPipeline.ApplyPassiveMarker.
+CUERVO_RAVEN_WARP_SPEFFECT = 710002
+CUERVO_RAVEN_STRIKE_SPEFFECT = 710003
+-- Skill in progress: hero_select.dll spends the charge and makes Cuervo invincible.
+CUERVO_RAVEN_ACTIVE_SPEFFECT = 710004
+CUERVO_RAVEN_GESTURE = 100
+-- Calibration knobs (frames; HKS Update runs once per frame at 60 fps):
+-- crouch length, then take-off -> jump attack.
+-- ponytail: frame counts, not seconds; below 60 fps the crouch gets longer.
+CUERVO_RAVEN_CROUCH_FRAMES = 36
+CUERVO_RAVEN_DODGE_ONLY_FRAMES = 48
+CUERVO_RAVEN_ATTACK_FRAMES = 8
 CUERVO_RAVEN_ACTIVE = FALSE
 CUERVO_RAVEN_FRAME = 0
+CUERVO_RAVEN_WARPING = FALSE
 
 function CuervoRavenJumpAttack()
+    act(AddSpEffect, CUERVO_RAVEN_STRIKE_SPEFFECT)
     if GetVariable("IsLockon") == true then
         act(TurnToLockonTargetImmediately, 0)
     end
@@ -34,40 +47,51 @@ function CuervoRavenJumpAttack()
     ExecEventAllBody("W_JumpAttack_Start_Falling")
 end
 
+function CuervoRavenWarp()
+    act(AddSpEffect, CUERVO_RAVEN_WARP_SPEFFECT)
+    if GetVariable("IsLockon") == true then
+        act(TurnToLockonTargetImmediately, 0)
+    end
+    SetVariable("JumpDirection", 0)
+    SetVariable("JumpAngle", 0)
+    ExecEventAllBody("W_Jump_N")
+end
+
 CUERVO_MIST_RAVEN_VANILLA_ExecAttack = ExecAttack
 ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, artsr2, is_stealth_rolling)
     if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE and GetVariable("AddFookShotBlend") ~= 1
+        and CUERVO_RAVEN_ACTIVE == FALSE
         and GetAttackRequest(is_guard) == ATTACK_REQUEST_SKILL then
         act(AddSpEffect, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
+        act(AddSpEffect, CUERVO_RAVEN_ACTIVE_SPEFFECT)
         if GetVariable("IsLockon") == true then
             act(TurnToLockonTargetImmediately, 0)
         end
-        SetVariable("JumpDirection", 0)
-        SetVariable("JumpAngle", 0)
         SetAIActionState()
+        SetVariable("GestureID", CUERVO_RAVEN_GESTURE)
+        ExecEventHalfBlend(Event_GestureLoopStart, ALLBODY)
         CUERVO_RAVEN_ACTIVE = TRUE
         CUERVO_RAVEN_FRAME = 0
-        ExecEventAllBody("W_Jump_D")
+        CUERVO_RAVEN_WARPING = FALSE
         return TRUE
     end
     return CUERVO_MIST_RAVEN_VANILLA_ExecAttack(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, artsr2, is_stealth_rolling)
-end
-
--- Jump_D_onUpdate sets its own movement scale every frame; boost after it.
-CUERVO_MIST_RAVEN_VANILLA_Jump_D_onUpdate = Jump_D_onUpdate
-Jump_D_onUpdate = function()
-    local r = CUERVO_MIST_RAVEN_VANILLA_Jump_D_onUpdate()
-    if CUERVO_RAVEN_ACTIVE == TRUE then
-        act(SetMovementScaleMult, CUERVO_RAVEN_TRAVEL)
-    end
-    return r
 end
 
 CUERVO_MIST_RAVEN_VANILLA_Update = Update
 Update = function()
     if CUERVO_RAVEN_ACTIVE == TRUE then
         CUERVO_RAVEN_FRAME = CUERVO_RAVEN_FRAME + 1
-        if CUERVO_RAVEN_FRAME == CUERVO_RAVEN_ATTACK_FRAMES then
+        if CUERVO_RAVEN_WARPING == FALSE then
+            if CUERVO_RAVEN_FRAME == CUERVO_RAVEN_CROUCH_FRAMES and GetVariable("IsLockon") == true then
+                CUERVO_RAVEN_WARPING = TRUE
+                CuervoRavenWarp()
+            elseif CUERVO_RAVEN_FRAME == CUERVO_RAVEN_DODGE_ONLY_FRAMES then
+                CUERVO_RAVEN_ACTIVE = FALSE -- no target: dodge only
+                act(ClearSpEffect, CUERVO_RAVEN_ACTIVE_SPEFFECT)
+                ExecEventAllBody("W_Idle")
+            end
+        elseif CUERVO_RAVEN_FRAME == CUERVO_RAVEN_CROUCH_FRAMES + CUERVO_RAVEN_ATTACK_FRAMES then
             CUERVO_RAVEN_ACTIVE = FALSE
             if env(201) == FALSE then -- still airborne
                 CuervoRavenJumpAttack()

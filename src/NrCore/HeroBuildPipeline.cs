@@ -513,6 +513,9 @@ namespace NrCore
                 {
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 1, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 2, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 3, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectVfxParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
                     CheckFree(paramsDir, defsDir, "EquipParamProtector", pack.Ids.PassiveHelm, pack, errors);
                 }
@@ -928,6 +931,32 @@ namespace NrCore
                 ParamSet.Set(dodge, "effectEndurance", PassiveDodgeSeconds);
                 ParamSet.Set(dodge, "vfxId", ids.PassiveDodgeSpEffect);
                 ParamSet.AddOrReplace(param, dodge);
+
+                // Same dodge under the next ID (Cuervo 710002): the character-skill
+                // teleport marker. hero_select.dll watches the player's SpEffect list
+                // for it and warps the player behind the locked-on target.
+                var warp = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 1 };
+                ParamSet.AddOrReplace(param, warp);
+
+                // Marker + 3 (Cuervo 710003): x2 attack power for the skill's strike.
+                var buff = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 2 };
+                foreach (var f in new[] { "slash", "blow", "thrust", "neutral", "magic", "fire", "thunder", "dark" })
+                    ParamSet.Set(buff, f + "DamageCutRate", 1f);
+                foreach (var f in new[] { "physics", "magic", "fire", "thunder", "dark" })
+                    ParamSet.Set(buff, f + "AttackPowerRate", SkillStrikeDamageRate);
+                ParamSet.Set(buff, "effectEndurance", SkillStrikeSeconds);
+                ParamSet.Set(buff, "spCategory", Convert.ChangeType(0, ParamSet.Get(buff, "spCategory").GetType()));
+                ParamSet.Set(buff, "vfxId", -1);
+                ParamSet.AddOrReplace(param, buff);
+
+                // Marker + 4 (Cuervo 710004): character skill in progress. hero_select.dll
+                // spends the skill charge when it appears and keeps the player
+                // invincible (no damage, no stagger) while it lasts.
+                var active = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 3 };
+                ParamSet.Set(active, "effectEndurance", SkillActiveSeconds);
+                ParamSet.Set(active, "spCategory", Convert.ChangeType(0, ParamSet.Get(active, "spCategory").GetType()));
+                ParamSet.Set(active, "vfxId", -1);
+                ParamSet.AddOrReplace(param, active);
             });
 
             ParamSet.Edit(paramsDir, defsDir, "SpEffectVfxParam", param =>
@@ -965,6 +994,11 @@ namespace NrCore
         const int PassiveTextOffset = 5; // TextFields: passiveTitle
         // Calibration knob: dodge window of the passive (Raptor of the Mists: 0.667 s).
         const float PassiveDodgeSeconds = 0.6f;
+        // Calibration knobs: character-skill strike (Cuervo Mist Raven) attack power x2 for this long.
+        const float SkillStrikeDamageRate = 2f;
+        const float SkillStrikeSeconds = 1.5f;
+        // Calibration knob: invincibility of the whole character skill (crouch + warp + strike).
+        const float SkillActiveSeconds = 1.6f;
 
         /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
         static List<(string Field, int Id)> CustomIconFields(Pack pack)

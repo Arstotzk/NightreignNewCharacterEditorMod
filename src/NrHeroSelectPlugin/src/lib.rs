@@ -17,6 +17,8 @@ use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
+mod warp;
+
 use retour::GenericDetour;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
 
@@ -77,6 +79,7 @@ unsafe fn install() -> Result<(), String> {
         .map_err(|e| format!("detour init: {e:?}"))?;
     detour.enable().map_err(|e| format!("detour enable: {e:?}"))?;
     let _ = FIND_DETOUR.set(detour);
+    warp::spawn(base);
     Ok(())
 }
 
