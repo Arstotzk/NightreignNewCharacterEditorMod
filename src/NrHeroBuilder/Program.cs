@@ -197,7 +197,7 @@ static class Program
         Console.WriteLine("  --langs <a,b>               languages to build (default: all 15)");
         Console.WriteLine("  --defs <dir>                paramdefs directory");
         Console.WriteLine("  --dictionary <file>         NR file dictionary");
-        Console.WriteLine("  --anim-base <dir>           mod folder whose chr/c0000.anibnd.dcx is the base for animRemove");
+        Console.WriteLine("  --anim-base <dir>           mod folder whose chr/c0000.anibnd.dcx is the base for animImport");
         Console.WriteLine("  --report <file>             build report path (default: repo/build/report.json)");
         Console.WriteLine("  --no-msg                    do not build message binders");
         Console.WriteLine("  --no-runtime                do not write profile.me3/README.md");

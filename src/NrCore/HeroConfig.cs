@@ -31,8 +31,8 @@ namespace NrCore
         public List<HeroParamRow> Params { get; set; }
         /// <summary>Extra FMG entries (weapon/skill names etc.) in msg/&lt;lang&gt;/&lt;Binder&gt;.msgbnd.dcx.</summary>
         public List<HeroText> Texts { get; set; }
-        /// <summary>TAE file name in chr/c0000.anibnd -> animation IDs to remove (fall back to the base motion category).</summary>
-        public Dictionary<string, List<int>> AnimRemove { get; set; }
+        /// <summary>Target TAE file name in chr/c0000.anibnd -> animations copied from another motion category.</summary>
+        public Dictionary<string, HeroAnimImport> AnimImport { get; set; }
 
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Extra { get; set; } = new Dictionary<string, JsonElement>();
@@ -358,6 +358,16 @@ namespace NrCore
         public int From { get; set; }
         /// <summary>Field -> value (JSON number/string/bool), converted to the field's type.</summary>
         public Dictionary<string, System.Text.Json.JsonElement> Set { get; set; } = new();
+    }
+
+    public sealed class HeroAnimImport
+    {
+        /// <summary>Source TAE file name in the same binder, e.g. a22.tae.</summary>
+        public string From { get; set; }
+        /// <summary>Animation IDs to copy; an animation with the same ID in the target is replaced.</summary>
+        public List<int> Ids { get; set; } = new();
+        /// <summary>Behavior judge ID remap for attack/bullet events (source judge -> target judge).</summary>
+        public Dictionary<int, int> JudgeMap { get; set; } = new();
     }
 
     public sealed class HeroText

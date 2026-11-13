@@ -136,11 +136,34 @@
         "isHeroPointCorrect": 1,
         "reinforceTypeId": 100
       }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106401960,
+      "from": 106400160,
+      "set": { "_note": "Claws jump heavy 1H (judge 960) -> Cirque AtkParam 6400160.", "variationId": 6401, "behaviorJudgeId": 960 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106401965,
+      "from": 106400360,
+      "set": { "_note": "Claws jump heavy 2H right blade (judge 965) -> Cirque AtkParam 6400360.", "variationId": 6401, "behaviorJudgeId": 965 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106401966,
+      "from": 106400363,
+      "set": { "_note": "Claws jump heavy 2H left blade (judge 966) -> Cirque AtkParam 6400363.", "variationId": 6401, "behaviorJudgeId": 966 }
     }
   ],
-  "animRemove": {
-    "a251.tae": [31230, 31240, 31250, 31260, 31270, 31271, 31272, 31281, 31282,
-                 33230, 33240, 33250, 33260, 33270, 33271, 33272, 33281, 33282]
+  "animImport": {
+    "a251.tae": {
+      "_note": "Jump heavy attacks of Hookclaws (a22) instead of Cirque's air throws (spAtk 251). Judges 160/360/361 of the claws are remapped to free Cirque judges 960/965/966 (6401 already uses 160/360 for throws).",
+      "from": "a22.tae",
+      "ids": [31230, 31240, 31250, 31260, 31270, 31271, 31272, 31281, 31282,
+              33230, 33240, 33250, 33260, 33270, 33271, 33272, 33281, 33282],
+      "judgeMap": { "160": 960, "360": 965, "361": 966 }
+    }
   },
   "texts": [
     { "binder": "item_dlc01", "fmg": "WeaponName_dlc01", "id": 6460000,

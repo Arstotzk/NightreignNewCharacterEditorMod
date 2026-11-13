@@ -248,7 +248,7 @@ namespace NrCore
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
                 AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
-                RemoveTaeAnimations(packs, options.AnimBase, gameDir, options.DictionaryPath, options.OutDir);
+                ImportTaeAnimations(packs, options.AnimBase, gameDir, options.DictionaryPath, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -832,28 +832,54 @@ namespace NrCore
         }
 
         /// <summary>
-        /// hero.json animRemove {"a251.tae": [31230, ...]}: drops these TAE animations from
-        /// chr/c0000.anibnd so the game falls back to the weapon's base motion category
-        /// (Cirque: jump heavy throws of spAtk 251 become backhand blade (a58) slashes).
+        /// hero.json animImport {"a251.tae": {"from": "a22.tae", "ids": [31230], "judgeMap": {"160": 960}}}:
+        /// copies TAE animations of another motion category into the target TAE (replacing the
+        /// same IDs). The copy plays the source hkx (ImportHKXSourceAnimID = category*1000000+id)
+        /// and its attack/bullet events get the judge IDs of judgeMap, so they resolve to the
+        /// target weapon's own BehaviorParam_PC rows.
         /// </summary>
-        static void RemoveTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir)
+        static void ImportTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir)
         {
-            var edits = packs.SelectMany(p => p.Config.AnimRemove ?? new Dictionary<string, List<int>>()).ToList();
+            var edits = packs.SelectMany(p => p.Config.AnimImport ?? new Dictionary<string, HeroAnimImport>()).ToList();
             if (edits.Count == 0) return;
             const string binder = "chr/c0000.anibnd.dcx";
             var outPath = Path.Combine(outDir, binder);
             var basePath = animBase == null ? null : Path.Combine(animBase, binder);
             var bytes = File.Exists(outPath) ? File.ReadAllBytes(outPath)
                 : basePath != null && File.Exists(basePath) ? File.ReadAllBytes(basePath)
-                : ExtractGameFile(gameDir ?? throw new HeroBuildException("animRemove needs --game or --anim-base"), dictionaryPath, binder);
+                : ExtractGameFile(gameDir ?? throw new HeroBuildException("animImport needs --game or --anim-base"), dictionaryPath, binder);
             var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
-            foreach (var (taeName, ids) in edits)
+            BinderFile Find(string name) => bnd.Files.FirstOrDefault(f => Path.GetFileName(f.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new HeroBuildException($"animImport: {name} not in {binder}");
+            foreach (var (taeName, import) in edits)
             {
-                var file = bnd.Files.FirstOrDefault(f => Path.GetFileName(f.Name).Equals(taeName, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new HeroBuildException($"animRemove: {taeName} not in {binder}");
+                var file = Find(taeName);
                 var tae = TAE.Read(file.Bytes);
-                int removed = tae.Animations.RemoveAll(a => ids.Contains((int)a.ID));
-                if (removed != ids.Count) throw new HeroBuildException($"animRemove: {taeName} has {removed} of {ids.Count} animations");
+                var source = TAE.Read(Find(import.From).Bytes);
+                int category = int.Parse(Path.GetFileNameWithoutExtension(import.From).Substring(1));
+                foreach (int id in import.Ids)
+                {
+                    var anim = source.Animations.FirstOrDefault(a => a.ID == id)
+                        ?? throw new HeroBuildException($"animImport: {import.From} has no animation {id}");
+                    if (anim.MiniHeader is TAE.Animation.AnimMiniHeader.Standard std && !std.ImportsHKX)
+                    {
+                        std.ImportsHKX = true;
+                        std.ImportHKXSourceAnimID = category * 1000000 + id;
+                    }
+                    foreach (var e in anim.Events.Where(e => e.Type == 1 || e.Type == 2))
+                    {
+                        // InvokeAttackBehavior / InvokeBulletBehavior: BehaviorJudgeID at offset 8.
+                        var p = e.GetParameterBytes(false);
+                        if (import.JudgeMap.TryGetValue(BitConverter.ToInt32(p, 8), out int judge))
+                        {
+                            BitConverter.GetBytes(judge).CopyTo(p, 8);
+                            e.SetParameterBytes(false, p, false);
+                        }
+                    }
+                    tae.Animations.RemoveAll(a => a.ID == id);
+                    tae.Animations.Add(anim);
+                }
+                tae.Animations.Sort((x, y) => x.ID.CompareTo(y.ID));
                 file.Bytes = tae.Write();
             }
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));

@@ -53,7 +53,7 @@ try {
     $chr = Join-Path $Out 'chr'
     New-Item -ItemType Directory -Force $chr | Out-Null
     foreach ($f in 'c0000.behbnd.dcx', 'c0000.anibnd.dcx', 'c0000_a6x.anibnd.dcx') {
-      # c0000.anibnd may already be built by the builder (animRemove) on top of $WeaponBase.
+      # c0000.anibnd may already be built by the builder (animImport) on top of $WeaponBase.
       if (-not (Test-Path (Join-Path $chr $f))) { Copy-Item (Join-Path $WeaponBase "chr\$f") $chr }
     }
     # Weapon icons of the DLC weapons (iconId 12272 = Cirque).
@@ -65,6 +65,9 @@ try {
     Copy-Item (Join-Path $WeaponBase 'chr\c0000.chrbnd.dcx') $chr
     New-Item -ItemType Directory -Force (Join-Path $Out 'sfx') | Out-Null
     Copy-Item (Join-Path $WeaponBase 'sfx\sfxbnd_commoneffects_dlc01.ffxbnd.dcx') (Join-Path $Out 'sfx')
+    # sd: MW's cs_c4340.bnk carries the DLC weapon sounds (Cirque blade flight and hits).
+    New-Item -ItemType Directory -Force (Join-Path $Out 'sd') | Out-Null
+    Copy-Item (Join-Path $WeaponBase 'sd\cs_c4340.bnk') (Join-Path $Out 'sd')
     Write-Host "Weapon base: $WeaponBase (chr behavior + anims)"
   }
 
