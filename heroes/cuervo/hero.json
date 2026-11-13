@@ -154,6 +154,66 @@
       "id": 106401966,
       "from": 106400363,
       "set": { "_note": "Claws jump heavy 2H left blade (judge 966) -> Cirque AtkParam 6400363.", "variationId": 6401, "behaviorJudgeId": 966 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6401970,
+      "from": 6400160,
+      "set": { "_note": "Blind Spot strike (judge 3165): Cirque melee hit with ER motion value 122. The ER bullet hit (6150160) did no damage in NR.", "atkPhysCorrection": 122, "atkMagCorrection": 122, "atkFireCorrection": 122, "atkThunCorrection": 122, "atkDarkCorrection": 122, "ultimateChargeCorrection": 122, "reviveDamageCorrection": 122 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6401971,
+      "from": 6400160,
+      "set": { "_note": "Blind Spot follow-up strike (judge 3169), ER motion value 125.", "atkPhysCorrection": 125, "atkMagCorrection": 125, "atkFireCorrection": 125, "atkThunCorrection": 125, "atkDarkCorrection": 125, "ultimateChargeCorrection": 125, "reviveDamageCorrection": 125 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106003165,
+      "from": 106003165,
+      "set": { "_note": "Direct attack instead of bullet 200016165.", "refType": 0, "refId": 6401970 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106003169,
+      "from": 106003169,
+      "set": { "refType": 0, "refId": 6401971 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400150,
+      "from": 6400150,
+      "set": { "_note": "Jump attack +30% (was 107).", "atkPhysCorrection": 139, "atkMagCorrection": 139, "atkFireCorrection": 139, "atkThunCorrection": 139, "atkDarkCorrection": 139, "ultimateChargeCorrection": 139, "reviveDamageCorrection": 139 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400350,
+      "from": 6400350,
+      "set": { "_note": "Jump attack +30% (was 86).", "atkPhysCorrection": 112, "atkMagCorrection": 112, "atkFireCorrection": 112, "atkThunCorrection": 112, "atkDarkCorrection": 112, "ultimateChargeCorrection": 112, "reviveDamageCorrection": 112 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400353,
+      "from": 6400353,
+      "set": { "_note": "Jump attack +30% (was 86).", "atkPhysCorrection": 112, "atkMagCorrection": 112, "atkFireCorrection": 112, "atkThunCorrection": 112, "atkDarkCorrection": 112, "ultimateChargeCorrection": 112, "reviveDamageCorrection": 112 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400160,
+      "from": 6400160,
+      "set": { "_note": "Jump attack +30% (was 122).", "atkPhysCorrection": 159, "atkMagCorrection": 159, "atkFireCorrection": 159, "atkThunCorrection": 159, "atkDarkCorrection": 159, "ultimateChargeCorrection": 159, "reviveDamageCorrection": 159 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400360,
+      "from": 6400360,
+      "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 6400363,
+      "from": 6400363,
+      "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
     }
   ],
   "animImport": {
