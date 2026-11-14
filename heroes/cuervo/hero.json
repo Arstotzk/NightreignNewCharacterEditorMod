@@ -230,39 +230,39 @@
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 700000990,
-      "from": 600000200,
-      "set": { "_note": "Ultimate Dryleaf Whirlwind kicks 1-3 (a00 80960 judges 7990-7992; NR: judge 7xxx -> 700000000 + judge % 1000).", "behaviorJudgeId": 990, "refId": 700000990 }
+      "id": 300000974,
+      "from": 300000470,
+      "set": { "_note": "Ultimate Dryleaf Whirlwind kicks 1-3 (a00 80960 judges 3974-3976). Same path as Blind Spot (judge 3xxx -> 300000000 + judge % 1000, weapon hit): hero ability rows 6xxx/7xxx gave no hits outside vanilla ability states.", "behaviorJudgeId": 974, "refType": 0, "refId": 6401972, "stamina": 0 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 700000991,
-      "from": 600000200,
-      "set": { "behaviorJudgeId": 991, "refId": 700000990 }
+      "id": 300000975,
+      "from": 300000470,
+      "set": { "behaviorJudgeId": 975, "refType": 0, "refId": 6401972, "stamina": 0 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 700000992,
-      "from": 600000200,
-      "set": { "behaviorJudgeId": 992, "refId": 700000990 }
+      "id": 300000976,
+      "from": 300000470,
+      "set": { "behaviorJudgeId": 976, "refType": 0, "refId": 6401972, "stamina": 0 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 700000993,
-      "from": 600000210,
-      "set": { "_note": "Ultimate Dryleaf Whirlwind crash (judge 7993).", "behaviorJudgeId": 993, "refId": 700000993 }
+      "id": 300000977,
+      "from": 300000470,
+      "set": { "_note": "Ultimate Dryleaf Whirlwind crash (judge 3977).", "behaviorJudgeId": 977, "refType": 0, "refId": 6401973, "stamina": 0 }
     },
     {
       "param": "AtkParam_Pc",
-      "id": 700000990,
-      "from": 600000200,
-      "set": { "_note": "Dryleaf kick: hero ability hit 600000200 as a body hit around Cuervo (hitSourceType 1, c0000 dummy 8 on Spine2), subCategory1 123 as NR ultimate hits. Calibration knobs: radius, damage %, stance damage %.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 1.8, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7, "subCategory1": 123 }
+      "id": 6401972,
+      "from": 6400160,
+      "set": { "_note": "Dryleaf kick: Cirque weapon hit (like Blind Spot 6401970) with a wide sphere around the blades. Calibration knobs: radius, damage %, stance damage %.", "hit0_Radius": 1.5, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "reviveDamageCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 100, "hit0_DmyPoly2": 110, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
     },
     {
       "param": "AtkParam_Pc",
-      "id": 700000993,
-      "from": 600000210,
-      "set": { "_note": "Dryleaf crash: hero ability blast 600000210 (stance 700, knockdown dmgLevel 10) as a wider body hit with more stance damage.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10, "subCategory1": 123 }
+      "id": 6401973,
+      "from": 6400160,
+      "set": { "_note": "Dryleaf crash: wider, more stance damage, knockdown (dmgLevel 10, as Wylder ultimate blast).", "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "reviveDamageCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 100, "hit0_DmyPoly2": 110, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
     },
     {
       "param": "SwordArtsParam",
@@ -273,11 +273,11 @@
   ],
   "animImport": {
     "a00.tae": {
-      "_note": "Ultimate Dryleaf Whirlwind (ER DLC skill 2000, swordArtsType 258 -> a858, hkx from MoreWeapons) played as gesture 96: the behavior has a clip for a000_080960, NR has no GestureParam 96. Judges 2130-2133 (no rows in NR/MW; ER used bullets, which do no damage in NR) -> 7990-7993. Events 1000 [100.0f] + 1002 [255] spend the ultimate gauge as in vanilla ultimates (a900 600000).",
+      "_note": "Ultimate Dryleaf Whirlwind (ER DLC skill 2000, swordArtsType 258 -> a858, hkx from MoreWeapons) played as gesture 96: the behavior has a clip for a000_080960, NR has no GestureParam 96. Judges 2130-2133 (no rows in NR/MW; ER used bullets, which do no damage in NR) -> 3974-3977. Events 1000 [100.0f] + 1002 [255] spend the ultimate gauge as in vanilla ultimates (a900 600000).",
       "from": "a858.tae",
       "ids": [40000],
       "idMap": { "40000": 80960 },
-      "judgeMap": { "2130": 7990, "2131": 7991, "2132": 7992, "2133": 7993 },
+      "judgeMap": { "2130": 3974, "2131": 3975, "2132": 3976, "2133": 3977 },
       "events": [
         { "type": 1000, "start": 0.0, "end": 0.1, "params": [1120403456, 0, 0, 0] },
         { "type": 1002, "start": 0.0, "end": 3.5, "params": [255, 0, 0, 0] }
