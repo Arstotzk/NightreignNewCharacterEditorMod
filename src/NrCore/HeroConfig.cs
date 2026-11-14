@@ -368,6 +368,20 @@ namespace NrCore
         public List<int> Ids { get; set; } = new();
         /// <summary>Behavior judge ID remap for attack/bullet events (source judge -> target judge).</summary>
         public Dictionary<int, int> JudgeMap { get; set; } = new();
+        /// <summary>Target animation ID per source ID (default: the same ID).</summary>
+        public Dictionary<int, int> IdMap { get; set; } = new();
+        /// <summary>Events added to every copied animation.</summary>
+        public List<HeroTaeEvent> Events { get; set; } = new();
+    }
+
+    /// <summary>A TAE event: type, time window (seconds) and raw 32-bit parameter words.</summary>
+    public sealed class HeroTaeEvent
+    {
+        public int Type { get; set; }
+        public float Start { get; set; }
+        public float End { get; set; }
+        /// <summary>Parameter words; a float goes in as its bit pattern (100.0f = 1120403456).</summary>
+        public List<int> Params { get; set; } = new();
     }
 
     public sealed class HeroText

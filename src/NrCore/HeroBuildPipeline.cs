@@ -837,8 +837,9 @@ namespace NrCore
         /// <summary>
         /// hero.json animImport {"a251.tae": {"from": "a22.tae", "ids": [31230], "judgeMap": {"160": 960}}}:
         /// copies TAE animations of another motion category into the target TAE (replacing the
-        /// same IDs). The copy plays the source hkx (ImportHKXSourceAnimID = category*1000000+id)
-        /// and its attack/bullet events get the judge IDs of judgeMap, so they resolve to the
+        /// same IDs, or the idMap target ID). The copy plays the source hkx
+        /// (ImportHKXSourceAnimID = category*1000000+id), gets the extra "events", and its
+        /// attack/bullet events get the judge IDs of judgeMap, so they resolve to the
         /// target weapon's own BehaviorParam_PC rows. A key may carry a "#name" suffix
         /// ("a876.tae#raptor") to import into one TAE from several sources.
         /// </summary>
@@ -880,7 +881,16 @@ namespace NrCore
                             e.SetParameterBytes(false, p, false);
                         }
                     }
-                    tae.Animations.RemoveAll(a => a.ID == id);
+                    foreach (var ev in import.Events)
+                    {
+                        // Own group per event, as vanilla does (group type = event type).
+                        var group = new TAE.EventGroup(ev.Type);
+                        anim.EventGroups.Add(group);
+                        var words = ev.Params.SelectMany(BitConverter.GetBytes).ToArray();
+                        anim.Events.Add(new TAE.Event(ev.Start, ev.End, ev.Type, 0, words, false) { Group = group });
+                    }
+                    if (import.IdMap.TryGetValue(id, out int target)) anim.ID = target;
+                    tae.Animations.RemoveAll(a => a.ID == anim.ID);
                     tae.Animations.Add(anim);
                 }
                 tae.Animations.Sort((x, y) => x.ID.CompareTo(y.ID));
@@ -957,6 +967,13 @@ namespace NrCore
                 ParamSet.Set(active, "spCategory", Convert.ChangeType(0, ParamSet.Get(active, "spCategory").GetType()));
                 ParamSet.Set(active, "vfxId", -1);
                 ParamSet.AddOrReplace(param, active);
+
+                // Marker + 5 (Cuervo 710005): ultimate in progress. hero_select.dll keeps
+                // the player invincible while it lasts (no charge spending: the ultimate's
+                // TAE spends the gauge itself).
+                var ult = new PARAM.Row(active) { ID = ids.PassiveDodgeSpEffect + 4 };
+                ParamSet.Set(ult, "effectEndurance", UltActiveSeconds);
+                ParamSet.AddOrReplace(param, ult);
             });
 
             ParamSet.Edit(paramsDir, defsDir, "SpEffectVfxParam", param =>
@@ -999,6 +1016,8 @@ namespace NrCore
         const float SkillStrikeSeconds = 1.5f;
         // Calibration knob: invincibility of the whole character skill (crouch + warp + strike).
         const float SkillActiveSeconds = 1.6f;
+        // Calibration knob: invincibility of the ultimate (Cuervo Dryleaf Whirlwind, a858_040000 is 3.5 s).
+        const float UltActiveSeconds = 3.5f;
 
         /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
         static List<(string Field, int Id)> CustomIconFields(Pack pack)
