@@ -146,7 +146,8 @@ WallJumpReady_onUpdate = function()
     SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
     if GetVariable("IsLockon") == true then
         -- Locked on, the engine keeps facing the target, so a turn does nothing.
-        -- Pick the kick direction from MoveAngle like vanilla WallJumpReady does.
+        -- Pick the kick direction from MoveAngle like vanilla WallJumpReady does
+        -- and cancel the fixed lock-on facing (act 2018).
         local a = GetVariable("MoveAngle")
         if a > -45 and a < 45 then
             SetVariable("Selector_WallJumpType", 1)
@@ -157,6 +158,7 @@ WallJumpReady_onUpdate = function()
         else
             SetVariable("Selector_WallJumpType", 2)
         end
+        act(2018)
     else
         if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
             act(2029, hkbGetVariable("TurnAngle") - 180)
@@ -168,12 +170,13 @@ WallJumpReady_onUpdate = function()
     ExecEventAllBody("W_WallJumpStart")
 end
 
--- WallJumpStart_onUpdate calls act(2018) (turn to the stick) every frame, which
--- would spin the character back around mid-kick. Drop it during our jump.
+-- WallJumpStart_onUpdate calls act(2018) (LockonFixedAngleCancel) every frame,
+-- which spins the character back around mid-kick. Drop it during our jump, but
+-- not while locked on: without it the lock-on turns the character to the target.
 -- ponytail: wraps the engine act() globally; one compare per call.
 CUERVO_VANILLA_act = act
 act = function(id, ...)
-    if id == 2018 and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE then
+    if id == 2018 and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and GetVariable("IsLockon") ~= true then
         return
     end
     return CUERVO_VANILLA_act(id, ...)
