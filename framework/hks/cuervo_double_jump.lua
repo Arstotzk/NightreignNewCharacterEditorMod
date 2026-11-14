@@ -220,3 +220,54 @@ Jump_Loop_onUpdate = function()
     end
     return CUERVO_VANILLA_Jump_Loop_onUpdate()
 end
+
+-- Passive bonus: +20% attack power for every jump attack of Cuervo (any weapon).
+-- HeroIds.PassiveSpEffect + 6 (HeroBuildPipeline.ApplyPassiveMarker): x1.2 attack
+-- power, timed; added when a jump attack starts, cleared shortly after landing so
+-- follow-up ground attacks get no bonus.
+CUERVO_JUMP_ATTACK_SPEFFECT = 710006
+-- Calibration knob: grounded frames after which the bonus is cleared (the landing
+-- hit lands on touch-down). ponytail: frame count, not seconds.
+CUERVO_JUMP_ATTACK_CLEAR_FRAMES = 30
+CUERVO_JUMP_ATTACK_ACTIVE = FALSE
+CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
+
+function CuervoJumpAttackBuff()
+    if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
+        act(AddSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
+        CUERVO_JUMP_ATTACK_ACTIVE = TRUE
+        CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
+    end
+end
+
+CUERVO_JA_VANILLA_Falling_onActivate = JumpAttack_Start_Falling_onActivate
+JumpAttack_Start_Falling_onActivate = function()
+    CuervoJumpAttackBuff()
+    return CUERVO_JA_VANILLA_Falling_onActivate()
+end
+CUERVO_JA_VANILLA_Falling_F_onActivate = JumpAttack_Start_Falling_F_onActivate
+JumpAttack_Start_Falling_F_onActivate = function()
+    CuervoJumpAttackBuff()
+    return CUERVO_JA_VANILLA_Falling_F_onActivate()
+end
+CUERVO_JA_VANILLA_Falling_D_onActivate = JumpAttack_Start_Falling_D_onActivate
+JumpAttack_Start_Falling_D_onActivate = function()
+    CuervoJumpAttackBuff()
+    return CUERVO_JA_VANILLA_Falling_D_onActivate()
+end
+
+CUERVO_JA_VANILLA_Update = Update
+Update = function()
+    if CUERVO_JUMP_ATTACK_ACTIVE == TRUE then
+        if env(201) == TRUE then -- on the ground
+            CUERVO_JUMP_ATTACK_GROUND_FRAMES = CUERVO_JUMP_ATTACK_GROUND_FRAMES + 1
+            if CUERVO_JUMP_ATTACK_GROUND_FRAMES >= CUERVO_JUMP_ATTACK_CLEAR_FRAMES then
+                CUERVO_JUMP_ATTACK_ACTIVE = FALSE
+                act(ClearSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
+            end
+        else
+            CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
+        end
+    end
+    return CUERVO_JA_VANILLA_Update()
+end

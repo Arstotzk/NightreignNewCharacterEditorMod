@@ -11,11 +11,11 @@
       "ultimateTitle": "Dryleaf Whirlwind",
       "ultimateSummary": "Rise in a whirlwind of kicks and crash down, staggering nearby foes.",
       "passiveTitle": "Double Jump",
-      "passiveSummary": "Jump again while airborne.",
+      "passiveSummary": "Jump again while airborne. Strengthens jump attacks.",
       "background": "A wanderer who turned the battlefield into a stage for leaps and dives.",
       "skillDescription": "Drop low to slip under an attack, then vanish in mist and reappear behind the locked-on target.\nThe follow-up plunging strike deals increased damage.",
       "ultimateDescription": "Rise into the air with a series of spinning kicks, then crash down with a final strike that staggers nearby enemies.\nInvincible for the whole technique.",
-      "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction."
+      "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction.\nStrengthens jump attacks."
     },
     "ru": {
       "name": "Куэрво",
@@ -24,11 +24,11 @@
       "ultimateTitle": "Вихрь сухой листвы",
       "ultimateSummary": "Взмойте вихрем ударов ногами и обрушьтесь вниз, сбивая врагов поблизости.",
       "passiveTitle": "Двойной прыжок",
-      "passiveSummary": "Совершите второй прыжок в воздухе.",
+      "passiveSummary": "Совершите второй прыжок в воздухе. Усиливает атаки в прыжке.",
       "background": "Странник, превративший поле боя в арену для прыжков и пикирований.",
       "skillDescription": "Пригнитесь, чтобы уйти из-под атаки, растворитесь в тумане и появитесь за спиной цели в таргете.\nСледующий удар сверху наносит повышенный урон.",
       "ultimateDescription": "Взмойте в воздух серией вращающихся ударов ногами и обрушьтесь вниз завершающим ударом, сбивающим с ног врагов поблизости.\nВо время приёма персонаж неуязвим.",
-      "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление."
+      "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление.\nУсиливает атаки в прыжке."
     }
   },
   "stats": {
@@ -198,37 +198,37 @@
       "param": "AtkParam_Pc",
       "id": 6400150,
       "from": 6400150,
-      "set": { "_note": "Jump attack +30% (was 107).", "atkPhysCorrection": 139, "atkMagCorrection": 139, "atkFireCorrection": 139, "atkThunCorrection": 139, "atkDarkCorrection": 139, "ultimateChargeCorrection": 139, "reviveDamageCorrection": 139 }
+      "set": { "_note": "Jump attack +10% (was 107).", "atkPhysCorrection": 118, "atkMagCorrection": 118, "atkFireCorrection": 118, "atkThunCorrection": 118, "atkDarkCorrection": 118, "ultimateChargeCorrection": 118, "reviveDamageCorrection": 118 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6400350,
       "from": 6400350,
-      "set": { "_note": "Jump attack +30% (was 86).", "atkPhysCorrection": 112, "atkMagCorrection": 112, "atkFireCorrection": 112, "atkThunCorrection": 112, "atkDarkCorrection": 112, "ultimateChargeCorrection": 112, "reviveDamageCorrection": 112 }
+      "set": { "_note": "Jump attack +10% (was 86).", "atkPhysCorrection": 95, "atkMagCorrection": 95, "atkFireCorrection": 95, "atkThunCorrection": 95, "atkDarkCorrection": 95, "ultimateChargeCorrection": 95, "reviveDamageCorrection": 95 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6400353,
       "from": 6400353,
-      "set": { "_note": "Jump attack +30% (was 86).", "atkPhysCorrection": 112, "atkMagCorrection": 112, "atkFireCorrection": 112, "atkThunCorrection": 112, "atkDarkCorrection": 112, "ultimateChargeCorrection": 112, "reviveDamageCorrection": 112 }
+      "set": { "_note": "Jump attack +10% (was 86).", "atkPhysCorrection": 95, "atkMagCorrection": 95, "atkFireCorrection": 95, "atkThunCorrection": 95, "atkDarkCorrection": 95, "ultimateChargeCorrection": 95, "reviveDamageCorrection": 95 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6400160,
       "from": 6400160,
-      "set": { "_note": "Jump attack +30% (was 122).", "atkPhysCorrection": 159, "atkMagCorrection": 159, "atkFireCorrection": 159, "atkThunCorrection": 159, "atkDarkCorrection": 159, "ultimateChargeCorrection": 159, "reviveDamageCorrection": 159 }
+      "set": { "_note": "Jump attack +10% (was 122).", "atkPhysCorrection": 134, "atkMagCorrection": 134, "atkFireCorrection": 134, "atkThunCorrection": 134, "atkDarkCorrection": 134, "ultimateChargeCorrection": 134, "reviveDamageCorrection": 134 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6400360,
       "from": 6400360,
-      "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
+      "set": { "_note": "Jump attack +10% (was 99).", "atkPhysCorrection": 109, "atkMagCorrection": 109, "atkFireCorrection": 109, "atkThunCorrection": 109, "atkDarkCorrection": 109, "ultimateChargeCorrection": 109, "reviveDamageCorrection": 109 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6400363,
       "from": 6400363,
-      "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
+      "set": { "_note": "Jump attack +10% (was 99).", "atkPhysCorrection": 109, "atkMagCorrection": 109, "atkFireCorrection": 109, "atkThunCorrection": 109, "atkDarkCorrection": 109, "ultimateChargeCorrection": 109, "reviveDamageCorrection": 109 }
     },
     {
       "param": "BehaviorParam_PC",

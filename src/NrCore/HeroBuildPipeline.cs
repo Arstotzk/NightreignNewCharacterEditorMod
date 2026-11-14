@@ -974,6 +974,14 @@ namespace NrCore
                 var ult = new PARAM.Row(active) { ID = ids.PassiveDodgeSpEffect + 4 };
                 ParamSet.Set(ult, "effectEndurance", UltActiveSeconds);
                 ParamSet.AddOrReplace(param, ult);
+
+                // Marker + 6 (Cuervo 710006): passive jump attack bonus. HKS adds it when a
+                // jump attack starts and clears it after landing; the endurance is a fallback.
+                var jump = new PARAM.Row(buff) { ID = ids.PassiveDodgeSpEffect + 5 };
+                foreach (var f in new[] { "physics", "magic", "fire", "thunder", "dark" })
+                    ParamSet.Set(jump, f + "AttackPowerRate", JumpAttackDamageRate);
+                ParamSet.Set(jump, "effectEndurance", JumpAttackSeconds);
+                ParamSet.AddOrReplace(param, jump);
             });
 
             ParamSet.Edit(paramsDir, defsDir, "SpEffectVfxParam", param =>
@@ -1011,9 +1019,12 @@ namespace NrCore
         const int PassiveTextOffset = 5; // TextFields: passiveTitle
         // Calibration knob: dodge window of the passive (Raptor of the Mists: 0.667 s).
         const float PassiveDodgeSeconds = 0.6f;
-        // Calibration knobs: character-skill strike (Cuervo Mist Raven) attack power x2 for this long.
+        // Calibration knobs: character-skill strike (Cuervo Mist Raven) attack power x1.6 for this long.
         const float SkillStrikeDamageRate = 1.6f;
         const float SkillStrikeSeconds = 1.5f;
+        // Calibration knobs: passive bonus for every jump attack (HKS clears it after landing).
+        const float JumpAttackDamageRate = 1.2f;
+        const float JumpAttackSeconds = 10f;
         // Calibration knob: invincibility of the whole character skill (crouch + warp + strike).
         const float SkillActiveSeconds = 1.6f;
         // Calibration knob: invincibility of the ultimate (Cuervo Dryleaf Whirlwind, a858_040000 is 3.5 s).
