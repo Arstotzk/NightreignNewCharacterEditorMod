@@ -274,6 +274,7 @@ ID строк: `1000..1007` для героев 1–8, `2008..2009` для ге�
 - `soulLv`, `baseVit/Wil/End/Str/Dex/Mag/Fai/Luc`, `soul`;
 - `equip_Wep_*`, `equip_Helm/Armer/Gaunt/Leg`, `equip_Spell_*`, `item_*`;
 - `CharacterScale`;
+- **Правило:** выбор брони (`appearance.armor` в `hero.json` → `equip_Helm/Armer/Gaunt/Leg`) задаёт поглощение урона и сопротивления недугам героя (`EquipParamProtector.*DamageCutRate`, `resist*`). Сменил броню — сменились сопротивления. Таблица по героям: `docs/RESISTANCES.md`;
 - `tetUnknown_*` — неизвестные, требуют исследования.
 
 ### 5.4 HeroStatusParam — статы по уровням
