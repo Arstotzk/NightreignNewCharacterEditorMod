@@ -142,11 +142,18 @@ WallJumpReady_onUpdate = function()
         return
     end
     SetAIActionState()
-    if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
-        act(2029, hkbGetVariable("TurnAngle") - 180)
-    else
-        act(2029, hkbGetVariable("TurnAngle"))
+    -- Locked on, TurnAngle points at the target; take the stick angle and
+    -- the lock-on turn the way vanilla ExecJump does (env 407, act 2019).
+    local angle = hkbGetVariable("TurnAngle")
+    local turn = 2029
+    if GetVariable("IsLockon") == true then
+        angle = env(407) * 0.01
+        turn = 2019
     end
+    if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
+        angle = angle - 180
+    end
+    act(turn, angle)
     act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
     SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
