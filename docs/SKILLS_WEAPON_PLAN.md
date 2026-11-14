@@ -235,16 +235,22 @@ Sekiro — только **референс** (поведение, тайминг
 
 **Стоп-условие:** 3.2–3.5. Коммит: `feat(heroes): mist raven character skill`.
 
-**Сделано 2026-11-13 (3.1 пропущен по решению владельца, 3.2 ждёт теста):**
+**Сделано 2026-11-14 (3.1 пропущен по решению владельца):**
 - Ability weapon в NR не задаёт навык: у всех `swordArtsParamId = 0`, навык героя зашит в HKS
-  по `env(371)` (`ExecAttack`, `ATTACK_REQUEST_SKILL`; Страж — `W_WindAttackStart`).
-- Анимации навыка оружия берутся из `a(600 + swordArtsType)` навыка в руке: «Слепая зона» → `a876`,
-  у неё только шаги 40080–40088 (`W_SwordArtsRolling`). `animImport "a876.tae#raptor"` копирует
-  Raptor of the Mists `a757` 40000/40005 (присед) и 40010/40015 (взлёт) в свободные ID `a876`.
-- `framework/hks/cuervo_mist_raven.lua`: у Cuervo (маркер `710000`) `W_WindAttackStart` →
-  `W_SwordArtsOneShot` (= Raptor). Взлёт при ударе — ванильный: присед вешает SpEffect `100500`,
-  `ExecDamage` шлёт `W_SwordArtsStandDodge`. L2 по-прежнему «Слепая зона».
-- Builder: ключ `animImport` может иметь суффикс `#имя` (несколько источников в один TAE).
+  по `env(371)` (`ExecAttack`, `ATTACK_REQUEST_SKILL`). Ванильный `ExecAttack` Cuervo не знает,
+  поэтому `framework/hks/cuervo_mist_raven.lua` оборачивает его и обрабатывает запрос навыка
+  у персонажей с маркером `710000`.
+- Вариант с копированием анимаций Raptor of the Mists в `a876` отброшен; L2 — «Слепая зона».
+- Последовательность навыка:
+  1. Жест «Мольба» (GestureParam 100) + SpEffect уклонения (перья, без урона, 0.6 с).
+  2. Без захвата цели — через 0.8 с возврат в idle (только уклонение).
+  3. С захватом — маркер `710002` + прыжок; `hero_select.dll` (`src/NrHeroSelectPlugin/src/warp.rs`)
+     переносит Cuervo за спину и выше цели.
+  4. Тяжёлая падающая атака с SpEffect `710003` (сила атаки x2), разворот к цели.
+- `710004` — навык активен: DLL тратит заряд (`CSChrSkillModule`, ready/cooldown) и держит
+  флаг неуязвимости `ChrIns` на всё время навыка. SpEffect `710002–710004` добавляет builder
+  (`HeroBuildPipeline.ApplyPassiveMarker`).
+- Тайминги — в кадрах (`CUERVO_RAVEN_*_FRAMES`), ниже 60 fps присед длиннее.
 
 ### Этап 4 — ультимейт «Метеоритный удар»
 
