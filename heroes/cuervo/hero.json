@@ -139,8 +139,15 @@
         "relicSlot3": 0,
         "deepRelicSlot1": 3,
         "deepRelicSlot2": 3,
-        "deepRelicSlot3": 0
+        "deepRelicSlot3": 0,
+        "goodsId": 9670
       }
+    },
+    {
+      "param": "EquipParamGoods",
+      "id": 9670,
+      "from": 9600,
+      "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 11000, not Wylder's 1000." }
     },
     {
       "param": "EquipParamWeapon",
@@ -335,7 +342,11 @@
     { "binder": "item_dlc01", "fmg": "ArtsInfo_dlc01", "id": 4090,
       "text": { "ru": "Пригнувшись, стремительно рвануть к врагу слева и нанести удар.", "en": "Crouch, then dash swiftly to the foe's left side and strike." } },
     { "binder": "menu_dlc01", "fmg": "CL_MenuText", "id": 60071,
-      "text": { "ru": "Обратный клинок", "en": "Backhand Blade" } }
+      "text": { "ru": "Обратный клинок", "en": "Backhand Blade" } },
+    { "binder": "item_dlc01", "fmg": "GoodsName", "id": 9670,
+      "text": { "ru": "Урна Куэрво", "en": "Cuervo's Urn" } },
+    { "binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9670,
+      "text": { "ru": "Открывает новый обряд над реликвиями", "en": "Enables new relic rite" } }
   ],
   "assets": {
     "portrait": "assets/portrait.png",
