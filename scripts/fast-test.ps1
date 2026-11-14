@@ -7,6 +7,7 @@ param(
   [switch]$NoLaunch,
   [switch]$FromHub,
   [switch]$Quit,
+  [switch]$HubOnly,
   [int]$HoldMs = 20,
   [int]$GapMs = 50
 )
@@ -97,6 +98,7 @@ try {
     Wait-State 'hub' 10 | Out-Null
   }
 
+  if ($HubOnly) { Write-Host "in hub"; return }
   if ($Slot -lt 11) { throw "Slot must be >= 11" }
   $rights = [Math]::Max(0, $Slot - 11)
 

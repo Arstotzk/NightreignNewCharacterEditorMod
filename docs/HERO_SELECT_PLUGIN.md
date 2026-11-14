@@ -82,7 +82,14 @@ The profile uses `savefile = "NR0000_hero_test.sl2"`, so vanilla progress in
 - Expedition (run) not tested.
 - Model, animations and skills are whatever the custom `CharaInitParam` /
   ability weapons point to (currently a Wylder clone).
-- Per-hero data such as garbs or relic presets for `heroId 11` is unexplored.
+- Relic Rites crashes when the current hero is `heroId 11` (2026-11-14):
+  `_purecall` at `0x26953f8` (abort `0x81d7c3`) from `0x1efb80`, called by
+  `AntiqueStatusViewParts` (`0x934f80` -> `0x9c5320` -> `[rax+0x10]`) on an
+  empty `CS::MenuViewItem`, i.e. the hero has no equipped chalice. The custom hero's
+  tab has no slots and its "change chalice" list is empty, even with an
+  `AntiqueStandParam` row `heroType 11, unlockFlag 0` (row 11000 is in the
+  regulation). Universal chalices are missing from that list too, so the list is
+  filtered in code or in per-hero save data, not by `heroType` alone. Needs a hook.
 
 ## RVAs (Nightreign 1.03.3)
 
