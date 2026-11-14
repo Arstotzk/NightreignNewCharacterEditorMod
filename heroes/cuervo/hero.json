@@ -131,11 +131,12 @@
       "id": 6460000,
       "from": 6460000,
       "set": {
-        "_note": "Common rarity; scale with hero level like every vanilla starting weapon (isHeroPointCorrect 1, reinforceTypeId 100).",
+        "_note": "Common rarity; scale with hero level like every vanilla starting weapon (isHeroPointCorrect 1, reinforceTypeId 100). Base physical 70 -> 53 (-25%).",
         "rarity": 0,
         "materialSetId": 0,
         "isHeroPointCorrect": 1,
-        "reinforceTypeId": 100
+        "reinforceTypeId": 100,
+        "attackBasePhysics": 53
       }
     },
     {
@@ -160,13 +161,13 @@
       "param": "AtkParam_Pc",
       "id": 6401970,
       "from": 6400160,
-      "set": { "_note": "Blind Spot strike (judge 3165): Cirque melee hit with ER motion value 122. The ER bullet hit (6150160) did no damage in NR.", "atkPhysCorrection": 122, "atkMagCorrection": 122, "atkFireCorrection": 122, "atkThunCorrection": 122, "atkDarkCorrection": 122, "ultimateChargeCorrection": 122, "reviveDamageCorrection": 122, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
+      "set": { "_note": "Blind Spot strike (judge 3165): Cirque melee hit with ER motion value 122, cut to 98 (x0.8: skill plunge +100% -> +60% over a jump heavy). The ER bullet hit (6150160) did no damage in NR.", "atkPhysCorrection": 98, "atkMagCorrection": 98, "atkFireCorrection": 98, "atkThunCorrection": 98, "atkDarkCorrection": 98, "ultimateChargeCorrection": 98, "reviveDamageCorrection": 98, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6401971,
       "from": 6400160,
-      "set": { "_note": "Blind Spot follow-up strike (judge 3169), ER motion value 125.", "atkPhysCorrection": 125, "atkMagCorrection": 125, "atkFireCorrection": 125, "atkThunCorrection": 125, "atkDarkCorrection": 125, "ultimateChargeCorrection": 125, "reviveDamageCorrection": 125, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
+      "set": { "_note": "Blind Spot follow-up strike (judge 3169), ER motion value 125, cut to 100 (x0.8).", "atkPhysCorrection": 100, "atkMagCorrection": 100, "atkFireCorrection": 100, "atkThunCorrection": 100, "atkDarkCorrection": 100, "ultimateChargeCorrection": 100, "reviveDamageCorrection": 100, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1 }
     },
     {
       "param": "BehaviorParam_PC",
