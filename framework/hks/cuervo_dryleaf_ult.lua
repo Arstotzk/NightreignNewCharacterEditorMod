@@ -5,21 +5,23 @@
 -- The animation is played as gesture 96: the behavior graph has a clip for
 -- a000_080960, but NR has no GestureParam row 96, so no player can use it.
 -- heroes/cuervo/hero.json animImport copies a858 40000 into a00 80960 with:
--- - judges 2130-2133 -> 3974-3977 (NR: judge 3xxx -> BehaviorParam_PC
---   300000000 + judge % 1000, rows 300000974-977: Cirque hits with high
+-- - kick judges 2130-2133 -> 3974-3976 (NR: judge 3xxx -> BehaviorParam_PC
+--   300000000 + judge % 1000, rows 300000974-976: Cirque hits with high
 --   stance damage, as Blind Spot; hero ability rows 6xxx/7xxx gave no hits);
+-- - a ground impact on landing (1.633 s), as Ground Slam: hit 3977 around the
+--   body, dust wave FFX 690003 and floor debris;
 -- - events 1000 (spend 100% of the ultimate gauge) + 1002, as vanilla ultimates.
 -- SpEffect CUERVO_ULT_ACTIVE_SPEFFECT: hero_select.dll keeps Cuervo invincible.
 
 CUERVO_ULT_ACTIVE_SPEFFECT = 710005
 CUERVO_ULT_GESTURE = 96
--- Calibration knob (frames at 60 fps, 120 = 2.0 s): no input cancels until after the
--- landing (crash hit 1.533-1.667 s, landing effects to 1.767 s); then the
--- ultimate ends in idle. Letting the gesture run on split the body: the vanilla
+-- Calibration knob (frames at 60 fps, 130 = 2.17 s): no input cancels until after
+-- the landing (impact 1.633 s, landing effects to 1.767 s); then the ultimate
+-- ends in idle. Letting the gesture run on split the body: the vanilla
 -- gesture update started the legs running while the upper body still played
 -- the ultimate with turning locked.
 -- ponytail: frame count, not seconds; below 60 fps the lock gets longer.
-CUERVO_ULT_LOCK_FRAMES = 120
+CUERVO_ULT_LOCK_FRAMES = 130
 CUERVO_ULT_ACTIVE = FALSE
 CUERVO_ULT_FRAME = 0
 
@@ -62,7 +64,9 @@ Update = function()
         if CUERVO_ULT_FRAME >= CUERVO_ULT_LOCK_FRAMES then
             CUERVO_ULT_ACTIVE = FALSE
             act(ClearSpEffect, CUERVO_ULT_ACTIVE_SPEFFECT)
-            SetVariable("GestureID", 0)
+            -- GestureID stays 96: if it were reset, the gesture update of this same
+            -- frame ran the vanilla logic, which started the legs walking while
+            -- the upper body stayed in the gesture (then looped gesture 0).
             ExecEventAllBody("W_Idle") -- full control back, whole body
         end
     end
