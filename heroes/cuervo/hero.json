@@ -230,39 +230,39 @@
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 600000990,
+      "id": 700000990,
       "from": 600000200,
-      "set": { "_note": "Ultimate Dryleaf Whirlwind kicks 1-3 (a00 80960 judges 7990-7992; NR: judge 7xxx -> 600000000 + judge % 1000).", "behaviorJudgeId": 990, "refId": 600000990 }
+      "set": { "_note": "Ultimate Dryleaf Whirlwind kicks 1-3 (a00 80960 judges 7990-7992; NR: judge 7xxx -> 700000000 + judge % 1000).", "behaviorJudgeId": 990, "refId": 700000990 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 600000991,
+      "id": 700000991,
       "from": 600000200,
-      "set": { "behaviorJudgeId": 991, "refId": 600000990 }
+      "set": { "behaviorJudgeId": 991, "refId": 700000990 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 600000992,
+      "id": 700000992,
       "from": 600000200,
-      "set": { "behaviorJudgeId": 992, "refId": 600000990 }
+      "set": { "behaviorJudgeId": 992, "refId": 700000990 }
     },
     {
       "param": "BehaviorParam_PC",
-      "id": 600000993,
+      "id": 700000993,
       "from": 600000210,
-      "set": { "_note": "Ultimate Dryleaf Whirlwind crash (judge 7993).", "behaviorJudgeId": 993, "refId": 600000993 }
+      "set": { "_note": "Ultimate Dryleaf Whirlwind crash (judge 7993).", "behaviorJudgeId": 993, "refId": 700000993 }
     },
     {
       "param": "AtkParam_Pc",
-      "id": 600000990,
+      "id": 700000990,
       "from": 600000200,
-      "set": { "_note": "Dryleaf kick: Wylder ultimate hit (600000200) as a body hit around Cuervo (hitSourceType 1, dummy 8 = body, as NR stomp 300000130). Calibration knobs: radius, damage %, stance damage %.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 1.8, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7 }
+      "set": { "_note": "Dryleaf kick: hero ability hit 600000200 as a body hit around Cuervo (hitSourceType 1, c0000 dummy 8 on Spine2), subCategory1 123 as NR ultimate hits. Calibration knobs: radius, damage %, stance damage %.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 1.8, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7, "subCategory1": 123 }
     },
     {
       "param": "AtkParam_Pc",
-      "id": 600000993,
+      "id": 700000993,
       "from": 600000210,
-      "set": { "_note": "Dryleaf crash: Wylder ultimate blast (600000210: stance 700, knockdown dmgLevel 10) as a wider body hit with more stance damage.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10 }
+      "set": { "_note": "Dryleaf crash: hero ability blast 600000210 (stance 700, knockdown dmgLevel 10) as a wider body hit with more stance damage.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10, "subCategory1": 123 }
     },
     {
       "param": "SwordArtsParam",

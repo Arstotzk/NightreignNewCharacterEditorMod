@@ -5,17 +5,21 @@
 -- The animation is played as gesture 96: the behavior graph has a clip for
 -- a000_080960, but NR has no GestureParam row 96, so no player can use it.
 -- heroes/cuervo/hero.json animImport copies a858 40000 into a00 80960 with:
--- - judges 2130-2133 -> 7990-7993 (BehaviorParam_PC 600000990-993, body
---   hits with high stance damage, like Wylder's ultimate);
+-- - judges 2130-2133 -> 7990-7993 (NR: judge 7xxx -> BehaviorParam_PC
+--   700000000 + judge % 1000, so rows 700000990-993: body hits with high
+--   stance damage);
 -- - events 1000 (spend 100% of the ultimate gauge) + 1002, as vanilla ultimates.
 -- SpEffect CUERVO_ULT_ACTIVE_SPEFFECT: hero_select.dll keeps Cuervo invincible.
 
 CUERVO_ULT_ACTIVE_SPEFFECT = 710005
 CUERVO_ULT_GESTURE = 96
--- Calibration knob (frames at 60 fps): no input cancels until the landing
--- recovery (a858 cancel windows open at 2.233 s).
+-- Calibration knob (frames at 60 fps): no input cancels until just after the
+-- landing (crash hit 1.533-1.667 s, landing effects to 1.767 s); then the
+-- ultimate ends in idle. Letting the gesture run on split the body: the vanilla
+-- gesture update started the legs running while the upper body still played
+-- the ultimate with turning locked.
 -- ponytail: frame count, not seconds; below 60 fps the lock gets longer.
-CUERVO_ULT_LOCK_FRAMES = 134
+CUERVO_ULT_LOCK_FRAMES = 110
 CUERVO_ULT_ACTIVE = FALSE
 CUERVO_ULT_FRAME = 0
 
@@ -38,18 +42,15 @@ ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, arts
     return CUERVO_DRYLEAF_VANILLA_ExecAttack(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, artsr2, is_stealth_rolling)
 end
 
--- Gesture 96 is only ever ours: no cancels while locked, idle (not the
--- gesture loop 80961) when the animation ends.
+-- Gesture 96 is only ever ours: no vanilla gesture logic (cancels, legs
+-- moving on their own) while it plays.
 CUERVO_DRYLEAF_VANILLA_GestureLoopStart_Upper_onUpdate = GestureLoopStart_Upper_onUpdate
 GestureLoopStart_Upper_onUpdate = function()
     if GetVariable("GestureID") == CUERVO_ULT_GESTURE then
-        if CUERVO_ULT_ACTIVE == TRUE and CUERVO_ULT_FRAME < CUERVO_ULT_LOCK_FRAMES then
-            return
+        if CUERVO_ULT_ACTIVE == FALSE then
+            ExecEventAllBody("W_Idle") -- left over after a load or a missed end
         end
-        if env(IsAnimEnd, 1) == TRUE then
-            ExecEventAllBody("W_Idle")
-            return
-        end
+        return
     end
     return CUERVO_DRYLEAF_VANILLA_GestureLoopStart_Upper_onUpdate()
 end
@@ -59,7 +60,10 @@ Update = function()
     if CUERVO_ULT_ACTIVE == TRUE then
         CUERVO_ULT_FRAME = CUERVO_ULT_FRAME + 1
         if CUERVO_ULT_FRAME >= CUERVO_ULT_LOCK_FRAMES then
-            CUERVO_ULT_ACTIVE = FALSE -- cancels allowed; invincibility runs out with the SpEffect
+            CUERVO_ULT_ACTIVE = FALSE
+            act(ClearSpEffect, CUERVO_ULT_ACTIVE_SPEFFECT)
+            SetVariable("GestureID", 0)
+            ExecEventAllBody("W_Idle") -- full control back, whole body
         end
     end
     return CUERVO_DRYLEAF_VANILLA_Update()
