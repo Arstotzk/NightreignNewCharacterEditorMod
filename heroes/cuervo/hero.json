@@ -8,26 +8,26 @@
       "name": "Cuervo",
       "skillTitle": "Mist Raven",
       "skillSummary": "Slip away in mist and strike the target from above and behind.",
-      "ultimateTitle": "Meteor Drop",
-      "ultimateSummary": "Crash down from above, then finish the target with a follow-up strike.",
+      "ultimateTitle": "Dryleaf Whirlwind",
+      "ultimateSummary": "Rise in a whirlwind of kicks and crash down, staggering nearby foes.",
       "passiveTitle": "Double Jump",
       "passiveSummary": "Jump again while airborne.",
       "background": "A wanderer who turned the battlefield into a stage for leaps and dives.",
       "skillDescription": "Drop low to slip under an attack, then vanish in mist and reappear behind the locked-on target.\nThe follow-up plunging strike deals increased damage.",
-      "ultimateDescription": "Leap high into the air and crash down on the target, damaging nearby enemies.\nPress again after landing to deliver a finishing strike.",
+      "ultimateDescription": "Rise into the air with a series of spinning kicks, then crash down with a final strike that staggers nearby enemies.\nInvincible for the whole technique.",
       "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction."
     },
     "ru": {
       "name": "Куэрво",
       "skillTitle": "Туманный ворон",
       "skillSummary": "Уйдите от атаки в тумане и ударьте цель сверху со спины.",
-      "ultimateTitle": "Метеоритный удар",
-      "ultimateSummary": "Обрушьтесь сверху, а затем добейте цель дополнительной атакой.",
+      "ultimateTitle": "Вихрь сухой листвы",
+      "ultimateSummary": "Взмойте вихрем ударов ногами и обрушьтесь вниз, сбивая врагов поблизости.",
       "passiveTitle": "Двойной прыжок",
       "passiveSummary": "Совершите второй прыжок в воздухе.",
       "background": "Странник, превративший поле боя в арену для прыжков и пикирований.",
       "skillDescription": "Пригнитесь, чтобы уйти из-под атаки, растворитесь в тумане и появитесь за спиной цели в таргете.\nСледующий удар сверху наносит повышенный урон.",
-      "ultimateDescription": "Взмойте высоко в воздух и обрушьтесь на цель, нанося урон врагам поблизости.\nНажмите снова после приземления, чтобы добить цель.",
+      "ultimateDescription": "Взмойте в воздух серией вращающихся ударов ногами и обрушьтесь вниз завершающим ударом, сбивающим с ног врагов поблизости.\nВо время приёма персонаж неуязвим.",
       "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление."
     }
   },
@@ -117,7 +117,7 @@
   "skills": {
     "passive": "double_jump",
     "character": "mist_raven",
-    "ultimate": "meteor_drop"
+    "ultimate": "dryleaf_whirlwind"
   },
   "weapon": {
     "source": "Smithscript Cirque (ER DLC) as ported by MoreWeapons: rows in assets/params, model in assets/parts; needs the MoreWeapons behavior/anim/HKS files (build-dist -WeaponBase)",
@@ -229,6 +229,42 @@
       "set": { "_note": "Jump attack +30% (was 99).", "atkPhysCorrection": 129, "atkMagCorrection": 129, "atkFireCorrection": 129, "atkThunCorrection": 129, "atkDarkCorrection": 129, "ultimateChargeCorrection": 129, "reviveDamageCorrection": 129 }
     },
     {
+      "param": "BehaviorParam_PC",
+      "id": 600000990,
+      "from": 600000200,
+      "set": { "_note": "Ultimate Dryleaf Whirlwind kicks 1-3 (a00 80960 judges 7990-7992; NR: judge 7xxx -> 600000000 + judge % 1000).", "behaviorJudgeId": 990, "refId": 600000990 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 600000991,
+      "from": 600000200,
+      "set": { "behaviorJudgeId": 991, "refId": 600000990 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 600000992,
+      "from": 600000200,
+      "set": { "behaviorJudgeId": 992, "refId": 600000990 }
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "id": 600000993,
+      "from": 600000210,
+      "set": { "_note": "Ultimate Dryleaf Whirlwind crash (judge 7993).", "behaviorJudgeId": 993, "refId": 600000993 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 600000990,
+      "from": 600000200,
+      "set": { "_note": "Dryleaf kick: Wylder ultimate hit (600000200) as a body hit around Cuervo (hitSourceType 1, dummy 8 = body, as NR stomp 300000130). Calibration knobs: radius, damage %, stance damage %.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 1.8, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7 }
+    },
+    {
+      "param": "AtkParam_Pc",
+      "id": 600000993,
+      "from": 600000210,
+      "set": { "_note": "Dryleaf crash: Wylder ultimate blast (600000210: stance 700, knockdown dmgLevel 10) as a wider body hit with more stance damage.", "hitSourceType": 1, "hit0_DmyPoly1": 8, "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10 }
+    },
+    {
       "param": "SwordArtsParam",
       "id": 4090,
       "from": 4090,
@@ -236,6 +272,17 @@
     }
   ],
   "animImport": {
+    "a00.tae": {
+      "_note": "Ultimate Dryleaf Whirlwind (ER DLC skill 2000, swordArtsType 258 -> a858, hkx from MoreWeapons) played as gesture 96: the behavior has a clip for a000_080960, NR has no GestureParam 96. Judges 2130-2133 (no rows in NR/MW; ER used bullets, which do no damage in NR) -> 7990-7993. Events 1000 [100.0f] + 1002 [255] spend the ultimate gauge as in vanilla ultimates (a900 600000).",
+      "from": "a858.tae",
+      "ids": [40000],
+      "idMap": { "40000": 80960 },
+      "judgeMap": { "2130": 7990, "2131": 7991, "2132": 7992, "2133": 7993 },
+      "events": [
+        { "type": 1000, "start": 0.0, "end": 0.1, "params": [1120403456, 0, 0, 0] },
+        { "type": 1002, "start": 0.0, "end": 3.5, "params": [255, 0, 0, 0] }
+      ]
+    },
     "a876.tae": {
       "_note": "Blind Spot (swordArtsType 276 -> a876 = 600 + type). NR resolves skill judges 2xxx/3xxx as BehaviorParam_PC 300000000 + judge % 1000; 2181 hit NR's 300000181, 2182-2184 had no rows. Remap to own 3970-3973.",
       "from": "a876.tae",
