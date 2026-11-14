@@ -256,13 +256,13 @@
       "param": "AtkParam_Pc",
       "id": 6401972,
       "from": 6400160,
-      "set": { "_note": "Dryleaf kick: Cirque weapon hit (like Blind Spot 6401970) with a wide sphere around the blades. Calibration knobs: radius, damage %, stance damage %.", "hit0_Radius": 1.5, "atkPhysCorrection": 70, "atkMagCorrection": 70, "atkFireCorrection": 70, "atkThunCorrection": 70, "atkDarkCorrection": 70, "reviveDamageCorrection": 70, "atkSuperArmorCorrection": 400, "dmgLevel": 7, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 100, "hit0_DmyPoly2": 110, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
+      "set": { "_note": "Dryleaf kick: Cirque weapon hit (like Blind Spot 6401970) with a wide sphere around the blades. Calibration knobs: radius, damage %, stance damage %.", "hit0_Radius": 1.5, "atkPhysCorrection": 80, "atkMagCorrection": 80, "atkFireCorrection": 80, "atkThunCorrection": 80, "atkDarkCorrection": 80, "reviveDamageCorrection": 80, "atkSuperArmorCorrection": 50, "dmgLevel": 7, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 100, "hit0_DmyPoly2": 110, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
     },
     {
       "param": "AtkParam_Pc",
       "id": 6401973,
       "from": 6400160,
-      "set": { "_note": "Dryleaf ground impact (judge 3977, added on landing): sphere around the body (dummy 151, as Ground Slam 300000791), more stance damage, knockdown (dmgLevel 10, as Wylder ultimate blast).", "hit0_Radius": 3.0, "atkPhysCorrection": 180, "atkMagCorrection": 180, "atkFireCorrection": 180, "atkThunCorrection": 180, "atkDarkCorrection": 180, "reviveDamageCorrection": 180, "atkSuperArmorCorrection": 800, "dmgLevel": 10, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 151, "hit0_DmyPoly2": -1, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
+      "set": { "_note": "Dryleaf ground impact (judge 3977, added on landing): sphere around the body (dummy 151, as Ground Slam 300000791), more stance damage, knockdown (dmgLevel 10, as Wylder ultimate blast).", "hit0_Radius": 3.0, "atkPhysCorrection": 220, "atkMagCorrection": 220, "atkFireCorrection": 220, "atkThunCorrection": 220, "atkDarkCorrection": 220, "reviveDamageCorrection": 220, "atkSuperArmorCorrection": 900, "dmgLevel": 10, "unknown_2a": 1, "unknown_4": 1, "unknown_5": 100, "unknown_9": 1, "subCategory1": 112, "overrideAggro": -1, "hit0_DmyPoly1": 151, "hit0_DmyPoly2": -1, "hit1_DmyPoly1": -1, "hit1_Radius": 0, "ultimateChargeCorrection": 0 }
     },
     {
       "param": "SwordArtsParam",
