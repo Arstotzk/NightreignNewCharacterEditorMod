@@ -20,7 +20,8 @@
 //!   damage, no stagger, checked in game 2026-11-14)
 //!
 //! While ACTIVE_SPEFFECT is on the player: spend the skill charge once, keep
-//! the invincible bit set.
+//! the invincible bit set. While ULT_SPEFFECT is on (ultimate, its TAE spends
+//! the gauge): keep the invincible bit set.
 
 use std::time::Duration;
 
@@ -29,6 +30,8 @@ const RVA_PLAYER_INS_VFTABLE: usize = 0x2c307f8;
 const WARP_SPEFFECT: i32 = 710002;
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
+/// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
+const ULT_SPEFFECT: i32 = 710005;
 
 /// Calibration knobs: metres behind the target, metres above its lock-on point.
 const BEHIND: f32 = 0.1;
@@ -80,24 +83,24 @@ unsafe fn wr<T: Copy>(addr: usize, v: T) {
 pub struct State {
     warp_on: bool,
     active_on: bool,
+    invincible_on: bool,
 }
 
 unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let p = player(base)?;
     let active = has_speffect(p, ACTIVE_SPEFFECT)?;
-    if active != st.active_on {
+    if active && !st.active_on {
+        let skill: usize = rd(rd::<usize>(p + 0x1B8)? + 0x148)?;
+        wr::<u8>(skill + 0x20, 0);
+        wr::<f32>(skill + 0x24, 0.0);
+        crate::log("mist raven: skill charge spent");
+    }
+    st.active_on = active;
+    let invincible = active || has_speffect(p, ULT_SPEFFECT)?;
+    if invincible || invincible != st.invincible_on {
         let flags = rd::<u8>(p + 0x1F3)?;
-        wr(p + 0x1F3, if active { flags | 0x10 } else { flags & !0x10 });
-        if active {
-            let skill: usize = rd(rd::<usize>(p + 0x1B8)? + 0x148)?;
-            wr::<u8>(skill + 0x20, 0);
-            wr::<f32>(skill + 0x24, 0.0);
-            crate::log("mist raven: skill charge spent");
-        }
-        st.active_on = active;
-    } else if active {
-        let flags = rd::<u8>(p + 0x1F3)?;
-        wr(p + 0x1F3, flags | 0x10);
+        wr(p + 0x1F3, if invincible { flags | 0x10 } else { flags & !0x10 });
+        st.invincible_on = invincible;
     }
     let was_on = &mut st.warp_on;
     let on = has_speffect(p, WARP_SPEFFECT)?;
