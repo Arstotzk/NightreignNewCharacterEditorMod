@@ -142,21 +142,29 @@ WallJumpReady_onUpdate = function()
         return
     end
     SetAIActionState()
-    -- Locked on, TurnAngle points at the target; take the stick angle and
-    -- the lock-on turn the way vanilla ExecJump does (env 407, act 2019).
-    local angle = hkbGetVariable("TurnAngle")
-    local turn = 2029
-    if GetVariable("IsLockon") == true then
-        angle = env(407) * 0.01
-        turn = 2019
-    end
-    if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
-        angle = angle - 180
-    end
-    act(turn, angle)
     act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
-    SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
+    if GetVariable("IsLockon") == true then
+        -- Locked on, the engine keeps facing the target, so a turn does nothing.
+        -- Pick the kick direction from MoveAngle like vanilla WallJumpReady does.
+        local a = GetVariable("MoveAngle")
+        if a > -45 and a < 45 then
+            SetVariable("Selector_WallJumpType", 1)
+        elseif a >= 45 and a <= 135 then
+            SetVariable("Selector_WallJumpType", 4)
+        elseif a >= -135 and a <= -45 then
+            SetVariable("Selector_WallJumpType", 3)
+        else
+            SetVariable("Selector_WallJumpType", 2)
+        end
+    else
+        if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
+            act(2029, hkbGetVariable("TurnAngle") - 180)
+        else
+            act(2029, hkbGetVariable("TurnAngle"))
+        end
+        SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
+    end
     ExecEventAllBody("W_WallJumpStart")
 end
 
