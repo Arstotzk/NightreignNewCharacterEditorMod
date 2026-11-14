@@ -948,7 +948,7 @@ namespace NrCore
                 var warp = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 1 };
                 ParamSet.AddOrReplace(param, warp);
 
-                // Marker + 3 (Cuervo 710003): x2 attack power for the skill's strike.
+                // Marker + 3 (Cuervo 710003): x1.6 attack power for the skill's strike.
                 var buff = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 2 };
                 foreach (var f in new[] { "slash", "blow", "thrust", "neutral", "magic", "fire", "thunder", "dark" })
                     ParamSet.Set(buff, f + "DamageCutRate", 1f);
@@ -1012,7 +1012,7 @@ namespace NrCore
         // Calibration knob: dodge window of the passive (Raptor of the Mists: 0.667 s).
         const float PassiveDodgeSeconds = 0.6f;
         // Calibration knobs: character-skill strike (Cuervo Mist Raven) attack power x2 for this long.
-        const float SkillStrikeDamageRate = 2f;
+        const float SkillStrikeDamageRate = 1.6f;
         const float SkillStrikeSeconds = 1.5f;
         // Calibration knob: invincibility of the whole character skill (crouch + warp + strike).
         const float SkillActiveSeconds = 1.6f;

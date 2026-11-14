@@ -10,7 +10,7 @@
 --    Locked on: after CUERVO_RAVEN_CROUCH_FRAMES warp marker SpEffect (feathers
 --    again) + neutral jump. hero_select.dll (src/NrHeroSelectPlugin/src/warp.rs)
 --    sees the marker and moves Cuervo behind and above the target.
--- 3. After CUERVO_RAVEN_ATTACK_FRAMES more: x2 attack power SpEffect, turn to
+-- 3. After CUERVO_RAVEN_ATTACK_FRAMES more: x1.6 attack power SpEffect, turn to
 --    the target, heavy jump attack (Hookclaws anims in a251).
 
 -- Marker + 1/2/3, see HeroBuildPipeline.ApplyPassiveMarker.
