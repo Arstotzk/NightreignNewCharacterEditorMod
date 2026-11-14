@@ -127,6 +127,22 @@
   },
   "params": [
     {
+      "param": "AntiqueStandParam",
+      "id": 11000,
+      "from": 1000,
+      "set": {
+        "_note": "Default chalice (unlockFlag 0) for heroId 11; without one the relic menu crashes. Copy of Wylder's Urn row (goods 9600 name/icon). Colors 0 red, 1 blue, 2 yellow, 3 green: green/green/red, deep the same.",
+        "disableParam_NT": 0,
+        "heroType": 11,
+        "relicSlot1": 3,
+        "relicSlot2": 3,
+        "relicSlot3": 0,
+        "deepRelicSlot1": 3,
+        "deepRelicSlot2": 3,
+        "deepRelicSlot3": 0
+      }
+    },
+    {
       "param": "EquipParamWeapon",
       "id": 6460000,
       "from": 6460000,
