@@ -63,10 +63,10 @@ SPEC = [
          size=200, fill=0.99, disc=True),
     dict(src='5463427859599794727.jpg', tile=0, out='emblem_45009.png', size=286,
          fit='crop', pad=0.0, zoom=0.05, fill=1.0, disc=True),
-    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=1.0, solid=True),
-    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=1.0, solid=True),
+    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=1.0, solid=True, soft=True),
+    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=1.0, solid=True, soft=True),
     dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96, solid=True),
-    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=1.0, solid=True),
+    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=1.0, solid=True, soft=True),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
@@ -358,6 +358,13 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
 
         # vanilla icons are not fully opaque: dark plate ~85 %, bright art ~100 %
         plate_a = np.clip((215.0 + 0.16 * art_rgb.mean(axis=2)) / 255.0, 0.0, 1.0) if soft else 1.0
+        art_rgb = art_rgb.copy()
+        if soft:
+            # vertical vignette: vanilla plates get darker and slightly more transparent
+            # towards the bottom (measured 255 -> ~200 alpha, luma x0.5); the rim is untouched
+            ty = np.clip((yy - (size / 2 - outer)) / (2 * outer), 0.0, 1.0)
+            art_rgb *= (1.0 - 0.26 * ty[..., None] ** 1.3)
+            plate_a = plate_a * (1.0 - 0.15 * ty)
 
         out_rgb = np.zeros((size, size, 3), np.float32)
         out_rgb[:] = (45.0, 80.0, 195.0)
@@ -418,8 +425,6 @@ def main() -> None:
                         help='distance from white that counts as fully opaque (default 70)')
     parser.add_argument('--list', action='store_true', help='only print detected tiles')
     parser.add_argument('--only', help='comma-separated output names to rebuild (skips previews)')
-    parser.add_argument('--soft', action='store_true',
-                        help='vanilla-like plate translucency (writes *_soft.png next to the icon)')
     args = parser.parse_args()
 
     src = Path(args.src)
@@ -495,10 +500,8 @@ def main() -> None:
         image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
                        spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
                        spec.get('disc', False), spec.get('solid', False), raw=rgb,
-                       soft=args.soft and spec.get('solid', False))
+                       soft=spec.get('soft', False))
         target = out / spec['out']
-        if args.soft and spec.get('solid', False):
-            target = target.with_name(target.stem + '_soft.png')
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
         made.append((target.name, image))
