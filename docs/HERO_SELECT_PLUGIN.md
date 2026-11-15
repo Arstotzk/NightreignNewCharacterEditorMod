@@ -82,7 +82,10 @@ The profile uses `savefile = "NR0000_hero_test.sl2"`, so vanilla progress in
 - Expedition (run) not tested.
 - Model, animations and skills are whatever the custom `CharaInitParam` /
   ability weapons point to (currently a Wylder clone).
-- Relic Rites crashes when the current hero is `heroId 11` (2026-11-14):
+- Relic Rites: solved 2026-11-15 by aliasing the heroId of the relic-data
+  methods to a vanilla donor (`relicsFrom` in hero.json, `hero_relics.txt`,
+  see HOOKS_REFERENCE §6.1). History of the crash:
+  Relic Rites crashed when the current hero was `heroId 11` (2026-11-14):
   `_purecall` at `0x26953f8` (abort `0x81d7c3`) from `0x1efb80`, called by
   `AntiqueStatusViewParts` (`0x934f80` -> `0x9c5320` -> `[rax+0x10]`) on an
   empty `CS::MenuViewItem`, i.e. the hero has no equipped chalice. The custom hero's
