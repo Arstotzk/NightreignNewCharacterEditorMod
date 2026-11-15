@@ -3,6 +3,7 @@
 
 # Extracted game data, dumps, screenshots, temp research
 /research/
+/character_art/
 
 # Built mod packages / test packages
 /mod/

@@ -136,6 +136,7 @@
 | innounp | 2.71 | `tools/downloads/innounp2` | распаковка Inno Setup инсталляторов |
 | build-dist.ps1 | Stage 1.5 | `scripts` | собрать все паки в один `dist/`, проверить и добавить UI-оверрайд |
 | build-ui-overrides.ps1 | Stage 1.5 | `scripts` | добавить третий ряд в `02_600` / `02_810` |
+| extract_character_art.py | утилита | `scripts` | выгрузить все картинки ванильных героев в `character_art/` |
 | game-input.ps1 | тест | `scripts` | быстрый ввод клавиш (SendInput + надёжный фокус) |
 | game_state.py | тест | `scripts` | определить экран по скриншоту (title/dialog/mainmenu/hub/charselect) |
 | fast-test.ps1 | тест | `scripts` | запуск → главное меню → выбор персонажа → скриншот без фиксированных 30–45 с |
@@ -526,3 +527,9 @@ WitchyBND 3.0.1.0 корректно распаковывает NR `regulation.b
 - Создан `docs/NEW_CHARACTER_RESEARCH.md`: журнал экспериментов, гипотезы и план глубокого модинга (замена ванильного героя, алиас меню, save edit, DLL-хук me3, EMEVD/event flags).
 - `scripts/game-input.ps1`: добавлены клавиши `1` (смена вида) и `I`.
 - Следующий этап: отдельная сессия по разблокировке выбора героя; ближайший практичный путь — «Wylder-носитель + данные Cuervo».
+
+### 2026-11-15
+- Добавлен `scripts/extract_character_art.py`: выгружает **все картинки ванильных героев** в `character_art/` (по папке на героя, `garb/` + `icons/`, плюс `_heroes_overview.png`, `index.json`, `README.md`).
+- Иллюстрации одежды: по 6 TPF на героя (`MENU_Character_<id>.tpf.dcx`) из `menu/00_solo_h.tpfbhd` (герои 1–8) и `20_solo_dlc01_h.tpfbhd` (DLC 9–10), внутри DDS 1000×1000 BC7 (DXGI 98), DCX_KRAK. ID = `49000 + 100·(heroId−1) + {0,10,20,30,50,60}`.
+- Иконки: атласы `01_common_h` (+`21_common_dlc01_h`) → `SB_MenuIcon_*.dds` DXT5, координаты из `*.sblytbnd.dcx` → `SB_MenuIcon_*.layout`. Спрайты `MENU_MenuIcon_<id>`: портрет 514 (`41000+10·(heroId−1)`), simple-портрет 200 в 4 тинтах (`41600+10·…`), эмблема 286 (`41120+`), эмблема игрока 148/приглушённая (`41130+`/`41140+`), иконки навыка 160 (`41150+`), ульты 210 (`41200+`), пассивки 160 (`41850+`). Четыре набора 41800/41900 — это иконки Nightlord'ов, не героев.
+- Проверено: 10 папок, 60 иллюстраций + 110 иконок, размеры совпадают с оригиналом, DLC-герои берутся из `20_solo_dlc01_h`/`21_common_dlc01_h`. `character_art/` — генерируемое, добавлено в `.gitignore`.
