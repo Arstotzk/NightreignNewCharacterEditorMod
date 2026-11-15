@@ -94,6 +94,7 @@
   "appearance": {
     "bodyFrom": "wylder",
     "scale": 1.0,
+    "selectionBackground": 50000,
     "bodyType": "male",
     "hideHelmet": false,
     "models": {
@@ -410,6 +411,7 @@
   ],
   "assets": {
     "portrait": "assets/portrait.png",
+    "garb": "assets/garb_01.png",
     "portraitSmall": "assets/portrait_small.png",
     "portraitTintBlue": "assets/portrait_small_blue.png",
     "portraitTintGreen": "assets/portrait_small_green.png",

@@ -556,7 +556,20 @@ namespace NrCore
             bool disableSkills = cfg.Skills?.Disable == true;
             string bodyFrom = cfg.Appearance?.BodyFrom;
             double? scale = cfg.Appearance?.Scale;
+            int? selectionBackground = cfg.Appearance?.SelectionBackground;
             bool body = !string.IsNullOrWhiteSpace(bodyFrom) || scale.HasValue;
+
+            if (selectionBackground.HasValue)
+            {
+                ParamSet.Edit(paramsDir, defsDir, "CharaInitParam", param =>
+                {
+                    foreach (var id in new[] { pack.Ids.CharaInitPlayer, pack.Ids.CharaInitMenu })
+                    {
+                        var row = ParamSet.FindRow(param, id);
+                        if (row != null) ParamSet.Set(row, "heroSelectionBackgroundId", selectionBackground.Value);
+                    }
+                });
+            }
 
             if (armor || weapon || disableSkills || body)
             {

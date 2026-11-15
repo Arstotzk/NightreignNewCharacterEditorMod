@@ -63,10 +63,10 @@ SPEC = [
          size=200, fill=0.99, disc=True),
     dict(src='5463427859599794727.jpg', tile=0, out='emblem_45009.png', size=286,
          fit='crop', pad=0.0, zoom=0.05, fill=1.0, disc=True),
-    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=0.96),
-    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=0.96),
-    dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96),
-    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=0.94),
+    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=0.96, solid=True),
+    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=0.96, solid=True),
+    dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96, solid=True),
+    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=0.94, solid=True),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
@@ -193,6 +193,29 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
     return np.clip((radius - dist) / feather + 0.5, 0.0, 1.0)
 
 
+def plate_radius(alpha: np.ndarray, size: int) -> float:
+    """Outer radius of a circular icon (plate + its thin rim), in px."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
+
+    def ring_mean(radius: int) -> float:
+        ring = (dist >= radius - 1.0) & (dist < radius)
+        return float(alpha[ring].mean()) if ring.any() else 0.0
+
+    plate = size / 2 - 0.5
+    for radius in range(size // 2, 0, -1):
+        if ring_mean(radius) >= 0.85:
+            plate = float(radius)
+            break
+    outer = plate
+    for radius in range(int(plate) + 1, size // 2):
+        if ring_mean(radius) >= 0.2:
+            outer = float(radius)
+        else:
+            break
+    return outer
+
+
 def median3(rgb: np.ndarray) -> np.ndarray:
     padded = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode='edge')
     height, width = rgb.shape[:2]
@@ -258,7 +281,7 @@ def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) ->
 
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
            size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
-           disc: bool = False) -> Image.Image:
+           disc: bool = False, solid: bool = False) -> Image.Image:
     """Scale the icon so its box takes `fill` of the canvas and composite it centred."""
     x0, y0, x1, y1 = box
     scale = size * fill / max(x1 - x0, y1 - y0)
@@ -289,6 +312,13 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         # clean coin: opaque inside the circle, hard antialiased edge, no outer haze
         pixels = pixels.astype(np.float32)
         pixels[..., 3:4] = disc_alpha(size, size / 2 - 0.5)[..., None] * 255.0
+        canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
+    elif solid:
+        pixels = np.asarray(canvas).astype(np.float32)
+        radius = plate_radius(pixels[..., 3] / 255.0, size)
+        # no transparent holes inside the ability plate; the glow outside stays
+        pixels[..., 3:4] = np.maximum(pixels[..., 3:4],
+                                      disc_alpha(size, radius, 1.0)[..., None] * 255.0)
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     return canvas
 
@@ -335,6 +365,7 @@ def main() -> None:
     parser.add_argument('--threshold', type=float, default=70.0,
                         help='distance from white that counts as fully opaque (default 70)')
     parser.add_argument('--list', action='store_true', help='only print detected tiles')
+    parser.add_argument('--only', help='comma-separated output names to rebuild (skips previews)')
     args = parser.parse_args()
 
     src = Path(args.src)
@@ -373,8 +404,11 @@ def main() -> None:
         return matches[0] if matches else None
 
     out.mkdir(parents=True, exist_ok=True)
+    only = {s.strip() for s in args.only.split(',')} if args.only else None
     made: list[tuple[str, Image.Image]] = []
     for spec in SPEC:
+        if only is not None and spec['out'] not in only:
+            continue
         sheet = resolve(spec['src'])
         if sheet is None:
             print(f"  ! {spec['src']} not found, skipped")
@@ -406,13 +440,14 @@ def main() -> None:
         rgba = np.dstack([unpremultiply(rgb, alpha), alpha * 255]).astype(np.uint8)
         image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
                        spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
-                       spec.get('disc', False))
+                       spec.get('disc', False), spec.get('solid', False))
         target = out / spec['out']
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
         made.append((spec['out'], image))
         print(f"  {sheet}[{tile}] -> {spec['out']} {image.width}x{image.height}")
-    preview(made, out)
+    if only is None:
+        preview(made, out)
     print(f'done -> {out}')
 
 

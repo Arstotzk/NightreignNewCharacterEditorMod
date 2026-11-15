@@ -336,6 +336,12 @@ namespace NrCore
         public HeroArmor Armor { get; set; }
         /// <summary>Vanilla hero whose portraits/icons are reused (name or id 1..10).</summary>
         public string IconHero { get; set; }
+
+        /// <summary>
+        /// CharaInitParam.heroSelectionBackgroundId: art shown on the right of the hero
+        /// select screen (MENU_Character_&lt;id&gt;.tpf.dcx). Null keeps the clone's art.
+        /// </summary>
+        public int? SelectionBackground { get; set; }
     }
 
     public sealed class HeroArmor

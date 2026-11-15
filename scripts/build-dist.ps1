@@ -79,6 +79,9 @@ try {
 
     & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report (Join-Path $root 'build\report.json') --out $Out
     if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
+
+    & python (Join-Path $PSScriptRoot 'build_hero_garb.py') --report (Join-Path $root 'build\report.json') --out $Out
+    if ($LASTEXITCODE -ne 0) { throw "hero select art failed with exit code $LASTEXITCODE" }
   }
 
   if (-not $NoHks) {
