@@ -438,6 +438,8 @@ namespace NrCore
         public string Emblem { get; set; }
         /// <summary>Small HUD crest (vanilla smallHudIconId: glyph, no plate).</summary>
         public string Hud { get; set; }
+        /// <summary>Dimmed HUD crest the game also asks for at smallHudIconId + 10.</summary>
+        public string HudDim { get; set; }
         public string IconPassive { get; set; }
         public string IconSkill { get; set; }
         public string IconUltimate { get; set; }
@@ -451,6 +453,7 @@ namespace NrCore
             yield return ("portraitTintRed", PortraitTintRed);
             yield return ("emblem", Emblem);
             yield return ("hud", Hud);
+            yield return ("hudDim", HudDim);
             yield return ("iconPassive", IconPassive);
             yield return ("iconSkill", IconSkill);
             yield return ("iconUltimate", IconUltimate);

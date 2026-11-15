@@ -418,6 +418,7 @@
     "portraitTintRed": "assets/portrait_small_red.png",
     "emblem": "assets/emblem.png",
     "hud": "assets/hud.png",
+    "hudDim": "assets/hud_dim.png",
     "iconPassive": "assets/icon_passive.png",
     "iconSkill": "assets/icon_skill.png",
     "iconUltimate": "assets/icon_ultimate.png"

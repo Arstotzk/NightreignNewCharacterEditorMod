@@ -195,7 +195,7 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
 
 def icon_frame(size: int) -> tuple[float, float, float]:
     """Vanilla-like frame of a round skill icon: (outer radius, rim width, glow width)."""
-    outer = size * 0.45   # vanilla: dark plate ends at 72/80, rim 2 px, then the blue glow
+    outer = size * 0.465  # vanilla: dark plate to 72.5/80, rim 2 px (ends at ~74.5/80)
     rim = 2.0             # vanilla keeps this rim 2 px at both 160 and 210
     glow = max(3.0, size * 0.031)   # ~5 px at 160
     return outer, rim, glow

@@ -33,8 +33,13 @@ namespace NrCore
             IconPassive = 7,
             IconHud = 8,
             IconEmblem = 9;
+        // The game also uses the dimmed HUD crest at smallHudIconId + 10
+        // (vanilla: 41130 light -> 41140 dim), e.g. for hero tabs in the relic screen.
+        public const int IconHudDim = 18;
         public const int IconTintCount = 4;
-        public int IconBase => 45000 + 10 * (Slot - FirstCustomSlot);
+        // 20 ids per hero: 0..9 for the main sprites, 10..19 for variants like the dim crest
+        // (slot 12 starts at 45020, so the dim crest at +18 never collides).
+        public int IconBase => 45000 + 20 * (Slot - FirstCustomSlot);
         public int IconId(int kind) => IconBase + kind;
 
         // Passive marker. Vanilla hero SpEffects live in 700000 + 1000 * (heroId - 1)

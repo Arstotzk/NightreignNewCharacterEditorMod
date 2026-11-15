@@ -38,6 +38,7 @@ SPRITES = [
     (7, ('iconPassive',), 160),                                # passiveAbilityIconId
     (8, ('hud', 'portrait'), 148),                             # smallHudIconId
     (9, ('emblem',), 286),                                     # hero emblem (HeroParam has no field yet)
+    (18, ('hudDim', 'hud', 'portrait'), 148),                  # smallHudIconId + 10 (dim crest)
 ]
 
 
