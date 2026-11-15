@@ -63,10 +63,10 @@ SPEC = [
          size=200, fill=0.99, disc=True),
     dict(src='5463427859599794727.jpg', tile=0, out='emblem_45009.png', size=286,
          fit='crop', pad=0.0, zoom=0.05, fill=1.0, disc=True),
-    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=0.96, solid=True),
-    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=0.96, solid=True),
+    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=1.0, solid=True),
+    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=1.0, solid=True),
     dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96, solid=True),
-    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=0.94, solid=True),
+    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=1.0, solid=True),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
@@ -193,6 +193,14 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
     return np.clip((radius - dist) / feather + 0.5, 0.0, 1.0)
 
 
+def icon_frame(size: int) -> tuple[float, float, float]:
+    """Vanilla-like frame of a round skill icon: (plate radius, rim width, glow width)."""
+    plate = size * 0.45          # vanilla: plate edge at 72/80 of the half-size
+    rim = max(1.5, size * 0.0125)   # ~2 px at 160, ~2.6 px at 210
+    glow = max(3.0, size * 0.031)   # ~5 px at 160
+    return plate, rim, glow
+
+
 def plate_radii(alpha: np.ndarray, size: int) -> tuple[float, float]:
     """(solid plate radius, outer rim radius) of a circular icon, in px."""
     yy, xx = np.mgrid[0:size, 0:size]
@@ -314,23 +322,35 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         pixels[..., 3:4] = disc_alpha(size, size / 2 - 0.5)[..., None] * 255.0
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     elif solid:
-        pixels = np.asarray(canvas).astype(np.float32)
-        alpha = pixels[..., 3] / 255.0
-        plate, outer = plate_radii(alpha, size)
+        pixels = bleed_color(np.asarray(canvas))
+        pixels = pixels.astype(np.float32)
         yy, xx = np.mgrid[0:size, 0:size]
         dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
+        plate, rim, glow = icon_frame(size)
+        rim_end = plate + rim
 
-        # the thin rim is the noisiest part (light pixels + JPEG + un-premultiply):
-        # repaint the annulus with one flat colour sampled from the rim itself
-        ring = (dist >= plate) & (dist <= outer) & (alpha > 0.5)
-        colour = pixels[ring][:, :3].mean(axis=0) if ring.any() else np.array([200, 200, 200], np.float32)
-        annulus = (dist >= plate - 0.5) & (dist <= outer)
-        pixels[annulus, :3] = colour
+        # layers, bottom to top: blue halo -> art (opaque plate) -> thin light rim
+        t = np.clip((dist - rim_end) / glow, 0.0, 1.0)
+        glow_a = np.clip(60.0 * (1.0 - t) ** 1.2, 0.0, 60.0) / 255.0
 
-        # no transparent holes inside the ability plate; the glow outside stays
-        pixels[..., 3:4] = np.maximum(pixels[..., 3:4],
-                                      disc_alpha(size, outer, 1.2)[..., None] * 255.0)
-        canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
+        art_cov = np.clip((plate - dist) / 0.7 + 0.5, 0.0, 1.0)
+        rim_cov = (np.clip((dist - (plate - 0.7)) / 0.7, 0.0, 1.0) *
+                   np.clip((rim_end + 0.7 - dist) / 0.7, 0.0, 1.0))
+
+        out_rgb = np.zeros((size, size, 3), np.float32)
+        out_rgb[:] = (45.0, 80.0, 195.0)
+        out_a = glow_a.copy()
+
+        for layer_rgb, layer_a in (
+            # the plate is solid: use its colour at full coverage, no see-through art
+            (pixels[..., :3], art_cov),
+            (np.broadcast_to(np.array([232.0, 236.0, 246.0], np.float32), (size, size, 3)), rim_cov),
+        ):
+            out_rgb = layer_rgb * layer_a[..., None] + out_rgb * (1.0 - layer_a[..., None])
+            out_a = layer_a + out_a * (1.0 - layer_a)
+
+        pixels = np.dstack([out_rgb, out_a * 255.0])
+        canvas = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGBA')
     return canvas
 
 
