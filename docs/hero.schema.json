@@ -96,6 +96,7 @@
       "type": "object",
       "properties": {
         "scale": { "type": "number", "minimum": 0.5, "maximum": 2.0 },
+        "selectionBackground": { "type": "integer", "minimum": 1 },
         "bodyType": { "type": "string", "enum": ["male", "female"] },
         "hideHelmet": { "type": "boolean" },
         "source": {
@@ -139,6 +140,7 @@
       "type": "object",
       "properties": {
         "portrait": { "type": "string" },
+        "garb": { "type": "string" },
         "portraitSmall": { "type": "string" },
         "portraitTintBlue": { "type": "string" },
         "portraitTintGreen": { "type": "string" },

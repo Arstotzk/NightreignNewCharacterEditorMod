@@ -239,13 +239,22 @@ vanilla table, the budget, and the grade mapping (`S` is best, `D` is worst).
 "appearance": {
   "scale": 1.0,
   "armor": { "head": 5000000, "body": 5000100, "arms": 5000200, "legs": 5000300 },
-  "iconHero": "guardian"
+  "iconHero": "guardian",
+  "selectionBackground": 50000
 }
 ```
 
 `appearance.armor` is written to both `CharaInitParam` rows (player + menu).
 `appearance.iconHero` copies the vanilla hero's portraits and skill/passive
 icons to your hero's `HeroParam` (name or id 1..10). Use `-1` for empty armor.
+
+`appearance.selectionBackground` sets `CharaInitParam.heroSelectionBackgroundId`
+— the art on the right of the character select screen. The game loads
+`menu/MENU_Character_<id>.tpf.dcx`; `scripts/build_hero_garb.py` builds that TPF
+from `assets.garb` and adds it (plus ids +10/+20/+30/+50/+60 for the six
+"change garb" slots) to the DLC menu archive `menu/20_solo_dlc01_{h,l}` inside
+the package. Custom slots use `49000 + 100 * (slot - 11)`, i.e. `50000` for slot
+11. Without this field the clone's art stays.
 
 ### `skills`
 
@@ -285,6 +294,7 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 ```json
 "assets": {
   "portrait": "assets/portrait.png",
+  "garb": "assets/garb_01.png",
   "portraitSmall": "assets/portrait_small.png",
   "portraitTintBlue": "assets/portrait_small_blue.png",
   "portraitTintGreen": "assets/portrait_small_green.png",
@@ -298,7 +308,9 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 ```
 
 PNG files, any size (they are resized). `portrait` is the grid/codex portrait
-(514 px). `portraitSmall` is the round "coin" portrait (200 px) and also feeds
+(514 px). `garb` is the big art shown on the hero select screen (1000 px) —
+see `appearance.selectionBackground`. `portraitSmall` is the round "coin"
+portrait (200 px) and also feeds
 the three co-op tint variants at `simplePortraitId + 1..3`; `portraitTint*` set
 them explicitly (they fall back to `portraitSmall`). `hud` is the small HUD
 crest (148 px, glyph without plate) and `emblem` the large round emblem
