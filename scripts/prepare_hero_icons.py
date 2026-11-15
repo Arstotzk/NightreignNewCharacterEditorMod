@@ -69,9 +69,11 @@ SPEC = [
     dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=1.0, solid=True, soft=True),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.97, 1.00, 1.23),
-         tint_gradient=(0.92, 0.97, 1.05), alpha_scale=0.77),
+         tint_gradient=(0.92, 0.97, 1.05), alpha_scale=0.77,
+         style=dict(sharpen=3.0, contrast=2.4, gamma=0.6, white=0.40, glow=0.90)),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
-         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.39, 0.42, 0.51), alpha_scale=0.52),
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.45, 0.48, 0.58), alpha_scale=0.85,
+         style=dict(sharpen=2.0, contrast=1.4, gamma=1.0, shadow=0.65)),
 ]
 
 SPLIT_THRESHOLD = 0.25   # tile detection only; does not affect the final alpha
@@ -286,6 +288,48 @@ def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) ->
     out = pixels.copy()
     out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     return out
+
+
+def style_glyph(image: Image.Image, sharpen: float = 0.0, contrast: float = 1.0,
+                gamma: float = 1.0, white: float = 0.0, glow: float = 0.0,
+                glow_color=(200, 220, 255), blur: float = 0.035,
+                sharpen_radius: float = 0.012, darken: float = 1.0,
+                shadow: float = 0.0) -> Image.Image:
+    """Vanilla glyph look: crisper line work, brighter core and a soft halo.
+
+    `shadow` adds a black halo instead of the glow (the unselected/disabled state).
+    """
+    from PIL import ImageFilter
+
+    px = np.asarray(image).astype(np.float32)
+    visible = px[..., 3] > 20
+    if sharpen:
+        soft = np.asarray(Image.fromarray(px[..., :3].astype(np.uint8), 'RGB')
+                          .filter(ImageFilter.GaussianBlur(max(1.0, image.width * sharpen_radius)))
+                          ).astype(np.float32)
+        px[..., :3] = np.clip(px[..., :3] + (px[..., :3] - soft) * sharpen, 0, 255)
+    if contrast != 1.0 and visible.any():
+        mean = px[visible][:, :3].mean()
+        px[..., :3] = np.clip((px[..., :3] - mean) * contrast + mean, 0, 255)
+    if gamma != 1.0:
+        px[..., :3] = np.clip(255.0 * (px[..., :3] / 255.0) ** gamma, 0, 255)
+    if white > 0:
+        px[..., :3] = np.clip(px[..., :3] * (1 - white) + 255.0 * white, 0, 255)
+    if darken != 1.0:
+        px[..., :3] = np.clip(px[..., :3] * darken, 0, 255)
+
+    if glow > 0 or shadow > 0:
+        alpha = Image.fromarray(px[..., 3].astype(np.uint8), 'L').filter(
+            ImageFilter.GaussianBlur(max(1.2, image.width * blur)))
+        halo = np.asarray(alpha).astype(np.float32) / 255.0
+        base = np.zeros_like(px)
+        base[..., :3] = glow_color if glow > 0 else 0.0
+        base[..., 3] = halo * 255.0 * (glow if glow > 0 else shadow)
+        g = px[..., 3:4] / 255.0
+        rgb = px[..., :3] * g + base[..., :3] * (1 - g)
+        al = g[..., 0] + base[..., 3] / 255.0 * (1 - g[..., 0])
+        px = np.dstack([rgb, al[..., None] * 255])
+    return Image.fromarray(np.clip(px, 0, 255).astype(np.uint8), 'RGBA')
 
 
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
@@ -516,6 +560,8 @@ def main() -> None:
                        alpha_scale=spec.get('alpha_scale', 1.0))
         target = out / spec['out']
         target.parent.mkdir(parents=True, exist_ok=True)
+        if spec.get('style'):
+            image = style_glyph(image, **spec['style'])
         save_png(image, target)
         made.append((target.name, image))
         print(f"  {sheet}[{tile}] -> {target.name} {image.width}x{image.height}")
