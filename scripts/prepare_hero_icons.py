@@ -289,8 +289,13 @@ def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) ->
 
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
            size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
-           disc: bool = False, solid: bool = False) -> Image.Image:
-    """Scale the icon so its box takes `fill` of the canvas and composite it centred."""
+           disc: bool = False, solid: bool = False, raw: np.ndarray | None = None) -> Image.Image:
+    """Scale the icon so its box takes `fill` of the canvas and composite it centred.
+
+    `raw` is the untouched sheet colour (RGB). Solid ability plates use it directly:
+    un-premultiplying white highlights against the white page only corrupts them
+    (they are opaque art, not background).
+    """
     x0, y0, x1, y1 = box
     scale = size * fill / max(x1 - x0, y1 - y0)
     cx0, cy0, cx1, cy1 = crop_box
@@ -302,8 +307,9 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
     if brightness != 1.0:
         sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * brightness, 0, 255).astype(np.uint8)
 
-    crop = resize_premultiplied(sub, max(1, round(sub.shape[1] * scale)),
-                                max(1, round(sub.shape[0] * scale)))
+    width = max(1, round(sub.shape[1] * scale))
+    height = max(1, round(sub.shape[0] * scale))
+    crop = resize_premultiplied(sub, width, height)
 
     # box centre relative to the crop, then to the output canvas
     bx = (x0 + x1) / 2 - cx0
@@ -322,12 +328,24 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         pixels[..., 3:4] = disc_alpha(size, size / 2 - 0.5)[..., None] * 255.0
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     elif solid:
-        pixels = bleed_color(np.asarray(canvas))
-        pixels = pixels.astype(np.float32)
         yy, xx = np.mgrid[0:size, 0:size]
         dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
         outer, rim, glow = icon_frame(size)
         plate = outer - rim
+
+        # the plate is opaque art: take the sheet colour as is (white highlights!) and
+        # only fall back to the un-premultiplied canvas outside the plate
+        if raw is not None:
+            raw_crop = Image.fromarray(raw[cy0:cy1, cx0:cx1].astype(np.uint8), 'RGB')
+            if brightness != 1.0:
+                arr = np.clip(np.asarray(raw_crop, np.float32) * brightness, 0, 255).astype(np.uint8)
+                raw_crop = Image.fromarray(arr, 'RGB')
+            raw_crop = raw_crop.resize((width, height), Image.BOX)
+            art = Image.new('RGB', (size, size), (0, 0, 0))
+            art.paste(raw_crop, (left, top))
+            art_rgb = np.asarray(art, np.float32)
+        else:
+            art_rgb = bleed_color(np.asarray(canvas))[..., :3].astype(np.float32)
 
         # layers, bottom to top: blue halo -> art (opaque plate) -> hairline light rim
         t = np.clip((dist - outer) / glow, 0.0, 1.0)
@@ -342,8 +360,7 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         out_a = glow_a.copy()
 
         for layer_rgb, layer_a in (
-            # the plate is solid: use its colour at full coverage, no see-through art
-            (pixels[..., :3], art_cov),
+            (art_rgb, art_cov),
             (np.broadcast_to(np.array([232.0, 236.0, 246.0], np.float32), (size, size, 3)), rim_cov),
         ):
             out_rgb = layer_rgb * layer_a[..., None] + out_rgb * (1.0 - layer_a[..., None])
@@ -471,7 +488,7 @@ def main() -> None:
         rgba = np.dstack([unpremultiply(rgb, alpha), alpha * 255]).astype(np.uint8)
         image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
                        spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
-                       spec.get('disc', False), spec.get('solid', False))
+                       spec.get('disc', False), spec.get('solid', False), raw=rgb)
         target = out / spec['out']
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
