@@ -17,6 +17,7 @@ use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
+mod relics;
 mod warp;
 
 use retour::GenericDetour;
@@ -79,6 +80,7 @@ unsafe fn install() -> Result<(), String> {
         .map_err(|e| format!("detour init: {e:?}"))?;
     detour.enable().map_err(|e| format!("detour enable: {e:?}"))?;
     let _ = FIND_DETOUR.set(detour);
+    relics::install(base);
     warp::spawn(base);
     Ok(())
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,6 +20,12 @@ namespace NrCore
         /// workaround: the game selects a vanilla hero, but all of its data is replaced.
         /// </summary>
         public string ReplaceHero { get; set; }
+
+        /// <summary>
+        /// Optional vanilla hero name or id (1..10) whose chalices and relics this hero
+        /// shares in Relic Rites (the plugin aliases the heroId). Defaults to cloneFrom.
+        /// </summary>
+        public string RelicsFrom { get; set; }
 
         public Dictionary<string, HeroLocale> Locales { get; set; } = new Dictionary<string, HeroLocale>();
         public HeroStats Stats { get; set; }
@@ -97,6 +103,12 @@ namespace NrCore
             {
                 try { HeroCatalog.ResolveVanillaId(CloneFrom); }
                 catch (Exception ex) { errors.Add(ex.Message); }
+            }
+
+            if (!string.IsNullOrWhiteSpace(RelicsFrom))
+            {
+                try { HeroCatalog.ResolveVanillaId(RelicsFrom); }
+                catch (Exception ex) { errors.Add("relicsFrom: " + ex.Message); }
             }
 
             if (!string.IsNullOrWhiteSpace(ReplaceHero))

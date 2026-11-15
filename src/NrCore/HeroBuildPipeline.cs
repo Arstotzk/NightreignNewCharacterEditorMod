@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -249,6 +249,8 @@ namespace NrCore
                 AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
                 ImportTaeAnimations(packs, options.AnimBase, gameDir, options.DictionaryPath, options.OutDir);
+
+                WriteRelicAliases(packs, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
                 Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
@@ -1361,6 +1363,18 @@ namespace NrCore
                 report.Warnings.Add(
                     $"vanilla regulation SHA-256 {actual} does not match expected {expected.Sha256}; " +
                     "the game may have been updated or the file is not vanilla.");
+        }
+
+        /// <summary>hero_relics.txt for the plugin: "customHeroId=donorHeroId" per custom hero.</summary>
+        static void WriteRelicAliases(List<Pack> packs, string outDir)
+        {
+            var sb = new StringBuilder("# custom heroId = vanilla heroId whose chalices and relics it shares (relicsFrom)\n");
+            foreach (var pack in packs.Where(p => !p.ReplaceHeroId.HasValue).OrderBy(p => p.Ids.Slot))
+            {
+                var donor = HeroCatalog.ResolveVanillaId(pack.Config.RelicsFrom ?? pack.Config.CloneFrom);
+                sb.Append(pack.Ids.Slot).Append('=').Append(donor).Append('\n');
+            }
+            File.WriteAllText(Path.Combine(outDir, "hero_relics.txt"), sb.ToString());
         }
 
         static void GenerateRuntimeFiles(

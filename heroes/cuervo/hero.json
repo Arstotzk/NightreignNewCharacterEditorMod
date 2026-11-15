@@ -3,6 +3,7 @@
   "guid": "f942e376-be20-4538-b32e-26c0e13f6164",
   "internalName": "Cuervo",
   "cloneFrom": "guardian",
+  "relicsFrom": "guardian",
   "locales": {
     "en": {
       "name": "Cuervo",
