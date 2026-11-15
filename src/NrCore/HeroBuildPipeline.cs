@@ -1365,14 +1365,23 @@ namespace NrCore
                     "the game may have been updated or the file is not vanilla.");
         }
 
-        /// <summary>hero_relics.txt for the plugin: "customHeroId=donorHeroId" per custom hero.</summary>
+        /// <summary>
+        /// hero_relics.txt for the plugin: "customHeroId=donorHeroId" per custom hero, and
+        /// "chalice id=customHeroId" for each AntiqueStandParam row a pack adds (the hero's own
+        /// chalices: shown only to that hero, hidden from the donor).
+        /// </summary>
         static void WriteRelicAliases(List<Pack> packs, string outDir)
         {
-            var sb = new StringBuilder("# custom heroId = vanilla heroId whose chalices and relics it shares (relicsFrom)\n");
+            var sb = new StringBuilder("# custom heroId = vanilla heroId whose relic data it uses (relicsFrom)\n");
             foreach (var pack in packs.Where(p => !p.ReplaceHeroId.HasValue).OrderBy(p => p.Ids.Slot))
             {
                 var donor = HeroCatalog.ResolveVanillaId(pack.Config.RelicsFrom ?? pack.Config.CloneFrom);
                 sb.Append(pack.Ids.Slot).Append('=').Append(donor).Append('\n');
+                foreach (var row in pack.Config.Params ?? new List<HeroParamRow>())
+                {
+                    if (string.Equals(row.Param, "AntiqueStandParam", StringComparison.OrdinalIgnoreCase))
+                        sb.Append("chalice ").Append(row.Id).Append('=').Append(pack.Ids.Slot).Append('\n');
+                }
             }
             File.WriteAllText(Path.Combine(outDir, "hero_relics.txt"), sb.ToString());
         }
