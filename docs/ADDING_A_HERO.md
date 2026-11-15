@@ -285,19 +285,42 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 ```json
 "assets": {
   "portrait": "assets/portrait.png",
+  "portraitSmall": "assets/portrait_small.png",
+  "portraitTintBlue": "assets/portrait_small_blue.png",
+  "portraitTintGreen": "assets/portrait_small_green.png",
+  "portraitTintRed": "assets/portrait_small_red.png",
+  "emblem": "assets/emblem.png",
+  "hud": "assets/hud.png",
   "iconPassive": "assets/icon_passive.png",
   "iconSkill": "assets/icon_skill.png",
   "iconUltimate": "assets/icon_ultimate.png"
 }
 ```
 
-PNG files, any size (they are resized). `portrait` becomes the grid portrait,
-the small portrait and the HUD icon; the other three are the ability icons.
+PNG files, any size (they are resized). `portrait` is the grid/codex portrait
+(514 px). `portraitSmall` is the round "coin" portrait (200 px) and also feeds
+the three co-op tint variants at `simplePortraitId + 1..3`; `portraitTint*` set
+them explicitly (they fall back to `portraitSmall`). `hud` is the small HUD
+crest (148 px, glyph without plate) and `emblem` the large round emblem
+(286 px, no border). The last three are the ability icons.
+
 `scripts/build-dist.ps1` packs them into one DXT5 atlas and adds it to copies of
-`menu/01_common_{h,l}.tpf.dcx` and `.sblytbnd.dcx` (sprites
-`MENU_MenuIcon_<id>`, ids `45000 + 10 * (slot - 11) + 0..5`). Missing files
-keep the `cloneFrom` (or `iconHero`) icons. Needs Python with Pillow and
-WitchyBND in `tools/`.
+`menu/01_common_{h,l}.tpf.dcx` and `.sblytbnd.dcx` (sprites `MENU_MenuIcon_<id>`,
+ids `45000 + 10 * (slot - 11) + kind`). Missing files keep the `cloneFrom`
+(or `iconHero`) icons. Needs Python with Pillow and WitchyBND in `tools/`.
+
+Custom icon ids follow the vanilla block layout, so the small portrait owns
+four consecutive ids (the game asks `simplePortraitId + tint`):
+
+| kind | id offset | size | vanilla field |
+|---|---|---|---|
+| portrait | 0 | 514 | `properPortraitId` |
+| small portrait (+ tints) | 1..4 | 200 | `simplePortraitId` |
+| skill | 5 | 160 | `characterSkillIconId` |
+| ultimate | 6 | 210 | `ultimateArtIconId` |
+| passive | 7 | 160 | `passiveAbilityIconId` |
+| hud crest | 8 | 148 | `smallHudIconId` |
+| emblem | 9 | 286 | — (not referenced yet) |
 
 ---
 

@@ -139,6 +139,12 @@
       "type": "object",
       "properties": {
         "portrait": { "type": "string" },
+        "portraitSmall": { "type": "string" },
+        "portraitTintBlue": { "type": "string" },
+        "portraitTintGreen": { "type": "string" },
+        "portraitTintRed": { "type": "string" },
+        "emblem": { "type": "string" },
+        "hud": { "type": "string" },
         "iconPassive": { "type": "string" },
         "iconSkill": { "type": "string" },
         "iconUltimate": { "type": "string" }
