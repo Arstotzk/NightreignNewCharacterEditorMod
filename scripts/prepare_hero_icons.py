@@ -68,9 +68,10 @@ SPEC = [
     dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96, solid=True),
     dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=1.0, solid=True, soft=True),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
-         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.97, 1.00, 1.23),
+         tint_gradient=(0.92, 0.97, 1.05), alpha_scale=0.77),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
-         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=0.78),
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.39, 0.42, 0.51), alpha_scale=0.52),
 ]
 
 SPLIT_THRESHOLD = 0.25   # tile detection only; does not affect the final alpha
@@ -290,7 +291,7 @@ def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) ->
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
            size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
            disc: bool = False, solid: bool = False, raw: np.ndarray | None = None,
-           soft: bool = False) -> Image.Image:
+           soft: bool = False, tint=None, tint_gradient=None, alpha_scale: float = 1.0) -> Image.Image:
     """Scale the icon so its box takes `fill` of the canvas and composite it centred.
 
     `raw` is the untouched sheet colour (RGB). Solid ability plates use it directly:
@@ -307,6 +308,16 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         sub[..., 3] = (soft * 255).astype(np.uint8)
     if brightness != 1.0:
         sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * brightness, 0, 255).astype(np.uint8)
+    if tint is not None:
+        sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * np.array(tint, np.float32), 0, 255).astype(np.uint8)
+    if tint_gradient is not None:
+        # extra multiplier that grows towards the bottom (vanilla glyphs get bluer at the bottom)
+        height = sub.shape[0]
+        ty = np.linspace(0.0, 1.0, height, endpoint=False)[:, None, None]
+        factor = 1.0 + (np.array(tint_gradient, np.float32) - 1.0) * ty
+        sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * factor, 0, 255).astype(np.uint8)
+    if alpha_scale != 1.0:
+        sub[..., 3] = np.clip(sub[..., 3].astype(np.float32) * alpha_scale, 0, 255).astype(np.uint8)
 
     width = max(1, round(sub.shape[1] * scale))
     height = max(1, round(sub.shape[0] * scale))
@@ -500,7 +511,9 @@ def main() -> None:
         image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
                        spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
                        spec.get('disc', False), spec.get('solid', False), raw=rgb,
-                       soft=spec.get('soft', False))
+                       soft=spec.get('soft', False), tint=spec.get('tint'),
+                       tint_gradient=spec.get('tint_gradient'),
+                       alpha_scale=spec.get('alpha_scale', 1.0))
         target = out / spec['out']
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
