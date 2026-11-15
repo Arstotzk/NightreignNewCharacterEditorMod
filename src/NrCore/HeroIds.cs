@@ -22,10 +22,18 @@ namespace NrCore
         public int TextBase => 900000 + Slot * 100;
 
         // Menu icons (sprite MENU_MenuIcon_<id> in 01_common atlases). Vanilla uses
-        // 31xxx and 40000..42999; custom slots get 10 ids each from 45000.
+        // 31xxx and 40000..42999; custom slots get 10 ids each from 45000, laid out
+        // like the vanilla blocks: the small portrait owns 4 consecutive ids
+        // (silver/blue/green/red - the game asks simplePortraitId + tint).
         // ponytail: 45000 + 10 * (slot - 11) stays below 50000 up to slot 510.
-        public const int IconPortrait = 0, IconPortraitSmall = 1, IconSkill = 2,
-            IconUltimate = 3, IconPassive = 4, IconHud = 5;
+        public const int IconPortrait = 0,
+            IconPortraitSmall = 1,          // + 0..3 tint variants
+            IconSkill = 5,
+            IconUltimate = 6,
+            IconPassive = 7,
+            IconHud = 8,
+            IconEmblem = 9;
+        public const int IconTintCount = 4;
         public int IconBase => 45000 + 10 * (Slot - FirstCustomSlot);
         public int IconId(int kind) => IconBase + kind;
 

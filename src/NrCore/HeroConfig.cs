@@ -422,6 +422,16 @@ namespace NrCore
     public sealed class HeroAssets
     {
         public string Portrait { get; set; }
+        /// <summary>Small portrait: round "coin" shown in lists (vanilla simplePortraitId).</summary>
+        public string PortraitSmall { get; set; }
+        /// <summary>Co-op tint variants of the small portrait (silver is PortraitSmall itself).</summary>
+        public string PortraitTintBlue { get; set; }
+        public string PortraitTintGreen { get; set; }
+        public string PortraitTintRed { get; set; }
+        /// <summary>Hero emblem (large round plate, no border). Not referenced by HeroParam yet.</summary>
+        public string Emblem { get; set; }
+        /// <summary>Small HUD crest (vanilla smallHudIconId: glyph, no plate).</summary>
+        public string Hud { get; set; }
         public string IconPassive { get; set; }
         public string IconSkill { get; set; }
         public string IconUltimate { get; set; }
@@ -429,6 +439,12 @@ namespace NrCore
         public IEnumerable<(string Name, string Path)> Values()
         {
             yield return ("portrait", Portrait);
+            yield return ("portraitSmall", PortraitSmall);
+            yield return ("portraitTintBlue", PortraitTintBlue);
+            yield return ("portraitTintGreen", PortraitTintGreen);
+            yield return ("portraitTintRed", PortraitTintRed);
+            yield return ("emblem", Emblem);
+            yield return ("hud", Hud);
             yield return ("iconPassive", IconPassive);
             yield return ("iconSkill", IconSkill);
             yield return ("iconUltimate", IconUltimate);

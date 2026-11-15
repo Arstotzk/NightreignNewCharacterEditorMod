@@ -26,14 +26,18 @@ ARCHIVE_TOOL = ROOT / 'src' / 'NrArchiveTool' / 'bin' / 'Release' / 'net10.0' / 
 ATLAS = 'SB_MenuIcon_Mod_0'
 TPF_FORMAT_DXT5 = 5
 
-# (kind offset from NrCore.HeroIds, asset key in hero.json, sprite size in px)
+# (kind offset from NrCore.HeroIds, asset keys to try in order, sprite size in px)
 SPRITES = [
-    (0, 'portrait', 514),      # properPortraitId
-    (1, 'portrait', 200),      # simplePortraitId
-    (5, 'portrait', 148),      # smallHudIconId
-    (2, 'iconSkill', 160),     # characterSkillIconId
-    (3, 'iconUltimate', 210),  # ultimateArtIconId
-    (4, 'iconPassive', 160),   # passiveAbilityIconId
+    (0, ('portrait',), 514),                                   # properPortraitId
+    (1, ('portraitSmall', 'portrait'), 200),                   # simplePortraitId (silver)
+    (2, ('portraitTintBlue', 'portraitSmall', 'portrait'), 200),   # +1 tint
+    (3, ('portraitTintGreen', 'portraitSmall', 'portrait'), 200),  # +2 tint
+    (4, ('portraitTintRed', 'portraitSmall', 'portrait'), 200),    # +3 tint
+    (5, ('iconSkill',), 160),                                  # characterSkillIconId
+    (6, ('iconUltimate',), 210),                               # ultimateArtIconId
+    (7, ('iconPassive',), 160),                                # passiveAbilityIconId
+    (8, ('hud', 'portrait'), 148),                             # smallHudIconId
+    (9, ('emblem',), 286),                                     # hero emblem (HeroParam has no field yet)
 ]
 
 
@@ -45,9 +49,10 @@ def collect(report):
             continue
         cfg_path = Path(hero['Config'])
         assets = {k.lower(): v for k, v in (json.loads(cfg_path.read_text(encoding='utf-8')).get('assets') or {}).items()}
-        for kind, key, size in SPRITES:
-            rel = assets.get(key.lower())
-            if rel and (cfg_path.parent / rel).is_file():
+        for kind, keys, size in SPRITES:
+            rel = next((assets[k.lower()] for k in keys
+                        if assets.get(k.lower()) and (cfg_path.parent / assets[k.lower()]).is_file()), None)
+            if rel:
                 img = Image.open(cfg_path.parent / rel).convert('RGBA').resize((size, size), Image.LANCZOS)
                 sprites.append((base + kind, img))
     return sprites

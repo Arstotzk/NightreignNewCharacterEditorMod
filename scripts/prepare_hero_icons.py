@@ -32,8 +32,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SRC = ROOT / 'character_art' / '11_cuervo' / 'icons'
 
-# heroId 11 -> icon base 45000 (HeroIds.IconBase); 0..5 = portrait, small portrait,
-# skill, ultimate, passive, hud - the same allocation build_hero_icons.py packs.
+# heroId 11 -> icon base 45000 (HeroIds.IconBase); kind ids: 0 portrait, 1..4 small
+# portrait + 3 tints, 5 skill, 6 ultimate, 7 passive, 8 hud, 9 emblem - the same
+# allocation build_hero_icons.py packs.
 #
 #   src        source sheet (glob relative to --src)
 #   tile       tile index on the sheet, row-major
@@ -60,13 +61,13 @@ SPEC = [
          size=200, fill=0.99, disc=True),
     dict(src='5463427859599794727.jpg', tile=2, out='portrait_simple_tint_red.png',
          size=200, fill=0.99, disc=True),
-    dict(src='5463427859599794727.jpg', tile=0, out='emblem.png', size=286,
+    dict(src='5463427859599794727.jpg', tile=0, out='emblem_45009.png', size=286,
          fit='crop', pad=0.0, zoom=0.05, fill=1.0, disc=True),
-    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45002.png', size=160, fill=0.96),
-    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45003.png', size=210, fill=0.96),
+    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45005.png', size=160, fill=0.96),
+    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45006.png', size=210, fill=0.96),
     dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96),
-    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45004.png', size=160, fill=0.94),
-    dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45005.png', size=148,
+    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45007.png', size=160, fill=0.94),
+    dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45008.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
          fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=0.78),

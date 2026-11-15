@@ -410,6 +410,12 @@
   ],
   "assets": {
     "portrait": "assets/portrait.png",
+    "portraitSmall": "assets/portrait_small.png",
+    "portraitTintBlue": "assets/portrait_small_blue.png",
+    "portraitTintGreen": "assets/portrait_small_green.png",
+    "portraitTintRed": "assets/portrait_small_red.png",
+    "emblem": "assets/emblem.png",
+    "hud": "assets/hud.png",
     "iconPassive": "assets/icon_passive.png",
     "iconSkill": "assets/icon_skill.png",
     "iconUltimate": "assets/icon_ultimate.png"
