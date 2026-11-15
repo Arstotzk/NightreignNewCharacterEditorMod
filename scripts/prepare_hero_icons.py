@@ -289,7 +289,8 @@ def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) ->
 
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
            size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
-           disc: bool = False, solid: bool = False, raw: np.ndarray | None = None) -> Image.Image:
+           disc: bool = False, solid: bool = False, raw: np.ndarray | None = None,
+           soft: bool = False) -> Image.Image:
     """Scale the icon so its box takes `fill` of the canvas and composite it centred.
 
     `raw` is the untouched sheet colour (RGB). Solid ability plates use it directly:
@@ -349,18 +350,21 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
 
         # layers, bottom to top: blue halo -> art (opaque plate) -> hairline light rim
         t = np.clip((dist - outer) / glow, 0.0, 1.0)
-        glow_a = np.clip(60.0 * (1.0 - t) ** 1.2, 0.0, 60.0) / 255.0
+        glow_a = np.where(dist > outer, np.clip(60.0 * (1.0 - t) ** 1.2, 0.0, 60.0) / 255.0, 0.0)
 
         art_cov = np.clip((plate - dist) / 0.7 + 0.5, 0.0, 1.0)
         rim_cov = (np.clip((dist - (plate - 0.35)) / 0.7, 0.0, 1.0) *
                    np.clip((outer + 0.35 - dist) / 0.7, 0.0, 1.0))
+
+        # vanilla icons are not fully opaque: dark plate ~85 %, bright art ~100 %
+        plate_a = np.clip((215.0 + 0.16 * art_rgb.mean(axis=2)) / 255.0, 0.0, 1.0) if soft else 1.0
 
         out_rgb = np.zeros((size, size, 3), np.float32)
         out_rgb[:] = (45.0, 80.0, 195.0)
         out_a = glow_a.copy()
 
         for layer_rgb, layer_a in (
-            (art_rgb, art_cov),
+            (art_rgb, art_cov * plate_a),
             (np.broadcast_to(np.array([232.0, 236.0, 246.0], np.float32), (size, size, 3)), rim_cov),
         ):
             out_rgb = layer_rgb * layer_a[..., None] + out_rgb * (1.0 - layer_a[..., None])
@@ -414,6 +418,8 @@ def main() -> None:
                         help='distance from white that counts as fully opaque (default 70)')
     parser.add_argument('--list', action='store_true', help='only print detected tiles')
     parser.add_argument('--only', help='comma-separated output names to rebuild (skips previews)')
+    parser.add_argument('--soft', action='store_true',
+                        help='vanilla-like plate translucency (writes *_soft.png next to the icon)')
     args = parser.parse_args()
 
     src = Path(args.src)
@@ -488,12 +494,15 @@ def main() -> None:
         rgba = np.dstack([unpremultiply(rgb, alpha), alpha * 255]).astype(np.uint8)
         image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
                        spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
-                       spec.get('disc', False), spec.get('solid', False), raw=rgb)
+                       spec.get('disc', False), spec.get('solid', False), raw=rgb,
+                       soft=args.soft and spec.get('solid', False))
         target = out / spec['out']
+        if args.soft and spec.get('solid', False):
+            target = target.with_name(target.stem + '_soft.png')
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
-        made.append((spec['out'], image))
-        print(f"  {sheet}[{tile}] -> {spec['out']} {image.width}x{image.height}")
+        made.append((target.name, image))
+        print(f"  {sheet}[{tile}] -> {target.name} {image.width}x{image.height}")
     if only is None:
         preview(made, out)
     print(f'done -> {out}')
