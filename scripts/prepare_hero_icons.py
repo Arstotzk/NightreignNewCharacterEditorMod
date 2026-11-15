@@ -194,11 +194,11 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
 
 
 def icon_frame(size: int) -> tuple[float, float, float]:
-    """Vanilla-like frame of a round skill icon: (plate radius, rim width, glow width)."""
-    plate = size * 0.45          # vanilla: plate edge at 72/80 of the half-size
-    rim = max(1.5, size * 0.0125)   # ~2 px at 160, ~2.6 px at 210
+    """Vanilla-like frame of a round skill icon: (outer radius, rim width, glow width)."""
+    outer = size * 0.45   # vanilla: dark plate ends at 72/80, rim 2 px, then the blue glow
+    rim = 2.0             # vanilla keeps this rim 2 px at both 160 and 210
     glow = max(3.0, size * 0.031)   # ~5 px at 160
-    return plate, rim, glow
+    return outer, rim, glow
 
 
 def plate_radii(alpha: np.ndarray, size: int) -> tuple[float, float]:
@@ -326,16 +326,16 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         pixels = pixels.astype(np.float32)
         yy, xx = np.mgrid[0:size, 0:size]
         dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
-        plate, rim, glow = icon_frame(size)
-        rim_end = plate + rim
+        outer, rim, glow = icon_frame(size)
+        plate = outer - rim
 
-        # layers, bottom to top: blue halo -> art (opaque plate) -> thin light rim
-        t = np.clip((dist - rim_end) / glow, 0.0, 1.0)
+        # layers, bottom to top: blue halo -> art (opaque plate) -> hairline light rim
+        t = np.clip((dist - outer) / glow, 0.0, 1.0)
         glow_a = np.clip(60.0 * (1.0 - t) ** 1.2, 0.0, 60.0) / 255.0
 
         art_cov = np.clip((plate - dist) / 0.7 + 0.5, 0.0, 1.0)
-        rim_cov = (np.clip((dist - (plate - 0.7)) / 0.7, 0.0, 1.0) *
-                   np.clip((rim_end + 0.7 - dist) / 0.7, 0.0, 1.0))
+        rim_cov = (np.clip((dist - (plate - 0.35)) / 0.7, 0.0, 1.0) *
+                   np.clip((outer + 0.35 - dist) / 0.7, 0.0, 1.0))
 
         out_rgb = np.zeros((size, size, 3), np.float32)
         out_rgb[:] = (45.0, 80.0, 195.0)
