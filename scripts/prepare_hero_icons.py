@@ -11,11 +11,13 @@ image. This script:
      the vanilla game sprite of that kind,
   4. writes PNGs with alpha in the game's native sizes.
 
-The tile -> output mapping is the SPEC table below; edit it for other packs.
+Per-output options (see SPEC): `fit` ('content' | 'image' | 'crop'), `disc`
+(make the coin edge solid and round), `zoom` (inset the art before scaling,
+used to drop a painted border), `brightness`, `fade`, `threshold`.
 
 usage:
   python scripts/prepare_hero_icons.py                 # -> character_art/11_cuervo/icons/prepared
-  python scripts/prepare_hero_icons.py --src <dir> --out <dir> --threshold 70
+  python scripts/prepare_hero_icons.py --src <dir> --out <dir> --threshold 70 --list
 """
 from __future__ import annotations
 
@@ -32,21 +34,42 @@ DEFAULT_SRC = ROOT / 'character_art' / '11_cuervo' / 'icons'
 
 # heroId 11 -> icon base 45000 (HeroIds.IconBase); 0..5 = portrait, small portrait,
 # skill, ultimate, passive, hud - the same allocation build_hero_icons.py packs.
-# (source file, tile index, output name, target px, content fill 0..1,
-#  vertical shift +down, edge fade (top, right, bottom, left) or 0, brightness,
-#  alpha threshold or None for the global default)
+#
+#   src        source sheet (glob relative to --src)
+#   tile       tile index on the sheet, row-major
+#   out        output file (relative to --out)
+#   size       canvas size in px (vanilla size for that slot)
+#   fit        'content' (default) - fit the drawn icon;
+#              'image' - keep the whole source composition;
+#              'crop'  - fit the crop (used together with `zoom`)
+#   fill       share of the canvas the fitted box takes (0..1)
+#   shift      vertical offset in canvas fractions (+down)
+#   fade       edge fade per side (top, right, bottom, left) or 0
+#   brightness colour multiplier
+#   disc       force a solid round coin edge
+#   zoom       inset the art (fraction per side) before scaling
+#   threshold  distance from white that counts as fully opaque (default: --threshold)
 SPEC = [
-    ('Gemini_Generated_Image*.jpg', 0, 'portrait_45000.png', 514, 0.82, -0.06, (0.0, 0.08, 0.22, 0.08), 1.0, 100.0),
-    ('5463427859599794727.jpg', 0, 'portrait_simple_45001_normal.png', 200, 0.99, 0.0, 0, 1.0, None),
-    ('5463427859599794727.jpg', 3, 'portrait_simple_tint_blue.png', 200, 0.99, 0.0, 0, 1.0, None),
-    ('5463427859599794727.jpg', 1, 'portrait_simple_tint_green.png', 200, 0.99, 0.0, 0, 1.0, None),
-    ('5463427859599794727.jpg', 2, 'portrait_simple_tint_red.png', 200, 0.99, 0.0, 0, 1.0, None),
-    ('5463427859599794848.jpg', 0, 'icon_skill_45002.png', 160, 0.96, 0.0, 0, 1.0, None),
-    ('5463427859599794848.jpg', 1, 'icon_ultimate_45003.png', 210, 0.96, 0.0, 0, 1.0, None),
-    ('5463427859599794848.jpg', 2, 'extra/icon_alt.png', 160, 0.96, 0.0, 0, 1.0, None),
-    ('5463427859599794827.jpg', 2, 'icon_passive_45004.png', 160, 0.94, 0.0, 0, 1.0, None),
-    ('5463427859599794827.jpg', 0, 'emblem_player_45005.png', 148, 0.64, 0.0, (0.1, 0.1, 0.1, 0.1), 1.0, None),
-    ('5463427859599794827.jpg', 1, 'emblem_player_dim.png', 148, 0.64, 0.0, (0.1, 0.1, 0.1, 0.1), 0.78, None),
+    dict(src='Gemini_Generated_Image*.jpg', tile=0, out='portrait_45000.png', size=514,
+         fit='image', fill=1.0, fade=(0.0, 0.02, 0.05, 0.02), threshold=100.0),
+    dict(src='5463427859599794727.jpg', tile=0, out='portrait_simple_45001_normal.png',
+         size=200, fill=0.99, disc=True),
+    dict(src='5463427859599794727.jpg', tile=3, out='portrait_simple_tint_blue.png',
+         size=200, fill=0.99, disc=True),
+    dict(src='5463427859599794727.jpg', tile=1, out='portrait_simple_tint_green.png',
+         size=200, fill=0.99, disc=True),
+    dict(src='5463427859599794727.jpg', tile=2, out='portrait_simple_tint_red.png',
+         size=200, fill=0.99, disc=True),
+    dict(src='5463427859599794727.jpg', tile=0, out='emblem.png', size=286,
+         fit='crop', pad=0.0, zoom=0.05, fill=1.0, disc=True),
+    dict(src='5463427859599794848.jpg', tile=0, out='icon_skill_45002.png', size=160, fill=0.96),
+    dict(src='5463427859599794848.jpg', tile=1, out='icon_ultimate_45003.png', size=210, fill=0.96),
+    dict(src='5463427859599794848.jpg', tile=2, out='extra/icon_alt.png', size=160, fill=0.96),
+    dict(src='5463427859599794827.jpg', tile=2, out='icon_passive_45004.png', size=160, fill=0.94),
+    dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_45005.png', size=148,
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=1.22),
+    dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), brightness=0.78),
 ]
 
 SPLIT_THRESHOLD = 0.25   # tile detection only; does not affect the final alpha
@@ -129,6 +152,13 @@ def crop_bounds(tile: tuple[int, int, int, int], tiles: list[tuple[int, int, int
     return max(0, left), max(0, top), min(width, right), min(height, bottom)
 
 
+def inset(box: tuple[int, int, int, int], fraction: float) -> tuple[int, int, int, int]:
+    x0, y0, x1, y1 = box
+    dx = int(round((x1 - x0) * fraction))
+    dy = int(round((y1 - y0) * fraction))
+    return x0 + dx, y0 + dy, x1 - dx, y1 - dy
+
+
 def edge_fade(alpha: np.ndarray, edges: tuple[float, float, float, float]) -> np.ndarray:
     """Soft window on chosen edges (top, right, bottom, left) so cut-off art fades out."""
     top, right, bottom, left = edges
@@ -156,12 +186,18 @@ def edge_fade(alpha: np.ndarray, edges: tuple[float, float, float, float]) -> np
     return alpha * window
 
 
+def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
+    yy, xx = np.mgrid[0:size, 0:size]
+    dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
+    return np.clip((radius - dist) / feather + 0.5, 0.0, 1.0)
+
+
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
-           size: int, fill: float, shift: float, fade=0, brightness: float = 1.0) -> Image.Image:
-    """Scale the icon so its content box takes `fill` of the canvas."""
+           size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
+           disc: bool = False) -> Image.Image:
+    """Scale the icon so its box takes `fill` of the canvas and composite it centred."""
     x0, y0, x1, y1 = box
-    bw, bh = x1 - x0, y1 - y0
-    scale = size * fill / max(bw, bh)
+    scale = size * fill / max(x1 - x0, y1 - y0)
     cx0, cy0, cx1, cy1 = crop_box
     sub = rgba[cy0:cy1, cx0:cx1].copy()
     edges = fade if isinstance(fade, tuple) else ((fade,) * 4 if fade else (0, 0, 0, 0))
@@ -170,11 +206,12 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         sub[..., 3] = (soft * 255).astype(np.uint8)
     if brightness != 1.0:
         sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * brightness, 0, 255).astype(np.uint8)
+
     crop = Image.fromarray(sub, 'RGBA')
     width, height = max(1, round(crop.width * scale)), max(1, round(crop.height * scale))
     crop = crop.resize((width, height), Image.LANCZOS)
 
-    # bbox centre relative to the crop, then to the output canvas
+    # box centre relative to the crop, then to the output canvas
     bx = (x0 + x1) / 2 - cx0
     by = (y0 + y1) / 2 - cy0
     left = round(size / 2 - bx * scale)
@@ -182,6 +219,12 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
 
     canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     canvas.alpha_composite(crop, (left, top))
+
+    if disc:
+        pixels = np.asarray(canvas).astype(np.float32)
+        # clean coin: opaque inside the circle, hard antialiased edge, no outer haze
+        pixels[..., 3:4] = disc_alpha(size, size / 2 - 0.5)[..., None] * 255.0
+        canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     return canvas
 
 
@@ -265,26 +308,44 @@ def main() -> None:
 
     out.mkdir(parents=True, exist_ok=True)
     made: list[tuple[str, Image.Image]] = []
-    for pattern, tile, name, size, fill, shift, fade, brightness, threshold in SPEC:
-        sheet = resolve(pattern)
+    for spec in SPEC:
+        sheet = resolve(spec['src'])
         if sheet is None:
-            print(f'  ! {pattern} not found, skipped')
+            print(f"  ! {spec['src']} not found, skipped")
             continue
-        rgb, alpha, tiles = sheet_data(sheet, threshold or args.threshold)
+        rgb, alpha, tiles = sheet_data(sheet, spec.get('threshold') or args.threshold)
+        tile = spec.get('tile', 0)
         if tile >= len(tiles):
-            print(f'  ! {sheet}: tile {tile} missing, skipped')
+            print(f"  ! {sheet}: tile {tile} missing, skipped")
             continue
+
+        height, width = alpha.shape
+        tile_box = tiles[tile]
+        crop_box = crop_bounds(tile_box, tiles, alpha.shape, spec.get('pad', 0.12))
+        zoom = spec.get('zoom', 0.0)
+        if zoom:
+            crop_box = inset(crop_box, zoom)
+
+        fit = spec.get('fit', 'content')
+        if fit == 'image':
+            box = (0, 0, width, height)
+            crop_box = box
+        elif fit == 'crop':
+            box = crop_box
+        else:
+            box = content_box(alpha)
+            box = (max(box[0], tile_box[0]), max(box[1], tile_box[1]),
+                   min(box[2], tile_box[2]), min(box[3], tile_box[3]))
+
         rgba = np.dstack([unpremultiply(rgb, alpha), alpha * 255]).astype(np.uint8)
-        box = content_box(alpha)
-        x0, y0, x1, y1 = tiles[tile]
-        box = (max(box[0], x0), max(box[1], y0), min(box[2], x1), min(box[3], y1))
-        crop_box = crop_bounds(tiles[tile], tiles, alpha.shape)
-        image = render(rgba, box, crop_box, size, fill, shift, fade, brightness)
-        target = out / name
+        image = render(rgba, box, crop_box, spec['size'], spec.get('fill', 1.0),
+                       spec.get('shift', 0.0), spec.get('fade', 0), spec.get('brightness', 1.0),
+                       spec.get('disc', False))
+        target = out / spec['out']
         target.parent.mkdir(parents=True, exist_ok=True)
         save_png(image, target)
-        made.append((name, image))
-        print(f'  {sheet}[{tile}] -> {name} {image.width}x{image.height}')
+        made.append((spec['out'], image))
+        print(f"  {sheet}[{tile}] -> {spec['out']} {image.width}x{image.height}")
     preview(made, out)
     print(f'done -> {out}')
 
