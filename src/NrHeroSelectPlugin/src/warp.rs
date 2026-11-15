@@ -20,7 +20,9 @@
 //!   damage, no stagger, checked in game 2026-11-14)
 //!
 //! While ACTIVE_SPEFFECT is on the player: spend the skill charge once, keep
-//! the invincible bit set. While ULT_SPEFFECT is on (ultimate, its TAE spends
+//! the invincible bit set, except while DODGE_SPEFFECT is on (the crouch:
+//! that SpEffect cuts damage to 0 and HKS sees the hit, see
+//! cuervo_mist_raven.lua ExecDamage). While ULT_SPEFFECT is on (ultimate, its TAE spends
 //! the gauge): keep the invincible bit set.
 
 use std::time::Duration;
@@ -28,6 +30,8 @@ use std::time::Duration;
 const RVA_WORLD_CHR_MAN: usize = 0x3c0f0a8;
 const RVA_PLAYER_INS_VFTABLE: usize = 0x2c307f8;
 const WARP_SPEFFECT: i32 = 710002;
+/// Skill crouch dodge (clone of Raptor of the Mists protection 1570, 0.6 s).
+const DODGE_SPEFFECT: i32 = 710001;
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
 /// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
@@ -96,7 +100,10 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
         crate::log("mist raven: skill charge spent");
     }
     st.active_on = active;
-    let invincible = active || has_speffect(p, ULT_SPEFFECT)?;
+    // During the crouch the dodge SpEffect (damage cut to 0) protects Cuervo
+    // instead of the flag, so hits still reach HKS ExecDamage (relic trigger).
+    let dodging = active && has_speffect(p, DODGE_SPEFFECT)?;
+    let invincible = (active && !dodging) || has_speffect(p, ULT_SPEFFECT)?;
     if invincible || invincible != st.invincible_on {
         let flags = rd::<u8>(p + 0x1F3)?;
         wr(p + 0x1F3, if invincible { flags | 0x10 } else { flags & !0x10 });

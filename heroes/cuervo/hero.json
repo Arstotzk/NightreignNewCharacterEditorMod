@@ -151,6 +151,61 @@
       "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 2007, not Wylder's 1000." }
     },
     {
+      "param": "SpEffectParam",
+      "id": 710010,
+      "from": 7500300,
+      "set": { "_note": "Relic 'Mist Raven dodge' marker: resident while the relic is worn (AttachEffectParam 7900000). framework/hks/cuervo_mist_raven.lua checks it when Cuervo is hit during the skill's crouch." }
+    },
+    {
+      "param": "SpEffectParam",
+      "id": 710011,
+      "from": 7031302,
+      "set": {
+        "_note": "Relic buff: +15% attack for 10 s after a successful skill dodge. Copy of the Raider relic buff (icon, vfx, attack-up text) without its stamina part.",
+        "effectEndurance": 10,
+        "physicsAttackRate": 1.15,
+        "magicAttackRate": 1.15,
+        "fireAttackRate": 1.15,
+        "thunderAttackRate": 1.15,
+        "darkAttackRate": 1.15,
+        "maxStaminaRate": 1,
+        "invocationConditionsStateChange1": 0,
+        "spEffectTextId_2": -1
+      }
+    },
+    {
+      "param": "AttachEffectParam",
+      "id": 7900000,
+      "from": 7031300,
+      "set": {
+        "_note": "[Cuervo] relic effect. Only the Cuervo bit: unknown_9c3 bit 0 = heroId 11 (hero_select.dll IsEffectAllowed hook uses bit heroId-1).",
+        "passiveSpEffectId_1": 710010,
+        "passiveSpEffectId_2": -1,
+        "attachTextId": 7900000,
+        "allowRaider": 0,
+        "unknown_9c3": 1,
+        "attachFilterParamId": -1
+      }
+    },
+    {
+      "param": "AttachEffectTableParam",
+      "id": 707900000,
+      "from": 707031300,
+      "set": { "_note": "Fixed effect table (one row, weight 100) for relic 1990.", "attachEffectId": 7900000 }
+    },
+    {
+      "param": "EquipParamAntique",
+      "id": 1990,
+      "from": 1030,
+      "set": { "_note": "Fixed green relic with the [Cuervo] effect (copy of 1030 Delicate Tranquil Scene, relicColor 3 = green).", "attachEffectTableId_1": 707900000 }
+    },
+    {
+      "param": "ShopLineupParam",
+      "id": 10006,
+      "from": 10000,
+      "set": { "_note": "Small Jar Bazaar: relic 1990 for 500 Murk, unlimited (test stock).", "equipId": 1990, "sellQuantity": -1, "eventFlag_forStock": 0 }
+    },
+    {
       "param": "EquipParamWeapon",
       "id": 6460000,
       "from": 6460000,
@@ -334,6 +389,10 @@
     }
   },
   "texts": [
+    { "binder": "item_dlc01", "fmg": "AttachEffectName", "id": 7900000,
+      "text": { "ru": "[Куэрво] Увеличивает силу атак, если успешно увернулись от атаки навыком", "en": "[Cuervo] Improved attack power after dodging an attack with Character Skill" } },
+    { "binder": "item_dlc01", "fmg": "AntiqueName", "id": 1990,
+      "text": { "ru": "Сцена туманного ворона", "en": "Mist Raven Scene" } },
     { "binder": "item_dlc01", "fmg": "WeaponName_dlc01", "id": 6460000,
       "text": { "ru": "Кривые мечи Куэрво", "en": "Cuervo's Curved Blades" } },
     { "binder": "item_dlc01", "fmg": "ArtsName_dlc01", "id": 4090,

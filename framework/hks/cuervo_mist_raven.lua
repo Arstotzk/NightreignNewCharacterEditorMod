@@ -78,6 +78,30 @@ ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, arts
     return CUERVO_MIST_RAVEN_VANILLA_ExecAttack(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, artsr2, is_stealth_rolling)
 end
 
+-- Successful dodge: a hit landing during the crouch, while the dodge SpEffect
+-- (all damage cut to 0) is on. hero_select.dll keeps the invincible flag off
+-- for that window so the hit reaches ExecDamage (as Raptor of the Mists does
+-- with SpEffect 100500 in the vanilla ExecDamage). The hit causes no reaction;
+-- with the [Cuervo] relic worn (marker SpEffect) it grants the attack buff.
+CUERVO_RELIC_DODGE_MARKER = 710010
+CUERVO_RELIC_DODGE_BUFF = 710011
+
+CUERVO_MIST_RAVEN_VANILLA_ExecDamage = ExecDamage
+ExecDamage = function(is_parry, is_attackwhileguard)
+    if CUERVO_RAVEN_ACTIVE == TRUE and CUERVO_RAVEN_WARPING == FALSE
+        and env(GetSpEffectID, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT) == TRUE
+        and (env(GetDamageLevel) > DAMAGE_LEVEL_NONE or env(HasReceivedAnyDamage) == TRUE
+            or (env(GetReceivedDamageType) ~= DAMAGE_TYPE_INVALID
+                and env(GetReceivedDamageType) ~= DAMAGE_TYPE_WEAK_POINT)) then
+        if env(GetSpEffectID, CUERVO_RELIC_DODGE_MARKER) == TRUE then
+            act(AddSpEffect, CUERVO_RELIC_DODGE_BUFF)
+        end
+        ResetDamageCount()
+        return TRUE
+    end
+    return CUERVO_MIST_RAVEN_VANILLA_ExecDamage(is_parry, is_attackwhileguard)
+end
+
 CUERVO_MIST_RAVEN_VANILLA_Update = Update
 Update = function()
     if CUERVO_RAVEN_ACTIVE == TRUE then
