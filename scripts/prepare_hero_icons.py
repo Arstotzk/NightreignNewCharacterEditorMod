@@ -192,6 +192,69 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
     return np.clip((radius - dist) / feather + 0.5, 0.0, 1.0)
 
 
+def median3(rgb: np.ndarray) -> np.ndarray:
+    padded = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode='edge')
+    height, width = rgb.shape[:2]
+    stack = [padded[dy:dy + height, dx:dx + width] for dy in (0, 1, 2) for dx in (0, 1, 2)]
+    return np.median(np.stack(stack), axis=0)
+
+
+def despeckle(rgb: np.ndarray, threshold: float = 40.0) -> np.ndarray:
+    """Replace isolated JPEG ringing / specks with the local median, keep real detail."""
+    med = median3(rgb)
+    outliers = np.abs(rgb - med).max(axis=2) > threshold
+    if not outliers.any():
+        return rgb
+    out = rgb.copy()
+    out[outliers] = med[outliers]
+    return out
+
+
+def resize_premultiplied(sub: np.ndarray, width: int, height: int) -> Image.Image:
+    """Area-average resize in premultiplied space (float, no 8-bit loss at low alpha)."""
+    pixels = sub.astype(np.float32)
+    alpha = pixels[..., 3] / 255.0
+    premultiplied = pixels[..., :3] * alpha[..., None]
+
+    def channel(data: np.ndarray) -> np.ndarray:
+        image = Image.fromarray(data.astype(np.float32), 'F').resize((width, height), Image.BOX)
+        return np.asarray(image, dtype=np.float32)
+
+    out_rgb = np.dstack([channel(premultiplied[..., c]) for c in range(3)])
+    out_alpha = channel(pixels[..., 3])
+    out_alpha = np.clip(out_alpha, 0.0, 255.0)
+    scale = np.maximum(out_alpha / 255.0, 1e-4)[..., None]
+    out_rgb = np.clip(out_rgb / scale, 0.0, 255.0)
+    return Image.fromarray(np.dstack([out_rgb, out_alpha]).astype(np.uint8), 'RGBA')
+
+
+def bleed_color(pixels: np.ndarray, min_alpha: int = 25, iterations: int = 8) -> np.ndarray:
+    """Spread colour into (nearly) transparent pixels so a forced-opaque edge is never black."""
+    rgb = pixels[..., :3].astype(np.float32).copy()
+    alpha = pixels[..., 3]
+    known = alpha >= min_alpha
+    if known.all():
+        return pixels
+    shifts = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+    for _ in range(iterations):
+        if known.all():
+            break
+        acc = np.zeros_like(rgb)
+        count = np.zeros(alpha.shape, np.float32)
+        for dy, dx in shifts:
+            neigh = np.roll(np.roll(known, dy, 0), dx, 1)
+            acc += np.roll(np.roll(rgb, dy, 0), dx, 1) * neigh[..., None]
+            count += neigh
+        grow = (~known) & (count > 0)
+        if not grow.any():
+            break
+        rgb[grow] = acc[grow] / count[grow][..., None]
+        known |= grow
+    out = pixels.copy()
+    out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    return out
+
+
 def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int, int, int, int],
            size: int, fill: float, shift: float = 0.0, fade=0, brightness: float = 1.0,
            disc: bool = False) -> Image.Image:
@@ -207,9 +270,8 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
     if brightness != 1.0:
         sub[..., :3] = np.clip(sub[..., :3].astype(np.float32) * brightness, 0, 255).astype(np.uint8)
 
-    crop = Image.fromarray(sub, 'RGBA')
-    width, height = max(1, round(crop.width * scale)), max(1, round(crop.height * scale))
-    crop = crop.resize((width, height), Image.LANCZOS)
+    crop = resize_premultiplied(sub, max(1, round(sub.shape[1] * scale)),
+                                max(1, round(sub.shape[0] * scale)))
 
     # box centre relative to the crop, then to the output canvas
     bx = (x0 + x1) / 2 - cx0
@@ -221,8 +283,10 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
     canvas.alpha_composite(crop, (left, top))
 
     if disc:
-        pixels = np.asarray(canvas).astype(np.float32)
+        pixels = np.asarray(canvas)
+        pixels = bleed_color(pixels)
         # clean coin: opaque inside the circle, hard antialiased edge, no outer haze
+        pixels = pixels.astype(np.float32)
         pixels[..., 3:4] = disc_alpha(size, size / 2 - 0.5)[..., None] * 255.0
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     return canvas
@@ -289,7 +353,8 @@ def main() -> None:
     def sheet_data(name: str, threshold: float):
         key = (name, threshold)
         if key not in cache:
-            rgb = np.asarray(Image.open(paths[name]).convert('RGB'))
+            rgb = np.asarray(Image.open(paths[name]).convert('RGB')).astype(np.float32)
+            rgb = despeckle(rgb)
             alpha = ink_alpha(rgb, threshold)
             cache[key] = (rgb, alpha, split_tiles(alpha, SPLIT_THRESHOLD))
         return cache[key]
