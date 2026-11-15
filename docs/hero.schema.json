@@ -147,6 +147,7 @@
         "portraitTintRed": { "type": "string" },
         "emblem": { "type": "string" },
         "hud": { "type": "string" },
+        "hudDim": { "type": "string" },
         "iconPassive": { "type": "string" },
         "iconSkill": { "type": "string" },
         "iconUltimate": { "type": "string" }

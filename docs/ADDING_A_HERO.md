@@ -301,6 +301,7 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
   "portraitTintRed": "assets/portrait_small_red.png",
   "emblem": "assets/emblem.png",
   "hud": "assets/hud.png",
+  "hudDim": "assets/hud_dim.png",
   "iconPassive": "assets/icon_passive.png",
   "iconSkill": "assets/icon_skill.png",
   "iconUltimate": "assets/icon_ultimate.png"
@@ -322,7 +323,9 @@ ids `45000 + 10 * (slot - 11) + kind`). Missing files keep the `cloneFrom`
 (or `iconHero`) icons. Needs Python with Pillow and WitchyBND in `tools/`.
 
 Custom icon ids follow the vanilla block layout, so the small portrait owns
-four consecutive ids (the game asks `simplePortraitId + tint`):
+four consecutive ids (the game asks `simplePortraitId + tint`) and the dim HUD
+crest sits at `smallHudIconId + 10` (vanilla: 41130 -> 41140). Each custom hero
+therefore owns 20 ids from `45000 + 20 * (slot - 11)`:
 
 | kind | id offset | size | vanilla field |
 |---|---|---|---|
@@ -333,6 +336,7 @@ four consecutive ids (the game asks `simplePortraitId + tint`):
 | passive | 7 | 160 | `passiveAbilityIconId` |
 | hud crest | 8 | 148 | `smallHudIconId` |
 | emblem | 9 | 286 | — (not referenced yet) |
+| dim hud crest | 18 | 148 | derived: `smallHudIconId + 10` (relic screen hero tabs) |
 
 ---
 
