@@ -193,8 +193,8 @@ def disc_alpha(size: int, radius: float, feather: float = 1.2) -> np.ndarray:
     return np.clip((radius - dist) / feather + 0.5, 0.0, 1.0)
 
 
-def plate_radius(alpha: np.ndarray, size: int) -> float:
-    """Outer radius of a circular icon (plate + its thin rim), in px."""
+def plate_radii(alpha: np.ndarray, size: int) -> tuple[float, float]:
+    """(solid plate radius, outer rim radius) of a circular icon, in px."""
     yy, xx = np.mgrid[0:size, 0:size]
     dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
 
@@ -213,7 +213,7 @@ def plate_radius(alpha: np.ndarray, size: int) -> float:
             outer = float(radius)
         else:
             break
-    return outer
+    return plate, outer
 
 
 def median3(rgb: np.ndarray) -> np.ndarray:
@@ -315,10 +315,21 @@ def render(rgba: np.ndarray, box: tuple[int, int, int, int], crop_box: tuple[int
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     elif solid:
         pixels = np.asarray(canvas).astype(np.float32)
-        radius = plate_radius(pixels[..., 3] / 255.0, size)
+        alpha = pixels[..., 3] / 255.0
+        plate, outer = plate_radii(alpha, size)
+        yy, xx = np.mgrid[0:size, 0:size]
+        dist = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2)
+
+        # the thin rim is the noisiest part (light pixels + JPEG + un-premultiply):
+        # repaint the annulus with one flat colour sampled from the rim itself
+        ring = (dist >= plate) & (dist <= outer) & (alpha > 0.5)
+        colour = pixels[ring][:, :3].mean(axis=0) if ring.any() else np.array([200, 200, 200], np.float32)
+        annulus = (dist >= plate - 0.5) & (dist <= outer)
+        pixels[annulus, :3] = colour
+
         # no transparent holes inside the ability plate; the glow outside stays
         pixels[..., 3:4] = np.maximum(pixels[..., 3:4],
-                                      disc_alpha(size, radius, 1.0)[..., None] * 255.0)
+                                      disc_alpha(size, outer, 1.2)[..., None] * 255.0)
         canvas = Image.fromarray(pixels.astype(np.uint8), 'RGBA')
     return canvas
 
