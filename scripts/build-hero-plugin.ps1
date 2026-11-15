@@ -8,7 +8,7 @@ Push-Location $root
 try {
   $manifest = Join-Path $root 'src\NrHeroSelectPlugin\Cargo.toml'
   if (-not $NoBuild) {
-    $cargo = Get-Command cargo -ErrorAction SilentlyContinue
+    $cargo = (Get-Command cargo -ErrorAction SilentlyContinue).Source
     if (-not $cargo) {
       $cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
     }
