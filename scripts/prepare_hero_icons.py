@@ -72,8 +72,9 @@ SPEC = [
          tint_gradient=(0.92, 0.97, 1.05), alpha_scale=0.77,
          style=dict(sharpen=3.0, contrast=2.4, gamma=0.6, white=0.40, glow=0.90)),
     dict(src='5463427859599794827.jpg', tile=1, out='emblem_player_dim.png', size=148,
-         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.45, 0.48, 0.58), alpha_scale=0.85,
-         style=dict(sharpen=2.0, contrast=1.4, gamma=1.0, shadow=0.65)),
+         fill=0.64, fade=(0.1, 0.1, 0.1, 0.1), tint=(0.97, 1.00, 1.23),
+         tint_gradient=(0.92, 0.97, 1.05), alpha_scale=0.42,
+         style=dict(sharpen=3.0, contrast=2.4, gamma=0.75, white=0.25, shadow=0.0)),
 ]
 
 SPLIT_THRESHOLD = 0.25   # tile detection only; does not affect the final alpha
