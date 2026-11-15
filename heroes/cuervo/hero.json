@@ -129,12 +129,12 @@
   "params": [
     {
       "param": "AntiqueStandParam",
-      "id": 11000,
-      "from": 1000,
+      "id": 2007,
+      "from": 2000,
       "set": {
-        "_note": "Default chalice (unlockFlag 0) for heroId 11; without one the relic menu crashes. Copy of Wylder's Urn row (goods 9600 name/icon). Colors 0 red, 1 blue, 2 yellow, 3 green: green/green/red, deep the same.",
+        "_note": "Cuervo's chalice. Cuervo shares Guardian's relics (relicsFrom), so it is a Guardian chalice (heroType 2): shown for both. Copy of Guardian's Urn (unlockFlag 0 = owned from the start). Colors 0 red, 1 blue, 2 yellow, 3 green: green/green/red, deep the same.",
         "disableParam_NT": 0,
-        "heroType": 11,
+        "heroType": 2,
         "relicSlot1": 3,
         "relicSlot2": 3,
         "relicSlot3": 0,
@@ -148,7 +148,7 @@
       "param": "EquipParamGoods",
       "id": 9670,
       "from": 9600,
-      "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 11000, not Wylder's 1000." }
+      "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 2007, not Wylder's 1000." }
     },
     {
       "param": "EquipParamWeapon",
