@@ -204,7 +204,7 @@
       "param": "ShopLineupParam",
       "id": 10006,
       "from": 10000,
-      "set": { "_note": "Small Jar Bazaar: relic 1990 for 500 Murk, one copy (test stock).", "equipId": 1990, "sellQuantity": 1, "eventFlag_forStock": 69380 }
+      "set": { "_note": "Small Jar Bazaar: relic 1990 for 500 Murk, one copy (test stock).", "equipId": 1990, "sellQuantity": 1, "eventFlag_forStock": 69580 }
     },
     {
       "param": "EquipParamWeapon",
@@ -398,14 +398,14 @@
     {"param": "EquipParamAntique", "id": 1996, "from": 2000300, "set": {"_note": "Deep green relic: ultimate frost + 20% attack vs frostbite + Arcane +2 (three effect tables).", "relicColor": 3, "isDeepRelic": 1, "iconId": 19303, "isSalable": 1, "attachEffectTableId_1": 707900006, "attachEffectTableId_2": 6260401, "attachEffectTableId_3": 707000701, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "EquipParamAntique", "id": 1997, "from": 2000300, "set": {"_note": "Deep green relic: ultimate boosts jump attacks + Dexterity +2.", "relicColor": 3, "isDeepRelic": 1, "iconId": 19307, "isSalable": 1, "attachEffectTableId_1": 707900007, "attachEffectTableId_2": 707000401, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "EquipParamAntique", "id": 1998, "from": 2000100, "set": {"_note": "Deep blue relic: stat swap B (Mind/Int - Dex).", "relicColor": 1, "isDeepRelic": 1, "iconId": 19301, "isSalable": 1, "attachEffectTableId_1": 707900008, "attachEffectTableId_2": -1, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
-    {"param": "ShopLineupParam", "id": 10050, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1991, 500 Murk, one copy.", "equipId": 1991, "sellQuantity": 1, "eventFlag_forStock": 69300}},
-    {"param": "ShopLineupParam", "id": 10051, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1992, 500 Murk, one copy.", "equipId": 1992, "sellQuantity": 1, "eventFlag_forStock": 69310}},
-    {"param": "ShopLineupParam", "id": 10052, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1993, 500 Murk, one copy.", "equipId": 1993, "sellQuantity": 1, "eventFlag_forStock": 69320}},
-    {"param": "ShopLineupParam", "id": 10053, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1994, 500 Murk, one copy.", "equipId": 1994, "sellQuantity": 1, "eventFlag_forStock": 69330}},
-    {"param": "ShopLineupParam", "id": 10054, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1995, 500 Murk, one copy.", "equipId": 1995, "sellQuantity": 1, "eventFlag_forStock": 69340}},
-    {"param": "ShopLineupParam", "id": 10055, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1996, 500 Murk, one copy.", "equipId": 1996, "sellQuantity": 1, "eventFlag_forStock": 69350}},
-    {"param": "ShopLineupParam", "id": 10056, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1997, 500 Murk, one copy.", "equipId": 1997, "sellQuantity": 1, "eventFlag_forStock": 69360}},
-    {"param": "ShopLineupParam", "id": 10057, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1998, 500 Murk, one copy.", "equipId": 1998, "sellQuantity": 1, "eventFlag_forStock": 69370}},
+    {"param": "ShopLineupParam", "id": 10050, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1991, 500 Murk, one copy.", "equipId": 1991, "sellQuantity": 1, "eventFlag_forStock": 69500}},
+    {"param": "ShopLineupParam", "id": 10051, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1992, 500 Murk, one copy.", "equipId": 1992, "sellQuantity": 1, "eventFlag_forStock": 69510}},
+    {"param": "ShopLineupParam", "id": 10052, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1993, 500 Murk, one copy.", "equipId": 1993, "sellQuantity": 1, "eventFlag_forStock": 69520}},
+    {"param": "ShopLineupParam", "id": 10053, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1994, 500 Murk, one copy.", "equipId": 1994, "sellQuantity": 1, "eventFlag_forStock": 69530}},
+    {"param": "ShopLineupParam", "id": 10054, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1995, 500 Murk, one copy.", "equipId": 1995, "sellQuantity": 1, "eventFlag_forStock": 69540}},
+    {"param": "ShopLineupParam", "id": 10055, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1996, 500 Murk, one copy.", "equipId": 1996, "sellQuantity": 1, "eventFlag_forStock": 69550}},
+    {"param": "ShopLineupParam", "id": 10056, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1997, 500 Murk, one copy.", "equipId": 1997, "sellQuantity": 1, "eventFlag_forStock": 69560}},
+    {"param": "ShopLineupParam", "id": 10057, "from": 10000, "set": {"_note": "Small Jar Bazaar test stock: Cuervo relic 1998, 500 Murk, one copy.", "equipId": 1998, "sellQuantity": 1, "eventFlag_forStock": 69570}},
     {"param": "EquipParamGoods", "id": 9671, "from": 9604, "set": {"_note": "Cuervo's Goblet (blue/blue/green)."}},
     {"param": "EquipParamGoods", "id": 9672, "from": 9605, "set": {"_note": "Cuervo's Chalice (blue/yellow/universal)."}},
     {"param": "EquipParamGoods", "id": 9673, "from": 9703, "set": {"_note": "Cuervo's Blackened Urn (red/yellow/green)."}},
@@ -427,8 +427,8 @@
     {"param": "SpEffectVfxParam", "id": 710024, "from": 50, "set": {"_note": "Freezing Pot burst FFX 300162 at dummy 220; played only while 710024 is applied (relic 1996).", "midstSfxId": -1, "midstDmyId": -1, "initSfxId": 300162, "initDmyId": 220}},
     {"param": "EquipParamAntique", "id": 1999, "from": 1030, "set": {"_note": "Echoes-shop enhanced stat relic A: stat swap Str/Vig - End plus Strength +3 and Vigor +3.", "relicColor": 0, "isDeepRelic": 0, "iconId": 19132, "isSalable": 1, "attachEffectTableId_1": 707900004, "attachEffectTableId_2": 707000302, "attachEffectTableId_3": 707000002, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "EquipParamAntique", "id": 2002, "from": 1030, "set": {"_note": "Echoes-shop enhanced stat relic B: stat swap Mind/Int - Dex plus Mind +3 and Intelligence +3.", "relicColor": 1, "isDeepRelic": 0, "iconId": 19133, "isSalable": 1, "attachEffectTableId_1": 707900008, "attachEffectTableId_2": 707000102, "attachEffectTableId_3": 707000502, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
-    {"param": "ShopLineupParam", "id": 13299, "from": 13210, "set": {"_note": "Echoes shop: enhanced stat relic 1999, 3 Echoes, one copy.", "equipId": 1999, "costType": 5, "equipType": 4, "value": 3, "sellQuantity": 1, "eventFlag_forStock": 69390}},
-    {"param": "ShopLineupParam", "id": 13300, "from": 13210, "set": {"_note": "Echoes shop: enhanced stat relic 2002, 3 Echoes, one copy.", "equipId": 2002, "costType": 5, "equipType": 4, "value": 3, "sellQuantity": 1, "eventFlag_forStock": 69400}},
+    {"param": "ShopLineupParam", "id": 13299, "from": 13210, "set": {"_note": "Echoes shop: enhanced stat relic 1999, 3 Echoes, one copy.", "equipId": 1999, "costType": 5, "equipType": 4, "value": 3, "sellQuantity": 1, "eventFlag_forStock": 69590}},
+    {"param": "ShopLineupParam", "id": 13300, "from": 13210, "set": {"_note": "Echoes shop: enhanced stat relic 2002, 3 Echoes, one copy.", "equipId": 2002, "costType": 5, "equipType": 4, "value": 3, "sellQuantity": 1, "eventFlag_forStock": 69600}},
     {"param": "SpEffectParam", "id": 710037, "from": 3141, "set": {"_note": "Frostbite source for the ultimate final hit: clone of Freezing Grease status (known to work with atkOccurrenceSpEffectId) with buildup 280, safely above the 254 resistance of some bosses.", "freezeAttackPower": 280}}
   ],
   "animImport": {
