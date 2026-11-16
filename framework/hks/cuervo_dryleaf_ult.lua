@@ -15,6 +15,19 @@
 
 CUERVO_ULT_ACTIVE_SPEFFECT = 710005
 CUERVO_ULT_GESTURE = 96
+-- Relic 'ultimate inflicts frostbite': passive marker 710023. At the final
+-- stomp frame we apply 710024 for 1 s; its atkOccurrenceSpEffectId 710037
+-- (Freezing Grease clone, 280 buildup) applies frostbite. SpEffectVfxParam
+-- 710024 plays the Freezing Pot burst, so the VFX is gated by the relic too.
+CUERVO_RELIC_FROST_MARKER = 710023
+CUERVO_RELIC_FROST_BUFF = 710024
+CUERVO_ULT_FROST_FRAME = 95
+-- Relic 'ultimate boosts jump attacks': passive marker 710031. We use a global
+-- frame countdown instead of a timed SpEffect: GetSpEffectID did not see the
+-- timed 710032 reliably, so jump attacks never got the bonus in game.
+CUERVO_RELIC_ULT_JUMP_MARKER = 710031
+CUERVO_RELIC_ULT_JUMP_FRAMES = 0
+CUERVO_RELIC_ULT_JUMP_FRAMES_MAX = 900 -- 15 s at 60 fps
 -- Calibration knob (frames at 60 fps, 130 = 2.17 s): no input cancels until after
 -- the landing (impact 1.633 s, landing effects to 1.767 s); then the ultimate
 -- ends in idle. Letting the gesture run on split the body: the vanilla
@@ -31,6 +44,9 @@ ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, arts
         and CUERVO_RAVEN_ACTIVE == FALSE
         and GetAttackRequest(is_guard) == ATTACK_REQUEST_ULTRA then
         act(AddSpEffect, CUERVO_ULT_ACTIVE_SPEFFECT)
+        if (env(1116, CUERVO_RELIC_ULT_JUMP_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_ULT_JUMP_MARKER) == TRUE) then
+            CUERVO_RELIC_ULT_JUMP_FRAMES = CUERVO_RELIC_ULT_JUMP_FRAMES_MAX
+        end
         if GetVariable("IsLockon") == true then
             act(TurnToLockonTargetImmediately, 0)
         end
@@ -59,8 +75,15 @@ end
 
 CUERVO_DRYLEAF_VANILLA_Update = Update
 Update = function()
+    if CUERVO_RELIC_ULT_JUMP_FRAMES > 0 then
+        CUERVO_RELIC_ULT_JUMP_FRAMES = CUERVO_RELIC_ULT_JUMP_FRAMES - 1
+    end
     if CUERVO_ULT_ACTIVE == TRUE then
         CUERVO_ULT_FRAME = CUERVO_ULT_FRAME + 1
+        if CUERVO_ULT_FRAME == CUERVO_ULT_FROST_FRAME
+            and (env(1116, CUERVO_RELIC_FROST_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_FROST_MARKER) == TRUE) then
+            act(AddSpEffect, CUERVO_RELIC_FROST_BUFF)
+        end
         if CUERVO_ULT_FRAME >= CUERVO_ULT_LOCK_FRAMES then
             CUERVO_ULT_ACTIVE = FALSE
             act(ClearSpEffect, CUERVO_ULT_ACTIVE_SPEFFECT)

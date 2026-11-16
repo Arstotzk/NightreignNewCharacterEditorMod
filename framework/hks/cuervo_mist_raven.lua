@@ -19,6 +19,11 @@ CUERVO_RAVEN_STRIKE_SPEFFECT = 710003
 -- Skill in progress: hero_select.dll spends the charge and makes Cuervo invincible.
 CUERVO_RAVEN_ACTIVE_SPEFFECT = 710004
 CUERVO_RAVEN_GESTURE = 100
+-- Relic 'skill hits lower defense and slow': passive marker 710020; the
+-- follow-up jump attack applies 710021. 710021 has atkOccurrenceSpEffectId =
+-- 710022, so only hits during this short window apply the debuff.
+CUERVO_RELIC_SKILL_DEBUFF_MARKER = 710020
+CUERVO_RELIC_SKILL_DEBUFF_BUFF = 710021
 -- Calibration knobs (frames; HKS Update runs once per frame at 60 fps):
 -- crouch length, then take-off -> jump attack.
 -- ponytail: frame counts, not seconds; below 60 fps the crouch gets longer.
@@ -31,6 +36,9 @@ CUERVO_RAVEN_WARPING = FALSE
 
 function CuervoRavenJumpAttack()
     act(AddSpEffect, CUERVO_RAVEN_STRIKE_SPEFFECT)
+    if (env(1116, CUERVO_RELIC_SKILL_DEBUFF_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_SKILL_DEBUFF_MARKER) == TRUE) then
+        act(AddSpEffect, CUERVO_RELIC_SKILL_DEBUFF_BUFF)
+    end
     if GetVariable("IsLockon") == true then
         act(TurnToLockonTargetImmediately, 0)
     end

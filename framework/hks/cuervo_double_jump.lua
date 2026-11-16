@@ -223,11 +223,25 @@ end
 
 CUERVO_VANILLA_ExecEventAllBody = ExecEventAllBody
 ExecEventAllBody = function(event)
+    if event == "W_JumpAttack_Start_Falling" then
+        CuervoJumpAttackBuff()
+    end
     if event == "W_WallJumpReady" and CUERVO_IN_WALL_START == TRUE then
         CUERVO_PENDING_WALL_READY = TRUE
         return CUERVO_VANILLA_ExecEventAllBody("W_Jump_Loop")
     end
     return CUERVO_VANILLA_ExecEventAllBody(event)
+end
+
+-- The jump-attack behavior states fire the falling event through hkbFireEvent
+-- (research/hks/c0000.lua lines 25834-25850, 27718+), bypassing ExecEventAllBody;
+-- without this wrapper the jump relics (710026/710029/710031) never saw it.
+CUERVO_VANILLA_hkbFireEvent = hkbFireEvent
+hkbFireEvent = function(event, ...)
+    if event == "W_JumpAttack_Start_Falling" then
+        CuervoJumpAttackBuff()
+    end
+    return CUERVO_VANILLA_hkbFireEvent(event, ...)
 end
 
 CUERVO_VANILLA_Jump_Loop_onUpdate = Jump_Loop_onUpdate
@@ -244,44 +258,79 @@ end
 -- power, timed; added when a jump attack starts, cleared shortly after landing so
 -- follow-up ground attacks get no bonus.
 CUERVO_JUMP_ATTACK_SPEFFECT = 710006
+-- Relic effects checked on every jump attack. Each is gated by a passive marker
+-- from its relic, so only the equipped relic's effect is applied.
+CUERVO_RELIC_JUMP_STAMINA_MARKER = 710026
+CUERVO_RELIC_JUMP_STAMINA_BUFF = 710027
+CUERVO_RELIC_JUMP_STAMINA_INSTANT = 710028
+CUERVO_RELIC_JUMP_HP_MARKER = 710029
+CUERVO_RELIC_JUMP_HP_BUFF = 710030
+-- 710033 is the extra jump attack damage while the ultimate's 15 s window is
+-- active (CUERVO_RELIC_ULT_JUMP_FRAMES, owned by cuervo_dryleaf_ult.lua).
+-- Cleared together with 710006 on landing.
+CUERVO_RELIC_ULT_JUMP_ATTACK_BUFF = 710033
 -- Calibration knob: grounded frames after which the bonus is cleared (the landing
 -- hit lands on touch-down). ponytail: frame count, not seconds.
 CUERVO_JUMP_ATTACK_CLEAR_FRAMES = 30
 CUERVO_JUMP_ATTACK_ACTIVE = FALSE
+-- Guard so one jump-attack press applies the buffs once: vanilla fires
+-- W_JumpAttack_Start_Falling both through ExecEventAllBody (ExecJumpAttack) and
+-- directly through hkbFireEvent (jump-attack behavior states), and both wrapped
+-- entry points call CuervoJumpAttackBuff. Cleared on the ground.
+CUERVO_JUMP_ATTACK_BUFF_FIRED = FALSE
 CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
+CUERVO_RELIC_JUMP_STAMINA_PENDING = FALSE
 
 function CuervoJumpAttackBuff()
+    if CUERVO_JUMP_ATTACK_BUFF_FIRED == TRUE then
+        return
+    end
+    CUERVO_JUMP_ATTACK_BUFF_FIRED = TRUE
+    local applied = FALSE
+    -- The passive marker is normally present on Cuervo's helm. Relic effects
+    -- are checked separately so they still work if the player changed the helm
+    -- (or the save lost the passive marker) but keeps the relic.
     if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
         act(AddSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
+        applied = TRUE
+    end
+    if (env(1116, CUERVO_RELIC_JUMP_STAMINA_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_JUMP_STAMINA_MARKER) == TRUE) then
+        -- Apply on landing, after the attack has paid its stamina cost. At attack
+        -- start the instant restore is wasted on a full stamina bar.
+        CUERVO_RELIC_JUMP_STAMINA_PENDING = TRUE
+        applied = TRUE
+    end
+    if (env(1116, CUERVO_RELIC_JUMP_HP_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_JUMP_HP_MARKER) == TRUE) then
+        act(AddSpEffect, CUERVO_RELIC_JUMP_HP_BUFF)
+        applied = TRUE
+    end
+    if (CUERVO_RELIC_ULT_JUMP_FRAMES or 0) > 0 then
+        act(AddSpEffect, CUERVO_RELIC_ULT_JUMP_ATTACK_BUFF)
+        applied = TRUE
+    end
+    if applied == TRUE then
         CUERVO_JUMP_ATTACK_ACTIVE = TRUE
         CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
     end
 end
 
-CUERVO_JA_VANILLA_Falling_onActivate = JumpAttack_Start_Falling_onActivate
-JumpAttack_Start_Falling_onActivate = function()
-    CuervoJumpAttackBuff()
-    return CUERVO_JA_VANILLA_Falling_onActivate()
-end
-CUERVO_JA_VANILLA_Falling_F_onActivate = JumpAttack_Start_Falling_F_onActivate
-JumpAttack_Start_Falling_F_onActivate = function()
-    CuervoJumpAttackBuff()
-    return CUERVO_JA_VANILLA_Falling_F_onActivate()
-end
-CUERVO_JA_VANILLA_Falling_D_onActivate = JumpAttack_Start_Falling_D_onActivate
-JumpAttack_Start_Falling_D_onActivate = function()
-    CuervoJumpAttackBuff()
-    return CUERVO_JA_VANILLA_Falling_D_onActivate()
-end
-
 CUERVO_JA_VANILLA_Update = Update
 Update = function()
+    if CUERVO_JUMP_ATTACK_BUFF_FIRED == TRUE and env(201) == TRUE then
+        CUERVO_JUMP_ATTACK_BUFF_FIRED = FALSE
+    end
     if CUERVO_JUMP_ATTACK_ACTIVE == TRUE then
         if env(201) == TRUE then -- on the ground
             CUERVO_JUMP_ATTACK_GROUND_FRAMES = CUERVO_JUMP_ATTACK_GROUND_FRAMES + 1
+            if CUERVO_RELIC_JUMP_STAMINA_PENDING == TRUE then
+                act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_BUFF)
+                act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_INSTANT)
+                CUERVO_RELIC_JUMP_STAMINA_PENDING = FALSE
+            end
             if CUERVO_JUMP_ATTACK_GROUND_FRAMES >= CUERVO_JUMP_ATTACK_CLEAR_FRAMES then
                 CUERVO_JUMP_ATTACK_ACTIVE = FALSE
                 act(ClearSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
+                act(ClearSpEffect, CUERVO_RELIC_ULT_JUMP_ATTACK_BUFF)
             end
         else
             CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
