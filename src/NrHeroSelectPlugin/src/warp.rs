@@ -126,10 +126,14 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
         crate::log("mist raven: skill charge spent");
     }
     st.active_on = active;
-    // During the crouch the dodge SpEffect (damage cut to 0) protects Cuervo
-    // instead of the flag, so hits still reach HKS ExecDamage (relic trigger).
-    let dodging = active && has_speffect(p, DODGE_SPEFFECT)?;
-    let invincible = (active && !dodging) || has_speffect(p, ULT_SPEFFECT)?;
+    // The 0.6 s dodge marker has two sources. During the skill crouch a hit
+    // must reach ExecDamage (relic 1990); on a double jump it must not cause
+    // a hit reaction, even if the attack would knock the player down at 0 HP damage.
+    let dodge_window = has_speffect(p, DODGE_SPEFFECT)?;
+    let invincible = match (active, dodge_window) {
+        (true, false) | (false, true) => true, // post-crouch skill or second takeoff
+        _ => has_speffect(p, ULT_SPEFFECT)?,
+    };
     if invincible || invincible != st.invincible_on {
         let flags = rd::<u8>(p + 0x1F3)?;
         wr(p + 0x1F3, if invincible { flags | 0x10 } else { flags & !0x10 });
