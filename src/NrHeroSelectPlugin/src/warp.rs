@@ -83,15 +83,41 @@ unsafe fn wr<T: Copy>(addr: usize, v: T) {
     (addr as *mut T).write_unaligned(v)
 }
 
+/// Diagnostic: which Cuervo relic/passive/temporary effects the game actually
+/// put on the player. Logged only when the set changes.
+const RELIC_MARKERS: [i32; 20] = [
+    710000, 710004, 710005, 710006, 710010, 710020, 710021, 710023, 710024,
+    710026, 710027, 710028, 710029, 710030, 710031, 710032, 710033, 710035, 710036, 710041,
+];
+
 #[derive(Default)]
 pub struct State {
     warp_on: bool,
     active_on: bool,
     invincible_on: bool,
+    marker_tick: u32,
+    marker_last: String,
 }
 
 unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let p = player(base)?;
+    st.marker_tick = st.marker_tick.wrapping_add(1);
+    if st.marker_tick >= 125 {
+        st.marker_tick = 0;
+        let mut present = String::new();
+        for id in RELIC_MARKERS {
+            if matches!(has_speffect(p, id), Some(true)) {
+                if !present.is_empty() {
+                    present.push(',');
+                }
+                present.push_str(&id.to_string());
+            }
+        }
+        if present != st.marker_last {
+            crate::log(&format!("relic markers: [{present}]"));
+            st.marker_last = present;
+        }
+    }
     let active = has_speffect(p, ACTIVE_SPEFFECT)?;
     if active && !st.active_on {
         let skill: usize = rd(rd::<usize>(p + 0x1B8)? + 0x148)?;

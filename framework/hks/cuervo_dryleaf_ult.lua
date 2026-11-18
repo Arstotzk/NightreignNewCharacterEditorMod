@@ -15,17 +15,16 @@
 
 CUERVO_ULT_ACTIVE_SPEFFECT = 710005
 CUERVO_ULT_GESTURE = 96
--- Relic 'ultimate inflicts frostbite': passive marker 710023. At the final
--- stomp frame we apply 710024 for 1 s; its atkOccurrenceSpEffectId 710037
--- (Freezing Grease clone, 280 buildup) applies frostbite. SpEffectVfxParam
--- 710024 plays the Freezing Pot burst, so the VFX is gated by the relic too.
+-- 710023 delivers frost through the tagged shockwave hit. The frame counter
+-- only plays the relic's Freezing Pot burst; it never arms/disarms the hit.
 CUERVO_RELIC_FROST_MARKER = 710023
 CUERVO_RELIC_FROST_BUFF = 710024
-CUERVO_ULT_FROST_FRAME = 95
+CUERVO_ULT_FROST_FRAME = 90
 -- Relic 'ultimate boosts jump attacks': passive marker 710031. We use a global
 -- frame countdown instead of a timed SpEffect: GetSpEffectID did not see the
 -- timed 710032 reliably, so jump attacks never got the bonus in game.
 CUERVO_RELIC_ULT_JUMP_MARKER = 710031
+CUERVO_RELIC_ULT_JUMP_ICON = 710032 -- visible 15 s buff icon/text
 CUERVO_RELIC_ULT_JUMP_FRAMES = 0
 CUERVO_RELIC_ULT_JUMP_FRAMES_MAX = 900 -- 15 s at 60 fps
 -- Calibration knob (frames at 60 fps, 130 = 2.17 s): no input cancels until after
@@ -46,6 +45,7 @@ ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, arts
         act(AddSpEffect, CUERVO_ULT_ACTIVE_SPEFFECT)
         if (env(1116, CUERVO_RELIC_ULT_JUMP_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_ULT_JUMP_MARKER) == TRUE) then
             CUERVO_RELIC_ULT_JUMP_FRAMES = CUERVO_RELIC_ULT_JUMP_FRAMES_MAX
+            act(AddSpEffect, CUERVO_RELIC_ULT_JUMP_ICON)
         end
         if GetVariable("IsLockon") == true then
             act(TurnToLockonTargetImmediately, 0)

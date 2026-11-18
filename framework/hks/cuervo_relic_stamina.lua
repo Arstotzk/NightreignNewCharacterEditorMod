@@ -12,6 +12,9 @@
 CUERVO_RELIC_STAMINA_MARKER = 710035
 CUERVO_RELIC_STAMINA_BUFF = 710036
 CUERVO_RELIC_STAMINA_MAX = 0
+-- Owner-requested timing: 1 s buff, refreshed every 0.3 s (18 frames at 60 fps).
+-- Start at 0 so the first application is immediate.
+CUERVO_RELIC_STAMINA_REFRESH = 0
 
 CUERVO_RELIC_STAMINA_VANILLA_Update = Update
 Update = function()
@@ -21,8 +24,14 @@ Update = function()
             CUERVO_RELIC_STAMINA_MAX = stamina
         end
         if CUERVO_RELIC_STAMINA_MAX > 0 and stamina >= CUERVO_RELIC_STAMINA_MAX then
-            act(AddSpEffect, CUERVO_RELIC_STAMINA_BUFF)
+            if CUERVO_RELIC_STAMINA_REFRESH <= 0 then
+                act(AddSpEffect, CUERVO_RELIC_STAMINA_BUFF)
+                CUERVO_RELIC_STAMINA_REFRESH = 18
+            end
         end
+    end
+    if CUERVO_RELIC_STAMINA_REFRESH > 0 then
+        CUERVO_RELIC_STAMINA_REFRESH = CUERVO_RELIC_STAMINA_REFRESH - 1
     end
     return CUERVO_RELIC_STAMINA_VANILLA_Update()
 end

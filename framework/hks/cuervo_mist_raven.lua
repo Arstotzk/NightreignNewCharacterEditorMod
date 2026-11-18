@@ -65,6 +65,18 @@ function CuervoRavenWarp()
     ExecEventAllBody("W_Jump_N")
 end
 
+-- The follow-up uses the ordinary heavy jump moveset. If it missed, do not let
+-- a new manual jump inherit its short debuff window. The skill's own takeoff
+-- uses W_Jump_N directly, not ExecJump.
+CUERVO_RAVEN_VANILLA_ExecJump = ExecJump
+ExecJump = function()
+    local jumped = CUERVO_RAVEN_VANILLA_ExecJump()
+    if jumped == TRUE and env(GetSpEffectID, CUERVO_RELIC_SKILL_DEBUFF_BUFF) == TRUE then
+        act(ClearSpEffect, CUERVO_RELIC_SKILL_DEBUFF_BUFF)
+    end
+    return jumped
+end
+
 CUERVO_MIST_RAVEN_VANILLA_ExecAttack = ExecAttack
 ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, artsr2, is_stealth_rolling)
     if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE and GetVariable("AddFookShotBlend") ~= 1

@@ -221,9 +221,18 @@ WallJumpStart_onDeactivate = function()
     return CUERVO_VANILLA_WallJumpStart_onDeactivate()
 end
 
+-- Vanilla starts a jump attack through several entry points and uses three
+-- event names: W_JumpAttack_Start_Falling, _F and _D. All of them must feed
+-- CuervoJumpAttackBuff, or the jump relics work only for some jump directions.
+function CuervoIsJumpAttackStart(event)
+    return event == "W_JumpAttack_Start_Falling"
+        or event == "W_JumpAttack_Start_Falling_F"
+        or event == "W_JumpAttack_Start_Falling_D"
+end
+
 CUERVO_VANILLA_ExecEventAllBody = ExecEventAllBody
 ExecEventAllBody = function(event)
-    if event == "W_JumpAttack_Start_Falling" then
+    if CuervoIsJumpAttackStart(event) then
         CuervoJumpAttackBuff()
     end
     if event == "W_WallJumpReady" and CUERVO_IN_WALL_START == TRUE then
@@ -234,14 +243,23 @@ ExecEventAllBody = function(event)
 end
 
 -- The jump-attack behavior states fire the falling event through hkbFireEvent
--- (research/hks/c0000.lua lines 25834-25850, 27718+), bypassing ExecEventAllBody;
--- without this wrapper the jump relics (710026/710029/710031) never saw it.
+-- (research/hks/c0000.lua lines 25834-25850, 27718+), bypassing ExecEventAllBody.
 CUERVO_VANILLA_hkbFireEvent = hkbFireEvent
 hkbFireEvent = function(event, ...)
-    if event == "W_JumpAttack_Start_Falling" then
+    if CuervoIsJumpAttackStart(event) then
         CuervoJumpAttackBuff()
     end
     return CUERVO_VANILLA_hkbFireEvent(event, ...)
+end
+
+-- JumpAttack_Start_Falling_*_onUpdate starts the attack through ExecEventNoReset
+-- (research/hks/c0000.lua lines 26781-26798, 27068-27337), a third path.
+CUERVO_VANILLA_ExecEventNoReset = ExecEventNoReset
+ExecEventNoReset = function(event, ...)
+    if CuervoIsJumpAttackStart(event) then
+        CuervoJumpAttackBuff()
+    end
+    return CUERVO_VANILLA_ExecEventNoReset(event, ...)
 end
 
 CUERVO_VANILLA_Jump_Loop_onUpdate = Jump_Loop_onUpdate
@@ -258,13 +276,14 @@ end
 -- power, timed; added when a jump attack starts, cleared shortly after landing so
 -- follow-up ground attacks get no bonus.
 CUERVO_JUMP_ATTACK_SPEFFECT = 710006
--- Relic effects checked on every jump attack. Each is gated by a passive marker
--- from its relic, so only the equipped relic's effect is applied.
+-- 1991 and 1992 send the same receipt to the attacker from the native jump-hit
+-- event (state 2103, attack subcategory 102); starting an animation pays nothing.
 CUERVO_RELIC_JUMP_STAMINA_MARKER = 710026
 CUERVO_RELIC_JUMP_STAMINA_BUFF = 710027
 CUERVO_RELIC_JUMP_STAMINA_INSTANT = 710028
 CUERVO_RELIC_JUMP_HP_MARKER = 710029
 CUERVO_RELIC_JUMP_HP_BUFF = 710030
+CUERVO_RELIC_JUMP_HIT = 710041
 -- 710033 is the extra jump attack damage while the ultimate's 15 s window is
 -- active (CUERVO_RELIC_ULT_JUMP_FRAMES, owned by cuervo_dryleaf_ult.lua).
 -- Cleared together with 710006 on landing.
@@ -280,6 +299,11 @@ CUERVO_JUMP_ATTACK_ACTIVE = FALSE
 CUERVO_JUMP_ATTACK_BUFF_FIRED = FALSE
 CUERVO_JUMP_ATTACK_GROUND_FRAMES = 0
 CUERVO_RELIC_JUMP_STAMINA_PENDING = FALSE
+CUERVO_RELIC_JUMP_PAID = FALSE
+CUERVO_RELIC_JUMP_WAS_GROUNDED = TRUE
+-- Last seen JumpAttackForm: the Update fallback catches every jump attack even
+-- when the behavior graph bypasses all three event entry points.
+CUERVO_JUMP_ATTACK_FORM_LAST = 0
 
 function CuervoJumpAttackBuff()
     if CUERVO_JUMP_ATTACK_BUFF_FIRED == TRUE then
@@ -287,21 +311,9 @@ function CuervoJumpAttackBuff()
     end
     CUERVO_JUMP_ATTACK_BUFF_FIRED = TRUE
     local applied = FALSE
-    -- The passive marker is normally present on Cuervo's helm. Relic effects
-    -- are checked separately so they still work if the player changed the helm
-    -- (or the save lost the passive marker) but keeps the relic.
+    -- Damage modifiers must be on before the hit is calculated.
     if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
         act(AddSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
-        applied = TRUE
-    end
-    if (env(1116, CUERVO_RELIC_JUMP_STAMINA_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_JUMP_STAMINA_MARKER) == TRUE) then
-        -- Apply on landing, after the attack has paid its stamina cost. At attack
-        -- start the instant restore is wasted on a full stamina bar.
-        CUERVO_RELIC_JUMP_STAMINA_PENDING = TRUE
-        applied = TRUE
-    end
-    if (env(1116, CUERVO_RELIC_JUMP_HP_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_JUMP_HP_MARKER) == TRUE) then
-        act(AddSpEffect, CUERVO_RELIC_JUMP_HP_BUFF)
         applied = TRUE
     end
     if (CUERVO_RELIC_ULT_JUMP_FRAMES or 0) > 0 then
@@ -314,19 +326,45 @@ function CuervoJumpAttackBuff()
     end
 end
 
+function CuervoUpdateJumpHit(grounded)
+    if grounded == FALSE and CUERVO_RELIC_JUMP_WAS_GROUNDED == TRUE then
+        CUERVO_RELIC_JUMP_PAID = FALSE
+    end
+    CUERVO_RELIC_JUMP_WAS_GROUNDED = grounded
+    if env(GetSpEffectID, CUERVO_RELIC_JUMP_HIT) == TRUE then
+        act(ClearSpEffect, CUERVO_RELIC_JUMP_HIT)
+        if CUERVO_RELIC_JUMP_PAID == FALSE then
+            CUERVO_RELIC_JUMP_PAID = TRUE -- both blades / several enemies: once per flight
+            if env(GetSpEffectID, CUERVO_RELIC_JUMP_HP_MARKER) == TRUE then
+                act(AddSpEffect, CUERVO_RELIC_JUMP_HP_BUFF)
+            end
+            if env(GetSpEffectID, CUERVO_RELIC_JUMP_STAMINA_MARKER) == TRUE then
+                CUERVO_RELIC_JUMP_STAMINA_PENDING = TRUE
+            end
+        end
+    end
+    if CUERVO_RELIC_JUMP_STAMINA_PENDING == TRUE and grounded == TRUE then
+        CUERVO_RELIC_JUMP_STAMINA_PENDING = FALSE
+        act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_BUFF)
+        act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_INSTANT)
+    end
+end
+
 CUERVO_JA_VANILLA_Update = Update
 Update = function()
-    if CUERVO_JUMP_ATTACK_BUFF_FIRED == TRUE and env(201) == TRUE then
+    local grounded = env(201)
+    CuervoUpdateJumpHit(grounded)
+    local jump_form = GetVariable("JumpAttackForm") or 0
+    if jump_form > 0 and CUERVO_JUMP_ATTACK_FORM_LAST == 0 and grounded == FALSE then
+        CuervoJumpAttackBuff()
+    end
+    CUERVO_JUMP_ATTACK_FORM_LAST = jump_form
+    if CUERVO_JUMP_ATTACK_BUFF_FIRED == TRUE and grounded == TRUE then
         CUERVO_JUMP_ATTACK_BUFF_FIRED = FALSE
     end
     if CUERVO_JUMP_ATTACK_ACTIVE == TRUE then
-        if env(201) == TRUE then -- on the ground
+        if grounded == TRUE then
             CUERVO_JUMP_ATTACK_GROUND_FRAMES = CUERVO_JUMP_ATTACK_GROUND_FRAMES + 1
-            if CUERVO_RELIC_JUMP_STAMINA_PENDING == TRUE then
-                act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_BUFF)
-                act(AddSpEffect, CUERVO_RELIC_JUMP_STAMINA_INSTANT)
-                CUERVO_RELIC_JUMP_STAMINA_PENDING = FALSE
-            end
             if CUERVO_JUMP_ATTACK_GROUND_FRAMES >= CUERVO_JUMP_ATTACK_CLEAR_FRAMES then
                 CUERVO_JUMP_ATTACK_ACTIVE = FALSE
                 act(ClearSpEffect, CUERVO_JUMP_ATTACK_SPEFFECT)
