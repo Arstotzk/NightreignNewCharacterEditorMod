@@ -137,6 +137,7 @@ Update = function()
             end
         elseif CUERVO_RAVEN_FRAME == CUERVO_RAVEN_CROUCH_FRAMES + CUERVO_RAVEN_ATTACK_FRAMES then
             CUERVO_RAVEN_ACTIVE = FALSE
+            act(AddSpEffect, 710042) -- arrival feathers after the native warp, even if already grounded
             if env(201) == FALSE then -- still airborne
                 CuervoRavenJumpAttack()
             end

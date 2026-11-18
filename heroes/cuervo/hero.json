@@ -128,6 +128,9 @@
     "art": 0
   },
   "params": [
+    {"param": "HeroParam", "id": 11, "from": 11, "set": {"characterAbilityCooldown": 15}},
+    {"param": "SpEffectParam", "id": 710042, "from": 7500300, "set": {"_note": "Visual-only arrival feathers; no dodge or warp marker.", "effectEndurance": 0.2, "spCategory": 0, "vfxId": 710001}},
+    {"param": "SpEffectParam", "id": 710043, "from": 7500300, "set": {"_note": "Invisible one-second grace timer when Full Breath leaves full stamina.", "effectEndurance": 1, "spCategory": 0}},
     {
       "param": "AntiqueStandParam",
       "id": 2007,
@@ -368,7 +371,7 @@
     {"param": "SpEffectParam", "id": 710032, "from": 7500300, "set": {"_note": "Visible 15 s buff after the ultimate: while active, jump attacks get extra damage from 710033. Icon/text show the window on the HUD.", "effectEndurance": 15, "iconId": 20406, "spEffectTextId_1": 121102, "spCategory": 36}},
     {"param": "SpEffectParam", "id": 710033, "from": 7031302, "set": {"_note": "Extra jump-attack damage while the ultimate timer is active. Duration matches the passive jump buff; HKS clears both after landing. Icon/text show the buff.", "effectEndurance": 10, "maxStaminaRate": 1, "physicsAttackRate": 1.15, "magicAttackRate": 1.15, "fireAttackRate": 1.15, "thunderAttackRate": 1.15, "darkAttackRate": 1.15, "secondaryIconId": -1, "vfxId": -1, "invocationConditionsStateChange1": 0, "spEffectTextId_1": 121102, "spEffectTextId_2": -1, "spCategory": 34, "iconId": 20406}},
     {"param": "SpEffectParam", "id": 710034, "from": 7643100, "set": {"_note": "Relic stat swap B: Mind/Int up, Dex down. Modifier rows 310100/310101. First-session working configuration: invocation 0, isNumericEffect 1, no extra passive.", "heroStatusModifier": 310100, "invocationConditionsStateChange1": 0}},
-    {"param": "SpEffectParam", "id": 710036, "from": 7031302, "set": {"_note": "Attack buff while stamina is at maximum: +15% all damage, 1 s, refreshed every 0.3 s by HKS (owner-requested timing).", "effectEndurance": 1, "maxStaminaRate": 1, "physicsAttackRate": 1.15, "magicAttackRate": 1.15, "fireAttackRate": 1.15, "thunderAttackRate": 1.15, "darkAttackRate": 1.15, "secondaryIconId": -1, "vfxId": -1, "invocationConditionsStateChange1": 0, "spEffectTextId_1": 121102, "spEffectTextId_2": -1, "spCategory": 35}},
+    {"param": "SpEffectParam", "id": 710036, "from": 7031302, "set": {"_note": "Full Breath: one continuous +15% buff. HKS removes it after grace timer 710043 or on unequip.", "effectEndurance": -1, "maxStaminaRate": 1, "physicsAttackRate": 1.15, "magicAttackRate": 1.15, "fireAttackRate": 1.15, "thunderAttackRate": 1.15, "darkAttackRate": 1.15, "secondaryIconId": -1, "vfxId": -1, "invocationConditionsStateChange1": 0, "spEffectTextId_1": 121102, "spEffectTextId_2": -1, "spCategory": 35}},
     {"param": "SpEffectParam", "id": 710038, "from": 7500300, "set": {"_note": "Unused: custom state 2257 was a Kimi experiment; the stat swaps worked in the first session with invocation 0 and do not need it. Kept as a free row.", "stateInfo": 2257, "effectEndurance": -1, "spCategory": 0, "iconId": -1, "spEffectTextId_1": -1, "vfxId": -1}},
     {"param": "HeroStatusParam", "id": 310000, "from": 301000, "set": {"_note": "Cuervo stat swap A, level 1: Str +2, Vig +1, End -2.", "totalLevel": 1, "statVigor": 1, "statMind": 0, "statEndurance": -2, "statStrength": 2, "statDexterity": 0, "statIntelligence": 0, "statFaith": 0, "statArcane": 0}},
     {"param": "HeroStatusParam", "id": 310001, "from": 301001, "set": {"_note": "Cuervo stat swap A, level 12: Str +20, Vig +5, End -13.", "totalLevel": 12, "statVigor": 5, "statMind": 0, "statEndurance": -13, "statStrength": 20, "statDexterity": 0, "statIntelligence": 0, "statFaith": 0, "statArcane": 0}},
