@@ -7,8 +7,8 @@
 -- 1. Gesture "Plea" (GestureParam 100, goods 9041; looped a000 81000/81001)
 --    + dodge SpEffect (feathers, no damage, 0.6 s).
 -- 2. No lock-on: back to idle after CUERVO_RAVEN_DODGE_ONLY_FRAMES (dodge only).
---    Locked on: after CUERVO_RAVEN_CROUCH_FRAMES warp marker SpEffect (feathers
---    again) + neutral jump. hero_select.dll (src/NrHeroSelectPlugin/src/warp.rs)
+--    Locked on: after CUERVO_RAVEN_CROUCH_FRAMES warp marker SpEffect
+--    + neutral jump. hero_select.dll (src/NrHeroSelectPlugin/src/warp.rs)
 --    sees the marker and moves Cuervo behind and above the target.
 -- 3. After CUERVO_RAVEN_ATTACK_FRAMES more: x1.6 attack power SpEffect, turn to
 --    the target, heavy jump attack (Hookclaws anims in a251).

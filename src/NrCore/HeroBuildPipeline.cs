@@ -961,6 +961,9 @@ namespace NrCore
                 // teleport marker. hero_select.dll watches the player's SpEffect list
                 // for it and warps the player behind the locked-on target.
                 var warp = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 1 };
+                // The marker precedes the native position change. Arrival has its
+                // own one-shot VFX so it plays at the destination.
+                ParamSet.Set(warp, "vfxId", -1);
                 ParamSet.AddOrReplace(param, warp);
 
                 // Marker + 3 (Cuervo 710003): x1.6 attack power for the skill's strike.
@@ -1009,6 +1012,10 @@ namespace NrCore
                 ParamSet.Set(vfx, "midstDmyId", (short)-1);
                 ParamSet.Set(vfx, "initSfxId", 440705);
                 ParamSet.Set(vfx, "initDmyId", (short)220);
+                // Row 50's category 3 / priority 90 loses to stamina regen
+                // (5352: category 3 / priority 80; lower wins).
+                ParamSet.Set(vfx, "playCategory", (byte)6);
+                ParamSet.Set(vfx, "playPriority", (byte)0);
                 ParamSet.AddOrReplace(param, vfx);
             });
 

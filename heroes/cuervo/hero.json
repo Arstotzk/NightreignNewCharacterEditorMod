@@ -129,7 +129,8 @@
   },
   "params": [
     {"param": "HeroParam", "id": 11, "from": 11, "set": {"characterAbilityCooldown": 15}},
-    {"param": "SpEffectParam", "id": 710042, "from": 7500300, "set": {"_note": "Visual-only arrival feathers; no dodge or warp marker.", "effectEndurance": 0.2, "spCategory": 0, "vfxId": 710001}},
+    {"param": "SpEffectVfxParam", "id": 710042, "from": 50, "set": {"_note": "Arrival burst: distinct VFX and playback category from both departure and stamina regen.", "initSfxId": 440705, "initDmyId": 220, "midstSfxId": -1, "midstDmyId": -1, "playCategory": 7, "playPriority": 0}},
+    {"param": "SpEffectParam", "id": 710042, "from": 7500300, "set": {"_note": "Visual-only arrival feathers; no dodge or warp marker.", "effectEndurance": 0.2, "spCategory": 0, "vfxId": 710042}},
     {"param": "SpEffectParam", "id": 710043, "from": 7500300, "set": {"_note": "Invisible one-second grace timer when Full Breath leaves full stamina.", "effectEndurance": 1, "spCategory": 0}},
     {
       "param": "AntiqueStandParam",
