@@ -1,11 +1,12 @@
-"""Pack custom hero icon art into the menu sprite atlases.
+"""Pack custom hero icons and Visual Codex illustrations into the menu atlases.
 
 Reads the NrHeroBuilder report (hero slots, icon ids, pack configs), builds one
 DXT5 atlas with all custom icons and adds it to copies of the game's
 01_common_{h,l}.tpf.dcx / .sblytbnd.dcx. Results go to <out>/menu/.
 
-Sprite names follow the game: MENU_MenuIcon_<id>.png. Icon ids come from the
-report (Ids.iconBase + kind), kinds must match NrCore.HeroIds.
+Icon names follow the game: MENU_MenuIcon_<id>.png. Icon ids come from the
+report (Ids.iconBase + kind), kinds must match NrCore.HeroIds. Codex art uses
+the MENU_Ch_Mod_<slot> names linked from gfx_add_codex_heroes.py.
 
 usage: python scripts/build_hero_icons.py --report build/report.json --out dist_plugin
 """
@@ -19,6 +20,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image
+from gfx_add_codex_heroes import artwork, custom_heroes, sprite_name
 
 ROOT = Path(__file__).resolve().parent.parent
 WITCHY = ROOT / 'tools' / 'WitchyBND' / 'WitchyBND.exe'
@@ -55,7 +57,29 @@ def collect(report):
                         if assets.get(k.lower()) and (cfg_path.parent / assets[k.lower()]).is_file()), None)
             if rel:
                 img = Image.open(cfg_path.parent / rel).convert('RGBA').resize((size, size), Image.LANCZOS)
-                sprites.append((base + kind, img))
+                sprites.append((f'MENU_MenuIcon_{base + kind}', img))
+    return sprites
+
+
+def collect_codex(report):
+    sprites = []
+    for hero in custom_heroes(report):
+        path = artwork(hero)
+        if path is None:
+            continue
+        with Image.open(path) as source:
+            art = source.convert('RGBA')
+        bounds = art.getchannel('A').getbbox()
+        if bounds:
+            art = art.crop(bounds)
+        # Match the vanilla HeroImage frame without stretching the source art.
+        width, height = 986, 1414
+        scale = min(width / art.width, (height - 40) / art.height)
+        art = art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))),
+                         Image.LANCZOS)
+        card = Image.new('RGBA', (width, height))
+        card.alpha_composite(art, ((width - art.width) // 2, height - art.height))
+        sprites.append((sprite_name(hero['Slot']), card))
     return sprites
 
 
@@ -80,9 +104,9 @@ def pack(sprites, width=1024, pad=4):
 def layout_xml(places, size, variant):
     folder = 'High' if variant == 'h' else 'Low'
     lines = [f'<TextureAtlas imagePath="W:\\CL\\data\\Target\\INTERROOT_win64\\menu\\ScaleForm\\Tif\\01_Common\\{folder}\\{ATLAS}.tif" width="{size[0]}" height="{size[1]}">']
-    for sid, img, x, y in sorted(places):
+    for name, img, x, y in sorted(places, key=lambda place: place[0]):
         w, h = img.size
-        lines.append(f'\t<SubTexture name="MENU_MenuIcon_{sid}.png" x="{x}" width="{w}" y="{y}" height="{h}" originalWidth="{w}" originalHeight="{h}" half="0"/>')
+        lines.append(f'\t<SubTexture name="{name}.png" x="{x}" width="{w}" y="{y}" height="{h}" originalWidth="{w}" originalHeight="{h}" half="0"/>')
     lines.append('</TextureAtlas>')
     return '\n'.join(lines) + '\n'
 
@@ -143,7 +167,8 @@ def main():
     args = ap.parse_args()
 
     report = json.loads(Path(args.report).read_text(encoding='utf-8-sig'))
-    sprites = collect(report)
+    codex = collect_codex(report)
+    sprites = collect(report) + codex
     if not sprites:
         print('icons: no custom icon assets, skipped')
         return
@@ -152,7 +177,7 @@ def main():
     out_menu.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='nr_icons_') as tmp:
         work = Path(tmp)
-        atlas, places = pack(sprites)
+        atlas, places = pack(sprites, width=2048 if len(codex) > 1 else 1024)
         dds = work / f'{ATLAS}.dds'
         atlas.save(dds, pixel_format='DXT5')
         atlas.save(out_menu.parent / 'icons_atlas_preview.png')  # handy for checking, ignored by the game

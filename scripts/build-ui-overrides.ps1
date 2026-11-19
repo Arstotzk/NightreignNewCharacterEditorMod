@@ -2,6 +2,7 @@ param(
   [string]$Out = "dist",
   [string]$Game = "",
   [string]$WorkDir = "research\ui_build",
+  [string]$Report = "",
   [switch]$KeepWork,
   [switch]$RequireTools
 )
@@ -92,6 +93,9 @@ try {
     @{ Name = '02_600_heroselect.gfx'; Sprites = '80,91' },
     @{ Name = '02_810_trainingareaheroselect.gfx'; Sprites = '26' }
   )
+  if ($Report) {
+    $files += @{ Name = '02_302_archive_hero.gfx'; Codex = $true }
+  }
 
   $bhd = Join-Path $gameDir 'data0.bhd'
   $bdt = Join-Path $gameDir 'data0.bdt'
@@ -105,8 +109,12 @@ try {
     & $java -jar $ffdec -swf2xml $source $xml | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "FFDec failed to export $($file.Name)" }
 
-    & $python (Join-Path $PSScriptRoot 'gfx_add_row.py') $xml $xml3 --sprites $file.Sprites --from-row 0 --to-row 2 --y 4160 | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "gfx_add_row.py failed for $($file.Name)" }
+    if ($file.Codex) {
+      & $python (Join-Path $PSScriptRoot 'gfx_add_codex_heroes.py') $xml $xml3 --report $Report | Out-Host
+    } else {
+      & $python (Join-Path $PSScriptRoot 'gfx_add_row.py') $xml $xml3 --sprites $file.Sprites --from-row 0 --to-row 2 --y 4160 | Out-Host
+    }
+    if ($LASTEXITCODE -ne 0) { throw "GFX patch failed for $($file.Name)" }
 
     $destination = Join-Path $outMenu $file.Name
     & $java -jar $ffdec -xml2swf $xml3 $destination | Out-Null
@@ -114,7 +122,7 @@ try {
 
     $bytes = [IO.File]::ReadAllBytes($destination)
     $ascii = [Text.Encoding]::ASCII.GetString($bytes)
-    if (-not $ascii.StartsWith('GFX+') -or -not $ascii.Contains('Item_2_0')) {
+    if (-not $ascii.StartsWith('GFX+') -or (-not $file.Codex -and -not $ascii.Contains('Item_2_0'))) {
       throw "UI override validation failed: $destination"
     }
     Write-Host "UI: $destination"

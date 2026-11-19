@@ -38,6 +38,7 @@
 *.log
 *.tmp
 *.bak
+__pycache__/
 
 # OS junk
 Thumbs.db

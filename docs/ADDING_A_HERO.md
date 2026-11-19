@@ -294,6 +294,7 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 ```json
 "assets": {
   "portrait": "assets/portrait.png",
+  "codex": "assets/codex.png",
   "garb": "assets/garb_01.png",
   "portraitSmall": "assets/portrait_small.png",
   "portraitTintBlue": "assets/portrait_small_blue.png",
@@ -310,7 +311,10 @@ Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 
 PNG files, any size (they are resized). `portrait` is the grid/codex portrait
 (514 px). `garb` is the big art shown on the hero select screen (1000 px) —
-see `appearance.selectionBackground`. `portraitSmall` is the round "coin"
+see `appearance.selectionBackground`. `codex` is the large Visual Codex
+illustration (986 × 1414); it falls back to `garb`, then `portrait`. Custom
+heroes without art get an empty Codex frame instead of a different hero's
+illustration. `portraitSmall` is the round "coin"
 portrait (200 px) and also feeds
 the three co-op tint variants at `simplePortraitId + 1..3`; `portraitTint*` set
 them explicitly (they fall back to `portraitSmall`). `hud` is the small HUD

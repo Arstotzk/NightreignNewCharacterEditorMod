@@ -76,7 +76,7 @@ try {
   }
 
   if (-not $NoUi) {
-    $uiArgs = @{ Out = $Out }
+    $uiArgs = @{ Out = $Out; Report = $artReport }
     if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
     if ($UiWorkDir) { $uiArgs.WorkDir = $UiWorkDir }
     if ($RequireUi) { $uiArgs.RequireTools = $true }

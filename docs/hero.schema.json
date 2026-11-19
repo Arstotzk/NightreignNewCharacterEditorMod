@@ -146,6 +146,7 @@
       "type": "object",
       "properties": {
         "portrait": { "type": "string" },
+        "codex": { "type": "string" },
         "garb": { "type": "string" },
         "portraitSmall": { "type": "string" },
         "portraitTintBlue": { "type": "string" },

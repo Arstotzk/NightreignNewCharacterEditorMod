@@ -441,6 +441,8 @@ namespace NrCore
     public sealed class HeroAssets
     {
         public string Portrait { get; set; }
+        /// <summary>Large Visual Codex illustration; defaults to garb or portrait art.</summary>
+        public string Codex { get; set; }
         /// <summary>Small portrait: round "coin" shown in lists (vanilla simplePortraitId).</summary>
         public string PortraitSmall { get; set; }
         /// <summary>Co-op tint variants of the small portrait (silver is PortraitSmall itself).</summary>
@@ -460,6 +462,7 @@ namespace NrCore
         public IEnumerable<(string Name, string Path)> Values()
         {
             yield return ("portrait", Portrait);
+            yield return ("codex", Codex);
             yield return ("portraitSmall", PortraitSmall);
             yield return ("portraitTintBlue", PortraitTintBlue);
             yield return ("portraitTintGreen", PortraitTintGreen);
