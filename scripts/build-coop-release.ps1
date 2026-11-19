@@ -1,4 +1,8 @@
-param([string]$Out)
+param(
+    [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$')]
+    [string]$Version = 'v0.1.0-coop-test',
+    [string]$Out
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -6,12 +10,13 @@ $templates = Join-Path $root 'coop-test'
 $hero = Join-Path $root 'dist_plugin'
 $coop = Join-Path $root 'other_mods\SeamlessCoop\SeamlessCoop'
 $me3 = Join-Path $root 'tools\me3'
-$outDir = if ($Out) { [IO.Path]::GetFullPath($Out) } else { Join-Path $root 'release' }
+$releaseRoot = if ($Out) { [IO.Path]::GetFullPath($Out) } else { Join-Path $root 'release' }
+$outDir = Join-Path $releaseRoot $Version
 
 if (Test-Path -LiteralPath $outDir) {
     if (-not (Test-Path -LiteralPath $outDir -PathType Container) -or
         (Get-ChildItem -LiteralPath $outDir -Force | Select-Object -First 1)) {
-        throw "Output is not an empty directory: $outDir. Move it aside or choose -Out."
+        throw "Release already exists: $outDir. Move it aside or choose another -Version or -Out."
     }
 }
 
@@ -24,14 +29,14 @@ foreach ($required in @(
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing input: $required" }
 }
 
-$parent = Split-Path -Parent $outDir
-$stage = Join-Path $parent ('.coop-release-' + [guid]::NewGuid())
-$myMod = Join-Path $stage 'MyMod'
-$others = Join-Path $stage 'OtherMods'
+$stage = Join-Path $releaseRoot ('.coop-release-' + [guid]::NewGuid())
+$install = Join-Path $stage 'NightreignCoopTest'
+$myMod = Join-Path $install 'NightreignNewCharacterEditorMod'
+$others = Join-Path $install 'OtherMods'
 $me3Out = Join-Path $others 'me3'
 New-Item -ItemType Directory -Path $myMod, $me3Out -Force | Out-Null
 try {
-    Get-ChildItem -LiteralPath $hero | Where-Object { $_.Name -notin @('profile.me3', 'natives') } |
+    Get-ChildItem -LiteralPath $hero | Where-Object { $_.Name -notin @('profile.me3', 'natives', 'README.md') } |
         Copy-Item -Destination $myMod -Recurse
     & (Join-Path $PSScriptRoot 'build-hero-plugin.ps1') -Out $myMod
     # The existing plugin builder also writes an offline profile. Do not ship it.
@@ -48,10 +53,11 @@ try {
     if ($ext.Matches($text).Count -ne 1) { throw "Expected one save_file_extension in $ini" }
     [IO.File]::WriteAllText($ini, $ext.Replace($text, 'save_file_extension = cuervocoop'))
 
-    foreach ($name in @('play-coop.bat', 'play-coop.ps1', 'coop.me3', 'me3.toml', 'README.md')) {
-        Copy-Item -LiteralPath (Join-Path $templates $name) -Destination $stage
+    foreach ($name in @('play-coop.bat', 'play-coop.ps1', 'coop.me3', 'me3.toml')) {
+        Copy-Item -LiteralPath (Join-Path $templates $name) -Destination $install
     }
-    & (Join-Path $me3Out 'bin\me3.exe') --config-file (Join-Path $stage 'me3.toml') profile show --file (Join-Path $stage 'coop.me3')
+    Copy-Item -LiteralPath (Join-Path $templates 'README.md') -Destination $stage
+    & (Join-Path $me3Out 'bin\me3.exe') --config-file (Join-Path $install 'me3.toml') profile show --file (Join-Path $install 'coop.me3')
     if ($LASTEXITCODE -ne 0) { throw 'me3 rejected the co-op profile.' }
 
     if (Test-Path -LiteralPath $outDir) { [IO.Directory]::Delete($outDir) }

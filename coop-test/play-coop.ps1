@@ -46,6 +46,18 @@ try {
         throw 'Close Nightreign before using the co-op launcher.'
     }
 
+    if (-not $BackupOnly) {
+        $gameExe = Join-Path (Split-Path -Parent $PSScriptRoot) 'nightreign.exe'
+        if (-not (Test-Path -LiteralPath $gameExe -PathType Leaf)) {
+            throw 'Copy the whole NightreignCoopTest folder into Nightreign\Game, next to nightreign.exe, then run play-coop.bat there.'
+        }
+        $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($gameExe)
+        $versionNumber = '{0}.{1}.{2}.{3}' -f $version.FileMajorPart, $version.FileMinorPart, $version.FileBuildPart, $version.FilePrivatePart
+        if ($versionNumber -ne '1.3.3.0') {
+            throw "Unsupported Nightreign executable version: $versionNumber. This release requires Nightreign 1.03.3."
+        }
+    }
+
     $data = Join-Path $env:LOCALAPPDATA 'NightreignNewCharacterEditorMod\coop-test'
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     $lock = [IO.File]::Open((Join-Path $data 'launch.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
@@ -56,10 +68,11 @@ try {
         $config = Join-Path $PSScriptRoot 'me3.toml'
         $profile = Join-Path $PSScriptRoot 'coop.me3'
         $ini = Join-Path $PSScriptRoot 'OtherMods\SeamlessCoop\nrsc_settings.ini'
+        $mod = Join-Path $PSScriptRoot 'NightreignNewCharacterEditorMod'
         foreach ($file in @($me3, $config, $profile, $ini,
                 (Join-Path $PSScriptRoot 'OtherMods\SeamlessCoop\nrsc.dll'),
-                (Join-Path $PSScriptRoot 'MyMod\natives\hero_select.dll'),
-                (Join-Path $PSScriptRoot 'MyMod\regulation.bin'))) {
+                (Join-Path $mod 'natives\hero_select.dll'),
+                (Join-Path $mod 'regulation.bin'))) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
                 throw "Release file missing: $file"
             }
@@ -70,7 +83,7 @@ try {
         }
 
         $env:NR_HERO_RELICS_STATE = Join-Path $data 'hero_relics.state'
-        & $me3 --config-file $config launch --profile $profile --online false
+        & $me3 --config-file $config launch --profile $profile --exe $gameExe --online false
         if ($LASTEXITCODE -ne 0) {
             throw "me3 launch failed (exit $LASTEXITCODE)."
         }

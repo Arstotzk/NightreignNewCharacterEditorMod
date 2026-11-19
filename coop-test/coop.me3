@@ -6,12 +6,12 @@ game = "nightreign"
 
 [[packages]]
 id = "nightreign-new-heroes"
-path = "MyMod"
+path = "NightreignNewCharacterEditorMod"
 
 [[natives]]
 path = "OtherMods/SeamlessCoop/nrsc.dll"
 load_early = true
 
 [[natives]]
-path = "MyMod/natives/hero_select.dll"
+path = "NightreignNewCharacterEditorMod/natives/hero_select.dll"
 initializer = { function = "me3_init" }
