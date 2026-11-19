@@ -17,6 +17,7 @@ use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
+mod garb;
 mod relics;
 mod warp;
 
@@ -80,6 +81,7 @@ unsafe fn install() -> Result<(), String> {
         .map_err(|e| format!("detour init: {e:?}"))?;
     detour.enable().map_err(|e| format!("detour enable: {e:?}"))?;
     let _ = FIND_DETOUR.set(detour);
+    garb::install(base);
     relics::install(base);
     warp::spawn(base);
     Ok(())

@@ -21,7 +21,7 @@ selected, so the hook has to stay active.
 
 ## What it does
 
-One detour on `0x1e55c0`. If the original lookup fails and
+Character selection uses a detour on `0x1e55c0`. If the original lookup fails and
 `11 <= heroId <= 31`, it returns `50000 + 100 * (heroId - 1)`, which is the
 player `CharaInitParam` row NrHeroBuilder writes for that slot
 (`heroId 11 → 51000`). Vanilla lookups are passed through unchanged.
@@ -31,6 +31,17 @@ game was updated and the bytes differ, the hook is **not** installed and the
 reason is logged.
 
 No config file. Log: `%TEMP%\nr_hero_select_plugin.log`.
+
+### Change Garb without outfits
+
+For a custom hero with an empty garb list, the `AvatarCustomizeDialog` factory
+(`0x949210`) can skip preview initialization. Its first update then indexes two
+preview buffers with an uninitialized index (crash at `0x9daa9d`). The plugin
+calls the normal preview initializer (`0x9da810`) if the dialog opens on a
+custom hero without a selected outfit. It uses that hero's menu pose and the
+currently equipped model, leaves the outfit list empty, and does not modify
+vanilla heroes, equipment or saves. The hook and native calls are guarded by
+version-specific byte signatures.
 
 ## Verified behaviour
 
