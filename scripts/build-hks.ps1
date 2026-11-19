@@ -25,7 +25,8 @@ try {
   }
 
   $lua = Join-Path $work 'c0000.lua'
-  $dest = Join-Path $root (Join-Path $Out 'action\script\c0000.hks')
+  $outDir = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $root $Out }
+  $dest = Join-Path $outDir 'action\script\c0000.hks'
   New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
   if (-not $Vanilla -and $Base -and (Test-Path (Join-Path $Base 'c0000.hks'))) {
     $lua = Join-Path $Base 'c0000.hks'

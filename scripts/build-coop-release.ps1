@@ -1,13 +1,12 @@
 param(
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$')]
-    [string]$Version = 'v0.1.0-coop-test',
+    [string]$Version = 'v0.1.1-coop-test',
     [string]$Out
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $templates = Join-Path $root 'coop-test'
-$hero = Join-Path $root 'dist_plugin'
 $coop = Join-Path $root 'other_mods\SeamlessCoop\SeamlessCoop'
 $me3 = Join-Path $root 'tools\me3'
 $releaseRoot = if ($Out) { [IO.Path]::GetFullPath($Out) } else { Join-Path $root 'release' }
@@ -21,7 +20,6 @@ if (Test-Path -LiteralPath $outDir) {
 }
 
 foreach ($required in @(
-        (Join-Path $hero 'regulation.bin'), (Join-Path $hero 'hero_relics.txt'),
         (Join-Path $coop 'nrsc.dll'), (Join-Path $coop 'nrsc_settings.ini'),
         (Join-Path $coop 'locale\english.json'), (Join-Path $coop 'crashpad\crashpad_handler.exe'),
         (Join-Path $me3 'bin\me3.exe'), (Join-Path $me3 'bin\me3-launcher.exe'),
@@ -34,10 +32,23 @@ $install = Join-Path $stage 'NightreignCoopTest'
 $myMod = Join-Path $install 'NightreignNewCharacterEditorMod'
 $others = Join-Path $install 'OtherMods'
 $me3Out = Join-Path $others 'me3'
-New-Item -ItemType Directory -Path $myMod, $me3Out -Force | Out-Null
+$work = Join-Path $root ('build\coop-release-' + [guid]::NewGuid())
+$heroes = Join-Path $work 'heroes'
+$registry = Join-Path $work 'registry.json'
+New-Item -ItemType Directory -Path $myMod, $me3Out, $heroes -Force | Out-Null
 try {
-    Get-ChildItem -LiteralPath $hero | Where-Object { $_.Name -notin @('profile.me3', 'natives', 'README.md') } |
-        Copy-Item -Destination $myMod -Recurse
+    # Build fresh assets without the example pack; keep the developer edition intact.
+    Get-ChildItem -LiteralPath (Join-Path $root 'heroes') |
+        Where-Object { $_.Name -notin @('example', 'example.hero.json') } |
+        Copy-Item -Destination $heroes -Recurse
+    $devRegistry = Join-Path $root 'build\registry.json'
+    if (Test-Path -LiteralPath $devRegistry -PathType Leaf) {
+        Copy-Item -LiteralPath $devRegistry -Destination $registry
+    }
+    & (Join-Path $PSScriptRoot 'build-dist.ps1') -Out $myMod -Heroes $heroes -Registry $registry `
+        -Report (Join-Path $work 'report.json') -UiWorkDir (Join-Path $work 'ui') -RequireUi
+    # The builder also writes an offline profile and help; neither belongs in the install folder.
+    Remove-Item -LiteralPath (Join-Path $myMod 'README.md'), (Join-Path $myMod 'profile.me3')
     & (Join-Path $PSScriptRoot 'build-hero-plugin.ps1') -Out $myMod
     # The existing plugin builder also writes an offline profile. Do not ship it.
     Remove-Item -LiteralPath (Join-Path $myMod 'profile.me3')
@@ -51,7 +62,7 @@ try {
     $text = [IO.File]::ReadAllText($ini)
     $ext = [regex]'(?m)^[ \t]*save_file_extension[ \t]*=[^\r\n]*'
     if ($ext.Matches($text).Count -ne 1) { throw "Expected one save_file_extension in $ini" }
-    [IO.File]::WriteAllText($ini, $ext.Replace($text, 'save_file_extension = cuervocoop'))
+    [IO.File]::WriteAllText($ini, $ext.Replace($text, 'save_file_extension = nrheroescoop'))
 
     foreach ($name in @('play-coop.bat', 'play-coop.ps1', 'coop.me3', 'me3.toml')) {
         Copy-Item -LiteralPath (Join-Path $templates $name) -Destination $install

@@ -4,6 +4,8 @@ param(
   [string]$Heroes = "heroes",
   [string]$Game = "",
   [string]$VanillaRegulation = "",
+  [string]$Report = "",
+  [string]$UiWorkDir = "",
   [string[]]$Languages = @(),
   [switch]$NoStats,
   [switch]$StrictStats,
@@ -28,6 +30,8 @@ try {
   if (!(Test-Path $exe)) { throw "builder not found: $exe (run without -NoBuild)" }
 
   $builderArgs = @('build', '--heroes', $Heroes, '--registry', $Registry, '--out', $Out)
+  if ($Report) { $builderArgs += @('--report', $Report) }
+  $artReport = if ($Report) { $Report } else { Join-Path $root 'build\report.json' }
   if (![string]::IsNullOrWhiteSpace($Game)) { $builderArgs += @('--game', $Game) }
   if (![string]::IsNullOrWhiteSpace($VanillaRegulation)) {
     $builderArgs += @('--vanilla-regulation', $VanillaRegulation)
@@ -74,13 +78,14 @@ try {
   if (-not $NoUi) {
     $uiArgs = @{ Out = $Out }
     if (![string]::IsNullOrWhiteSpace($Game)) { $uiArgs.Game = $Game }
+    if ($UiWorkDir) { $uiArgs.WorkDir = $UiWorkDir }
     if ($RequireUi) { $uiArgs.RequireTools = $true }
     & (Join-Path $PSScriptRoot 'build-ui-overrides.ps1') @uiArgs
 
-    & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report (Join-Path $root 'build\report.json') --out $Out
+    & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report $artReport --out $Out
     if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
 
-    & python (Join-Path $PSScriptRoot 'build_hero_garb.py') --report (Join-Path $root 'build\report.json') --out $Out
+    & python (Join-Path $PSScriptRoot 'build_hero_garb.py') --report $artReport --out $Out
     if ($LASTEXITCODE -ne 0) { throw "hero select art failed with exit code $LASTEXITCODE" }
   }
 

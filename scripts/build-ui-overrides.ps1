@@ -80,11 +80,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "NrArchiveTool build failed with exit code $LASTEXITCODE" }
   }
 
-  $work = Join-Path $root $WorkDir
+  $work = if ([IO.Path]::IsPathRooted($WorkDir)) { $WorkDir } else { Join-Path $root $WorkDir }
   if (Test-Path $work) { Remove-Item $work -Recurse -Force }
   New-Item -ItemType Directory -Force $work | Out-Null
 
-  $outMenu = Join-Path (Join-Path $root $Out) 'menu'
+  $outDir = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $root $Out }
+  $outMenu = Join-Path $outDir 'menu'
   New-Item -ItemType Directory -Force $outMenu | Out-Null
 
   $files = @(

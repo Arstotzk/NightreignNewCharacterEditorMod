@@ -1,6 +1,6 @@
 # Online — Seamless Co-op (Nightreign)
 
-> **Тестовая сборка:** см. [инструкцию](../coop-test/README.md). `scripts/build-coop-release.ps1` упаковывает готовый `dist_plugin/`, Seamless Co-op из `other_mods/` и me3 из `tools/` в `release/v0.1.0-coop-test/` (другая версия задаётся `-Version`). Из релиза нужно скопировать `NightreignCoopTest/` в папку игры `Game/`. Официальный матчмейкинг отключён; для коопа используется Seamless. Сетевое поведение Cuervo ещё не подтверждено.
+> **Тестовая сборка:** см. [инструкцию](../coop-test/README.md). `scripts/build-coop-release.ps1` собирает героев без пакета `example` и упаковывает их вместе с Seamless Co-op из `other_mods/` и me3 из `tools/` в `release/v0.1.1-coop-test/` (другая версия задаётся `-Version`). Из релиза нужно скопировать `NightreignCoopTest/` в папку игры `Game/`. Официальный матчмейкинг отключён; для коопа используется Seamless. Сетевое поведение Cuervo ещё не подтверждено.
 
 ## Что это
 
@@ -41,7 +41,7 @@
 ## Как это связано с нашим модом
 
 - Для одного Seamless подходит штатный `nrsc_launcher.exe`. Для запуска вместе с Cuervo используйте **`Game/NightreignCoopTest/play-coop.bat`**: me3 подключает пакет файлов, `hero_select.dll` с `me3_init` и `nrsc.dll` с `load_early = true`.
-- Профиль коопа не переопределяет имя сейва средствами me3: Seamless настроен на расширение `.cuervocoop`. Перед первым запуском лаунчер копирует `%APPDATA%\Nightreign`.
+- Профиль коопа не переопределяет имя сейва средствами me3: Seamless настроен на расширение `.nrheroescoop`. Перед первым запуском лаунчер копирует `%APPDATA%\Nightreign`, затем создаёт отдельный сейв на основе `NR0000.sl2` активного аккаунта Steam, если кооп-сейва ещё нет.
 - Для офлайн-тестов без Seamless используйте прежний `play-mod.bat`.
 
 ## Ограничения
