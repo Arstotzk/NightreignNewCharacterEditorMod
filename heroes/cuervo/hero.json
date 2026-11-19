@@ -21,12 +21,12 @@
       "skillTitle": "Mist Raven",
       "skillSummary": "Slip away in mist and strike the target from above and behind.",
       "ultimateTitle": "Dryleaf Whirlwind",
-      "ultimateSummary": "Rise in a whirlwind of kicks and crash down, staggering nearby foes.",
+      "ultimateSummary": "Rise in a whirlwind of strikes and crash down, staggering nearby foes.",
       "passiveTitle": "Double Jump",
       "passiveSummary": "Jump again while airborne. Strengthens jump attacks.",
       "background": "The assassin clad in black feathers caught up with the fugitive too late. In the mist above the body, the Nightlord's final sword stroke took shape. He remembers the old law: whoever strikes before your blade offers up their own neck to it.",
       "skillDescription": "Drop low to slip under an attack, then vanish in mist and reappear behind the locked-on target.\nThe follow-up plunging strike deals increased damage.",
-      "ultimateDescription": "Rise into the air with a series of spinning kicks, then crash down with a final strike that staggers nearby enemies.\nInvincible for the whole technique.",
+      "ultimateDescription": "Rise into the air with a series of spinning strikes, then crash down with a final strike that staggers nearby enemies.\nInvincible for the whole technique.",
       "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction.\nStrengthens jump attacks."
     },
     "ru": {
@@ -34,12 +34,12 @@
       "skillTitle": "Туманный ворон",
       "skillSummary": "Уйдите от атаки в тумане и ударьте цель сверху со спины.",
       "ultimateTitle": "Вихрь сухой листвы",
-      "ultimateSummary": "Взмойте вихрем ударов ногами и обрушьтесь вниз, сбивая врагов поблизости.",
+      "ultimateSummary": "Взмойте вихрем ударов и обрушьтесь вниз, сбивая врагов поблизости.",
       "passiveTitle": "Двойной прыжок",
       "passiveSummary": "Совершите второй прыжок в воздухе. Усиливает атаки в прыжке.",
       "background": "Убийца в черных перьях настиг беглеца слишком поздно. В тумане над телом проступил последний удар меча Владыки Ночи. Он помнит старый закон: тот, кто опередил твой клинок, сам подставил под него шею.",
       "skillDescription": "Пригнитесь, чтобы уйти из-под атаки, растворитесь в тумане и появитесь за спиной цели в таргете.\nСледующий удар сверху наносит повышенный урон.",
-      "ultimateDescription": "Взмойте в воздух серией вращающихся ударов ногами и обрушьтесь вниз завершающим ударом, сбивающим с ног врагов поблизости.\nВо время приёма персонаж неуязвим.",
+      "ultimateDescription": "Взмойте в воздух в вихре ударов и обрушьтесь вниз завершающим ударом, сбивающим с ног врагов поблизости.\nВо время приёма персонаж неуязвим.",
       "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление.\nУсиливает атаки в прыжке."
     }
   },
@@ -135,6 +135,7 @@
   "weapon": {
     "source": "Smithscript Cirque (ER DLC) as ported by MoreWeapons: rows in assets/params, model in assets/parts; needs the MoreWeapons behavior/anim/HKS files (build-dist -WeaponBase)",
     "rightHand": 6460000,
+    "codexIconId": 12272,
     "leftHand": -1,
     "art": 0
   },
@@ -490,6 +491,10 @@
       "text": { "ru": "Сцена туманного ворона", "en": "Mist Raven Scene" } },
     { "binder": "item_dlc01", "fmg": "WeaponName_dlc01", "id": 6460000,
       "text": { "ru": "Кривые мечи Куэрво", "en": "Cuervo's Curved Blades" } },
+    { "binder": "item_dlc01", "fmg": "WeaponCaption", "id": 6460000,
+      "text": { "ru": "Парные кольцевые клинки Куэрво. Их держат обратным хватом, чтобы наносить быстрые рубящие удары.\n\nБрошенный клинок возвращается в руку владельца.", "en": "Cuervo's paired ring blades. Held in a reverse grip, they deliver swift slashing strikes.\n\nA thrown blade returns to its wielder's hand." } },
+    { "binder": "item_dlc01", "fmg": "WeaponCaption_dlc01", "id": 6460000,
+      "text": { "ru": "Парные кольцевые клинки Куэрво. Их держат обратным хватом, чтобы наносить быстрые рубящие удары.\n\nБрошенный клинок возвращается в руку владельца.", "en": "Cuervo's paired ring blades. Held in a reverse grip, they deliver swift slashing strikes.\n\nA thrown blade returns to its wielder's hand." } },
     { "binder": "item_dlc01", "fmg": "ArtsName_dlc01", "id": 4090,
       "text": { "ru": "Слепая зона", "en": "Blind Spot" } },
     { "binder": "item_dlc01", "fmg": "ArtsCaption_dlc01", "id": 4090,

@@ -138,6 +138,7 @@
       "properties": {
         "source": { "type": "string" },
         "rightHand": { "type": "integer" },
+        "codexIconId": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "leftHand": { "type": "integer" },
         "art": { "type": "integer" }
       }

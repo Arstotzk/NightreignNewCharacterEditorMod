@@ -202,6 +202,8 @@ namespace NrCore
 
             if (Weapon != null && Weapon.RightHand < -1)
                 errors.Add("weapon.rightHand must be >= -1");
+            if (Weapon?.CodexIconId is int codexIcon && (codexIcon < 1 || codexIcon > ushort.MaxValue || Weapon.RightHand < 0))
+                errors.Add("weapon.codexIconId requires a right-hand weapon and must be in 1..65535");
 
             return (errors, warnings);
         }
@@ -434,6 +436,7 @@ namespace NrCore
     {
         public string Source { get; set; }
         public int RightHand { get; set; } = -1;
+        public int? CodexIconId { get; set; }
         public int LeftHand { get; set; } = -1;
         public int Art { get; set; }
     }

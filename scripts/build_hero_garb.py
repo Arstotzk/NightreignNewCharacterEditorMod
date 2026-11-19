@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put a hero's generated art behind the hero-select screen.
+"""Pack hero-select art and large Visual Codex weapon images into the solo archives.
 
 The big picture on the right of the character select screen is
 `CharaInitParam.heroSelectionBackgroundId` -> `menu/MENU_Character_<id>.tpf.dcx`,
@@ -16,8 +16,12 @@ Ids added: `appearance.selectionBackground` + 0/10/20/30/50/60 (the six
 "change garb" slots); the same art is used for all six until separate ones
 exist.
 
+Weapons configured with `weapon.codexIconId` use the matching item icon from
+the weapon-base atlas to build `MENU_Knowledge_<iconId>.tpf.dcx`. The grid icon
+is already provided by that atlas; the large Codex image is a separate texture.
+
 usage:
-  python scripts/build_hero_garb.py --report build/report.json --out dist_plugin
+  python scripts/build_hero_garb.py --report build/report.json --out dist_plugin --weapon-base other_mods/MoreWeapons
 """
 from __future__ import annotations
 
@@ -28,7 +32,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+import xml.etree.ElementTree as ET
+from pathlib import Path, PureWindowsPath
 
 from PIL import Image
 
@@ -72,21 +77,20 @@ def ensure_archive(name: str, game: Path | None) -> Path:
     return unpacked
 
 
-def make_tpf(template: Path, image_path: Path, sid: int, work: Path) -> Path:
-    """MENU_Character_<sid>.tpf.dcx with the art at 1000x1000 (DXT5)."""
+def make_tpf(template: Path, image: Image.Image, name: str, work: Path, side: int,
+             inset: int = 0) -> Path:
+    """Build a named, square DXT5 texture from a vanilla solo TPF template."""
     work.mkdir(parents=True, exist_ok=True)
     shutil.copy2(template, work)
     run(WITCHY, '--passive', work / template.name)
     folder = work / template.name.replace('.', '-')
     dds = next(folder.glob('*.dds'))
-    image = Image.open(image_path).convert('RGBA')
-    canvas = Image.new('RGBA', (SIDE, SIDE), (0, 0, 0, 0))
-    scale = SIDE / max(image.size)
+    canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    scale = (side - 2 * inset) / max(image.size)
     art = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
-    canvas.alpha_composite(art, ((SIDE - art.width) // 2, (SIDE - art.height) // 2))
+    canvas.alpha_composite(art, ((side - art.width) // 2, (side - art.height) // 2))
     canvas.save(dds, pixel_format='DXT5')
 
-    name = f'MENU_Character_{sid}'
     text = (folder / '_witchy-tpf.xml').read_text(encoding='utf-8-sig')
     text = text.replace(dds.name, f'{name}.dds')
     text = text.replace('<format>102</format>', f'<format>{TPF_FORMAT_DXT5}</format>')
@@ -101,9 +105,9 @@ def make_tpf(template: Path, image_path: Path, sid: int, work: Path) -> Path:
     return built
 
 
-def patch_archive(name: str, tpfs: list[Path], game: Path | None, out: Path) -> None:
+def patch_archive(name: str, tpfs: list[Path], game: Path | None, out: Path, temp: Path) -> None:
     source = ensure_archive(name, game)
-    work = Path(tempfile.mkdtemp(prefix=f'nr_{name}_')) / f'{name}-tpfbhd'
+    work = temp / f'{name}-tpfbhd'
     shutil.copytree(source, work)
 
     xml = work / '_witchy-bxf4.xml'
@@ -132,6 +136,33 @@ def patch_archive(name: str, tpfs: list[Path], game: Path | None, out: Path) -> 
         print(f'  {name}.{ext} -> {menu / built.name} ({built.stat().st_size} bytes)')
 
 
+def weapon_icons(base: Path, ids: set[int], work: Path) -> dict[int, Image.Image]:
+    work.mkdir()
+    for ext in ('sblytbnd', 'tpf'):
+        packed = work / f'21_common_dlc01_h.{ext}.dcx'
+        shutil.copy2(base / 'menu' / packed.name, packed)
+        run(WITCHY, '--passive', packed)
+
+    found = {}
+    for layout in sorted((work / '21_common_dlc01_h-sblytbnd-dcx').glob('*.layout')):
+        root = ET.parse(layout).getroot()
+        for sprite in root.iter('SubTexture'):
+            match = re.fullmatch(r'MENU_ItemIcon_(\d+)\.(?:png|dds)', sprite.get('name', ''), re.I)
+            if not match or (icon_id := int(match[1])) not in ids or icon_id in found:
+                continue
+            atlas = PureWindowsPath(root.attrib['imagePath']).stem
+            x, y, w, h = (int(sprite.attrib[key]) for key in ('x', 'y', 'width', 'height'))
+            with Image.open(work / '21_common_dlc01_h-tpf-dcx' / f'{atlas}.dds') as sheet:
+                icon = sheet.crop((x, y, x + w, y + h)).convert('RGBA')
+            if not (bounds := icon.getchannel('A').getbbox()):
+                sys.exit(f'weapon Codex icon {icon_id} is transparent in {layout.name}')
+            found[icon_id] = icon.crop(bounds)
+
+    if missing := ids - found.keys():
+        sys.exit(f'weapon Codex icons not found in {base}: {sorted(missing)}')
+    return found
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--report', default=str(ROOT / 'build' / 'report.json'))
@@ -140,13 +171,17 @@ def main() -> None:
                         help='comma-separated archive stems (default: DLC solo h/l; '
                              'use 00_solo_h,00_solo_l to patch the base archives)')
     parser.add_argument('--game', help='game folder (only needed to extract the archive cache)')
+    parser.add_argument('--weapon-base', type=Path, help='base package supplying DLC weapon icons')
     args = parser.parse_args()
 
     report = json.loads(Path(args.report).read_text(encoding='utf-8-sig'))
     wanted: list[tuple[int, Path]] = []
+    weapon_ids = set()
     for hero in report['Heroes']:
         cfg_path = Path(hero['Config'])
         config = json.loads(cfg_path.read_text(encoding='utf-8'))
+        if icon_id := (config.get('weapon') or {}).get('codexIconId'):
+            weapon_ids.add(int(icon_id))
         base_id = (config.get('appearance') or {}).get('selectionBackground')
         garb = (config.get('assets') or {}).get('garb')
         if not base_id or not garb:
@@ -157,23 +192,36 @@ def main() -> None:
             continue
         for suffix in GARB_SUFFIXES:
             wanted.append((int(base_id) + suffix, art))
-    if not wanted:
-        print('garb: no hero-select background art configured, skipped')
+    if weapon_ids and args.weapon_base is None:
+        sys.exit('weapon.codexIconId requires --weapon-base')
+    if not wanted and not weapon_ids:
+        print('solo art: no hero-select or weapon Codex art configured, skipped')
         return
 
-    game = find_game(args.game)
+    game = find_game(args.game or report.get('GameDir'))
     out = Path(args.out)
     archives = [name.strip() for name in args.archives.split(',') if name.strip()]
     with tempfile.TemporaryDirectory(prefix='nr_garb_') as tmp:
         work = Path(tmp)
-        template = sorted(ensure_archive(archives[0], game).glob('MENU_Character_*.tpf.dcx'))[0]
+        source = ensure_archive(archives[0], game)
         built = []
-        for sid, art in sorted(wanted):
-            built.append(make_tpf(template, art, sid, work / f'build_{sid}'))
-            print(f'  {art.name} -> MENU_Character_{sid}.tpf.dcx')
+        if wanted:
+            template = sorted(source.glob('MENU_Character_*.tpf.dcx'))[0]
+            for sid, art in sorted(wanted):
+                name = f'MENU_Character_{sid}'
+                with Image.open(art) as image:
+                    built.append(make_tpf(template, image.convert('RGBA'), name, work / name, SIDE))
+                print(f'  {art.name} -> {name}.tpf.dcx')
+        if weapon_ids:
+            template = sorted(source.glob('MENU_Knowledge_*.tpf.dcx'))[0]
+            icons = weapon_icons(args.weapon_base, weapon_ids, work / 'weapon_icons')
+            for icon_id, icon in sorted(icons.items()):
+                name = f'MENU_Knowledge_{icon_id:05d}'
+                built.append(make_tpf(template, icon, name, work / name, 1024, inset=48))
+                print(f'  Weapon icon {icon_id} -> {name}.tpf.dcx')
         for name in archives:
-            patch_archive(name, built, game, out)
-    print(f'garb: {len(built)} sprite(s) -> {out / "menu"}')
+            patch_archive(name, built, game, out, work / 'archives')
+    print(f'solo art: {len(built)} sprite(s) -> {out / "menu"}')
 
 
 if __name__ == '__main__':

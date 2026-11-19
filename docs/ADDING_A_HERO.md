@@ -288,6 +288,10 @@ panel texts come from `hero.json` (`skillTitle`, `skillSummary`, etc.).
 Use `EquipParamWeapon` IDs. `rightHand`/`leftHand` are written to both
 `CharaInitParam` rows; all other weapon slots are set to `-1`. `art` is a
 `SwordArtsParam` ID or a custom skill id.
+For a ported weapon, `weapon.codexIconId` can point to its `EquipParamWeapon.iconId`
+in the `-WeaponBase` DLC item atlas. The build reuses that sprite to make the
+larger `MENU_Knowledge` illustration. Add the localized description under
+`texts` in the `WeaponCaption` / `WeaponCaption_dlc01` tables using the weapon ID.
 
 ### `assets`
 

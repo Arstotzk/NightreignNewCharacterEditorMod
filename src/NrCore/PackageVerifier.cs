@@ -76,7 +76,14 @@ namespace NrCore
                     CheckHeroMenuParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
                     CheckCharaInitParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
                     CheckHeroStatusParam(paramsDir, defsDir, ids, pack, report, options.ApplyStats);
-                    CheckRowRange(paramsDir, defsDir, "HeroOperationExplanationParam", ids.HeroOperationBase, 3, pack, report);
+                    CheckTrainingHints(paramsDir, defsDir, ids, useTextBase, pack, report);
+                    if (pack.Config.Weapon?.CodexIconId is int iconId)
+                    {
+                        var weapons = ParamSet.Load(paramsDir, defsDir, "EquipParamWeapon");
+                        report.Check($"{pack.Name}: right-hand weapon uses Codex icon {iconId}",
+                            ParamSet.TryFindRow(weapons, pack.Config.Weapon.RightHand, out var weapon)
+                            && Convert.ToInt32(ParamSet.Get(weapon, "iconId")) == iconId);
+                    }
                     CheckMessages(packageDir, pack, ids, nameId, useTextBase, options, report);
                 }
             }
@@ -217,6 +224,12 @@ namespace NrCore
                     report.Check($"{pack.Name}: HeroParam.{field} = {expected}",
                         Convert.ToInt32(ParamSet.Get(row, field)) == expected);
                 }
+                foreach (var (field, offset, _) in HeroBuildPipeline.TrainingTexts)
+                {
+                    if (row[field] != null)
+                        report.Check($"{pack.Name}: HeroParam.{field} = {ids.TextBase + offset}",
+                            Convert.ToInt32(ParamSet.Get(row, field)) == ids.TextBase + offset);
+                }
             }
             else
             {
@@ -326,18 +339,25 @@ namespace NrCore
             }
         }
 
-        static void CheckRowRange(
-            string paramsDir, string defsDir, string paramName, int firstId, int count,
+        static void CheckTrainingHints(
+            string paramsDir, string defsDir, HeroIds ids, bool useTextBase,
             VerifyPack pack, VerifyReport report)
         {
+            const string paramName = "HeroOperationExplanationParam";
             var param = ParamSet.Load(paramsDir, defsDir, paramName);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < HeroBuildPipeline.TrainingTexts.Length; i++)
             {
-                var id = firstId + i;
-                if (ParamSet.TryFindRow(param, id, out _))
-                    report.Checks.Add($"OK   {pack.Name}: {paramName} row {id}");
-                else
-                    report.Errors.Add($"FAIL {pack.Name}: {paramName} row {id} missing");
+                var id = ids.OperationId(i);
+                var found = ParamSet.TryFindRow(param, id, out var row);
+                report.Check($"{pack.Name}: {paramName} row {id}", found);
+                if (found && useTextBase)
+                {
+                    int expected = ids.TextBase + HeroBuildPipeline.TrainingTexts[i].HintOffset;
+                    report.Check($"{pack.Name}: {paramName}[{id}].hintTextId = {expected}",
+                        Convert.ToInt32(ParamSet.Get(row, "hintTextId")) == expected);
+                    report.Check($"{pack.Name}: {paramName}[{id}].shortcutTextId = -1",
+                        Convert.ToInt32(ParamSet.Get(row, "shortcutTextId")) == -1);
+                }
             }
         }
 

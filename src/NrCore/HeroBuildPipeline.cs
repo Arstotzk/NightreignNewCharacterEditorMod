@@ -140,6 +140,15 @@ namespace NrCore
             new TextField("passiveAbilityDescriptionId", 10, "passiveDescription", l => l?.PassiveDescription ?? l?.PassiveSummary),
         };
 
+        // Training HUD uses alternate HeroParam titles and operation hints, not the
+        // title fields shown in Character Select and the Visual Codex.
+        internal static readonly (string TitleField, int TitleOffset, int HintOffset)[] TrainingTexts =
+        {
+            ("unknown_39", 5, 6),     // passive
+            ("fh_unknown_00", 1, 2),  // character skill
+            ("fh_unknown_01", 3, 4),  // ultimate art
+        };
+
         sealed class Pack
         {
             public string Path;
@@ -543,6 +552,8 @@ namespace NrCore
                 var row = ParamSet.FindRow(param, ids.HeroParam);
                 foreach (var field in TextFields)
                     ParamSet.Set(row, field.ParamField, ids.TextBase + field.Offset);
+                foreach (var (field, offset, _) in TrainingTexts)
+                    if (row[field] != null) ParamSet.Set(row, field, ids.TextBase + offset);
             });
         }
 
@@ -645,28 +656,21 @@ namespace NrCore
                 });
             }
 
-            // The detailed skill panel uses HeroOperationExplanationParam.
-            // Point it at the pack's texts and optionally remove the ability
-            // SpEffects so pressing the skill/ultimate does nothing.
+            // The training overlay takes its body text from each operation hint.
+            // Clear inherited secondary hints and optionally disable the ability SpEffects.
             int baseText = pack.Ids.TextBase;
             ParamSet.Edit(paramsDir, defsDir, "HeroOperationExplanationParam", param =>
             {
-                int first = pack.Ids.HeroOperationBase;
-                var passive = ParamSet.FindRow(param, first);
-                var skill = ParamSet.FindRow(param, first + 1);
-                var ultimate = ParamSet.FindRow(param, first + 2);
-
-                ParamSet.Set(passive, "hintTextId", baseText + 5);
-                ParamSet.Set(passive, "shortcutTextId", baseText + 6);
-                if (disableSkills) ParamSet.Set(passive, "spEffectId", -1);
-
-                ParamSet.Set(skill, "hintTextId", baseText + 1);
-                ParamSet.Set(skill, "shortcutTextId", baseText + 2);
-                if (disableSkills) ParamSet.Set(skill, "spEffectId", -1);
-
-                ParamSet.Set(ultimate, "hintTextId", baseText + 3);
-                ParamSet.Set(ultimate, "shortcutTextId", baseText + 4);
-                if (disableSkills) ParamSet.Set(ultimate, "spEffectId", -1);
+                for (int i = 0; i < TrainingTexts.Length; i++)
+                {
+                    var row = ParamSet.FindRow(param, pack.Ids.OperationId(i));
+                    if (pack.UseTextBase)
+                    {
+                        ParamSet.Set(row, "hintTextId", baseText + TrainingTexts[i].HintOffset);
+                        ParamSet.Set(row, "shortcutTextId", -1);
+                    }
+                    if (disableSkills) ParamSet.Set(row, "spEffectId", -1);
+                }
             });
         }
 

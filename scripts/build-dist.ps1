@@ -85,8 +85,10 @@ try {
     & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report $artReport --out $Out
     if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
 
-    & python (Join-Path $PSScriptRoot 'build_hero_garb.py') --report $artReport --out $Out
-    if ($LASTEXITCODE -ne 0) { throw "hero select art failed with exit code $LASTEXITCODE" }
+    $artArgs = @('--report', $artReport, '--out', $Out)
+    if ($WeaponBase) { $artArgs += @('--weapon-base', $WeaponBase) }
+    & python (Join-Path $PSScriptRoot 'build_hero_garb.py') @artArgs
+    if ($LASTEXITCODE -ne 0) { throw "hero select and weapon Codex art failed with exit code $LASTEXITCODE" }
   }
 
   if (-not $NoHks) {
