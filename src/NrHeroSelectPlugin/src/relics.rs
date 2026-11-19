@@ -9,7 +9,7 @@
 //! - the heroId is replaced by the donor's (the lookup hits the donor record);
 //! - for the duration of the outermost call the donor record's chalice and
 //!   preset are swapped with the custom hero's own values (kept here and in
-//!   `%APPDATA%\Nightreign\hero_relics.state`), so the custom hero equips its own chalice and the
+//!   `NR_HERO_RELICS_STATE` or `%APPDATA%\Nightreign\hero_relics.state`), so the custom hero equips its own chalice and the
 //!   save only ever sees the donor's values;
 //! - the chalice list is filtered: a custom hero sees its own chalices
 //!   (`chalice id=hero` lines) plus universal ones, vanilla heroes do not see
@@ -356,14 +356,17 @@ pub unsafe fn install(base: usize) {
     if alias.iter().all(|&d| d == 0) {
         return log("relics: hero_relics.txt has no aliases");
     }
-    // Next to the saves, so rebuilding the package keeps it.
-    // ponytail: one state for all save files; key it by save name if several
-    // saves are used with custom heroes.
-    let state_path = std::env::var_os("APPDATA")
-        .map(|a| PathBuf::from(a).join("Nightreign"))
-        .filter(|d| d.is_dir())
-        .unwrap_or(dir)
-        .join("hero_relics.state");
+    // The co-op launcher supplies a separate path; keep the offline default.
+    let state_path = std::env::var_os("NR_HERO_RELICS_STATE")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| {
+            std::env::var_os("APPDATA")
+                .map(|a| PathBuf::from(a).join("Nightreign"))
+                .filter(|d| d.is_dir())
+                .unwrap_or(dir)
+                .join("hero_relics.state")
+        });
     *OWN.lock().unwrap() = parse_state(&std::fs::read_to_string(&state_path).unwrap_or_default());
 
     // Check every target first: hook all or nothing (a partial alias would

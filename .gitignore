@@ -12,6 +12,8 @@
 /dist_replace/
 /dist_plugin/
 /dist_executor/
+/release/
+/.coop-release-*/
 
 # Rust build output
 /src/NrHeroSelectPlugin/target/

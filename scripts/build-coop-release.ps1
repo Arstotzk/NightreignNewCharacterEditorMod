@@ -1,0 +1,63 @@
+param([string]$Out)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$templates = Join-Path $root 'coop-test'
+$hero = Join-Path $root 'dist_plugin'
+$coop = Join-Path $root 'other_mods\SeamlessCoop\SeamlessCoop'
+$me3 = Join-Path $root 'tools\me3'
+$outDir = if ($Out) { [IO.Path]::GetFullPath($Out) } else { Join-Path $root 'release' }
+
+if (Test-Path -LiteralPath $outDir) {
+    if (-not (Test-Path -LiteralPath $outDir -PathType Container) -or
+        (Get-ChildItem -LiteralPath $outDir -Force | Select-Object -First 1)) {
+        throw "Output is not an empty directory: $outDir. Move it aside or choose -Out."
+    }
+}
+
+foreach ($required in @(
+        (Join-Path $hero 'regulation.bin'), (Join-Path $hero 'hero_relics.txt'),
+        (Join-Path $coop 'nrsc.dll'), (Join-Path $coop 'nrsc_settings.ini'),
+        (Join-Path $coop 'locale\english.json'), (Join-Path $coop 'crashpad\crashpad_handler.exe'),
+        (Join-Path $me3 'bin\me3.exe'), (Join-Path $me3 'bin\me3-launcher.exe'),
+        (Join-Path $me3 'bin\me3_mod_host.dll'))) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing input: $required" }
+}
+
+$parent = Split-Path -Parent $outDir
+$stage = Join-Path $parent ('.coop-release-' + [guid]::NewGuid())
+$myMod = Join-Path $stage 'MyMod'
+$others = Join-Path $stage 'OtherMods'
+$me3Out = Join-Path $others 'me3'
+New-Item -ItemType Directory -Path $myMod, $me3Out -Force | Out-Null
+try {
+    Get-ChildItem -LiteralPath $hero | Where-Object { $_.Name -notin @('profile.me3', 'natives') } |
+        Copy-Item -Destination $myMod -Recurse
+    & (Join-Path $PSScriptRoot 'build-hero-plugin.ps1') -Out $myMod
+    # The existing plugin builder also writes an offline profile. Do not ship it.
+    Remove-Item -LiteralPath (Join-Path $myMod 'profile.me3')
+
+    Copy-Item -LiteralPath $coop -Destination $others -Recurse
+    Copy-Item -LiteralPath (Join-Path $me3 'bin') -Destination $me3Out -Recurse
+    foreach ($license in @('LICENSE-MIT', 'LICENSE-APACHE')) {
+        Copy-Item -LiteralPath (Join-Path $me3 $license) -Destination $me3Out
+    }
+    $ini = Join-Path $others 'SeamlessCoop\nrsc_settings.ini'
+    $text = [IO.File]::ReadAllText($ini)
+    $ext = [regex]'(?m)^[ \t]*save_file_extension[ \t]*=[^\r\n]*'
+    if ($ext.Matches($text).Count -ne 1) { throw "Expected one save_file_extension in $ini" }
+    [IO.File]::WriteAllText($ini, $ext.Replace($text, 'save_file_extension = cuervocoop'))
+
+    foreach ($name in @('play-coop.bat', 'play-coop.ps1', 'coop.me3', 'me3.toml', 'README.md')) {
+        Copy-Item -LiteralPath (Join-Path $templates $name) -Destination $stage
+    }
+    & (Join-Path $me3Out 'bin\me3.exe') --config-file (Join-Path $stage 'me3.toml') profile show --file (Join-Path $stage 'coop.me3')
+    if ($LASTEXITCODE -ne 0) { throw 'me3 rejected the co-op profile.' }
+
+    if (Test-Path -LiteralPath $outDir) { [IO.Directory]::Delete($outDir) }
+    [IO.Directory]::Move($stage, $outDir)
+    Write-Host "Co-op test release: $outDir"
+} catch {
+    Write-Warning "Packaging failed. Staging files: $stage"
+    throw
+}
