@@ -20,6 +20,12 @@
       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "internalName": { "type": "string" },
+    "relicRolls": {
+      "type": "object",
+      "description": "Maps custom AttachEffectParam IDs to vanilla effects that supply their random roll weights. Also registers the custom effects under the hero in Relic Rites.",
+      "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
     "cloneFrom": {
       "type": "string",
       "enum": ["wylder", "guardian", "ironeye", "duchess", "raider", "revenant", "recluse", "executor", "scholar", "undertaker"]

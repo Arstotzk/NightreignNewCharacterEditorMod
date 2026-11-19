@@ -27,6 +27,9 @@ namespace NrCore
         /// </summary>
         public string RelicsFrom { get; set; }
 
+        /// <summary>Custom AttachEffectParam ID -> vanilla effect whose random relic pools and weights to copy.</summary>
+        public Dictionary<int, int> RelicRolls { get; set; }
+
         public Dictionary<string, HeroLocale> Locales { get; set; } = new Dictionary<string, HeroLocale>();
         public HeroStats Stats { get; set; }
         public HeroAppearance Appearance { get; set; }
@@ -109,6 +112,16 @@ namespace NrCore
             {
                 try { HeroCatalog.ResolveVanillaId(RelicsFrom); }
                 catch (Exception ex) { errors.Add("relicsFrom: " + ex.Message); }
+            }
+
+            if (RelicRolls?.Count > 0)
+            {
+                if (!string.IsNullOrWhiteSpace(ReplaceHero))
+                    errors.Add("relicRolls requires a separate custom hero slot");
+                foreach (var (id, from) in RelicRolls)
+                    if (id <= 0 || from <= 0 || RelicRolls.ContainsKey(from) ||
+                        Params?.Any(row => row.Param == "AttachEffectParam" && row.Id == id) != true)
+                        errors.Add($"relicRolls {id}: expected a pack AttachEffectParam ID and a different vanilla effect ID");
             }
 
             if (!string.IsNullOrWhiteSpace(ReplaceHero))

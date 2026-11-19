@@ -245,6 +245,9 @@ namespace NrCore
                         ApplyStats(paramsDir, defsDir, pack.Ids, pack.Config.Stats);
                 }
 
+                foreach (var pack in packs)
+                    ApplyRelicRolls(paramsDir, defsDir, pack);
+
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
                 AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
@@ -790,6 +793,78 @@ namespace NrCore
                     ParamSet.AddOrReplace(param, row);
                 });
             }
+        }
+
+        static void ApplyRelicRolls(string paramsDir, string defsDir, Pack pack)
+        {
+            var rolls = pack.Config.RelicRolls;
+            if (rolls == null || rolls.Count == 0) return;
+            int hero = pack.Ids.Slot;
+            if (hero < 11 || hero > 16)
+                throw new HeroBuildException($"{pack.Name}: relic effects require a hero slot in 11..16");
+
+            // Only multi-row positive-effect pools referenced by relics. Leave fixed tables,
+            // curse slots and zero-weight entries alone, and copy DLC weight overrides as-is.
+            var relics = ParamSet.Load(paramsDir, defsDir, "EquipParamAntique");
+            var tables = relics.Rows.SelectMany(r => new[]
+            {
+                (int)ParamSet.Get(r, "attachEffectTableId_1"),
+                (int)ParamSet.Get(r, "attachEffectTableId_2"),
+                (int)ParamSet.Get(r, "attachEffectTableId_3"),
+            }).ToHashSet();
+            ParamSet.Edit(paramsDir, defsDir, "AttachEffectTableParam", param =>
+            {
+                var pools = param.Rows.GroupBy(r => r.ID)
+                    .Where(g => tables.Contains(g.Key) && g.Count() > 1)
+                    .SelectMany(g => g)
+                    .ToLookup(r => (int)ParamSet.Get(r, "attachEffectId"));
+                foreach (var (id, from) in rolls)
+                {
+                    var sources = pools[from].Where(r =>
+                        (ushort)ParamSet.Get(r, "chanceWeight") > 0 ||
+                        (short)ParamSet.Get(r, "chanceWeight_dlc") > 0).ToArray();
+                    if (sources.Length == 0 || pools.Contains(id))
+                        throw new HeroBuildException($"{pack.Name}: cannot add relic effect {id} using roll template {from}");
+                    foreach (var source in sources)
+                    {
+                        var row = new PARAM.Row(source);
+                        ParamSet.Set(row, "attachEffectId", id);
+                        param.Rows.Add(row); // Duplicate row IDs are the format for roll pools.
+                    }
+                }
+            });
+
+            int subCategory = 10000 + 10 * (hero - 1);
+            ParamSet.Edit(paramsDir, defsDir, "AttachEffectFilterSubCategoryParam", param =>
+            {
+                if (ParamSet.TryFindRow(param, subCategory, out _))
+                    throw new HeroBuildException($"{pack.Name}: relic filter subcategory {subCategory} is occupied");
+                var row = new PARAM.Row(ParamSet.FindRow(param, 10000)) { ID = subCategory };
+                ParamSet.Set(row, "textId", pack.NameId);
+                ParamSet.Set(row, "conditionalValue", hero);
+                param.Rows.Add(row);
+            });
+
+            var effects = ParamSet.Load(paramsDir, defsDir, "AttachEffectParam");
+            ParamSet.Edit(paramsDir, defsDir, "AttachEffectFilterParam", param =>
+            {
+                int value = subCategory * 1000;
+                foreach (int id in rolls.Keys.OrderBy(id => id))
+                {
+                    if (ParamSet.TryFindRow(param, id, out _))
+                        throw new HeroBuildException($"{pack.Name}: relic filter row {id} is occupied");
+                    var effect = ParamSet.FindRow(effects, id);
+                    var row = new PARAM.Row(ParamSet.FindRow(param, 7031300)) { ID = id };
+                    ParamSet.Set(row, "filterTextId", ParamSet.Get(effect, "attachTextId"));
+                    ParamSet.Set(row, "attachEffectFilterCategory", subCategory);
+                    ParamSet.Set(row, "filterValue", value);
+                    ParamSet.Set(effect, "attachFilterParamId", id);
+                    ParamSet.Set(effect, "unknown_9c3", 1 << (hero - 11));
+                    param.Rows.Add(row);
+                    value += 10;
+                }
+            });
+            ParamSet.Save(effects, Path.Combine(paramsDir, "AttachEffectParam.param"));
         }
 
         const string AnimDir = @"W:\CL\data\Target\INTERROOT_win64\chr\c0000\";

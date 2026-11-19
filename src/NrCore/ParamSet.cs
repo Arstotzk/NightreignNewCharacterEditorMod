@@ -38,7 +38,10 @@ namespace NrCore
 
         public static void Save(PARAM param, string path)
         {
-            param.Rows.Sort((a, b) => a.ID.CompareTo(b.ID));
+            // Keep entries in their original order within duplicate-ID pools.
+            var ordered = param.Rows.OrderBy(row => row.ID).ToArray();
+            param.Rows.Clear();
+            param.Rows.AddRange(ordered);
             param.Write(path);
         }
 
