@@ -1,5 +1,7 @@
 # Online — Seamless Co-op (Nightreign)
 
+См. [инструкцию для сборщика релиза](RELEASING.md).
+
 > **Тестовая сборка:** см. [инструкцию](../coop-test/README.md). `scripts/build-coop-release.ps1` собирает героев без пакета `example` и упаковывает их вместе с Seamless Co-op из `other_mods/` и me3 из `tools/` в `release/v0.1.1-coop-test/` (другая версия задаётся `-Version`). Из релиза нужно скопировать `NightreignCoopTest/` в папку игры `Game/`. Официальный матчмейкинг отключён; для коопа используется Seamless. Сетевое поведение Cuervo ещё не подтверждено.
 
 ## Что это
