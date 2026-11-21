@@ -165,7 +165,7 @@ fn format_state(own: &[Own; 32]) -> String {
         .collect()
 }
 
-fn owner(chalice: u32) -> Option<u8> {
+pub(crate) fn owner(chalice: u32) -> Option<u8> {
     CONFIG.get()?.chalices.iter().find(|(c, _)| *c == chalice).map(|(_, h)| *h)
 }
 

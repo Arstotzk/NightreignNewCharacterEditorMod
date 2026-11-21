@@ -18,7 +18,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
 mod garb;
+mod relic_skill;
 mod relics;
+mod shop_portrait;
 mod warp;
 
 use retour::GenericDetour;
@@ -83,6 +85,8 @@ unsafe fn install() -> Result<(), String> {
     let _ = FIND_DETOUR.set(detour);
     garb::install(base);
     relics::install(base);
+    relic_skill::install(base);
+    shop_portrait::install(base);
     warp::spawn(base);
     Ok(())
 }
