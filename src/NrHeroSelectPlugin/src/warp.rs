@@ -25,7 +25,7 @@
 //! cuervo_mist_raven.lua ExecDamage). While ULT_SPEFFECT is on (ultimate, its TAE spends
 //! the gauge): keep the invincible bit set.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const RVA_WORLD_CHR_MAN: usize = 0x3c0f0a8;
 const RVA_PLAYER_INS_VFTABLE: usize = 0x2c307f8;
@@ -93,14 +93,144 @@ const RELIC_MARKERS: [i32; 20] = [
 #[derive(Default)]
 pub struct State {
     warp_on: bool,
+    cast_saw_warp: bool,
+    warp_id: u64,
+    warp_probe: Option<WarpProbe>,
     active_on: bool,
     invincible_on: bool,
     marker_tick: u32,
     marker_last: String,
 }
 
+struct WarpProbe {
+    id: u64,
+    player: usize,
+    physics: usize,
+    target: [f32; 3],
+    corrections: u8,
+    last_check_slot: u8,
+    start: Instant,
+    from: [f32; 3],
+    to: [f32; 3],
+    samples: Vec<WarpSample>,
+}
+
+#[derive(Debug)]
+struct WarpSample {
+    us: u128,
+    physics: Option<usize>,
+    pos: Option<[f32; 3]>,
+    lock: Option<u8>,
+    target: Option<[f32; 3]>,
+}
+
+unsafe fn physics(p: usize) -> Option<usize> {
+    rd(rd::<usize>(p + 0x1B8)? + 0x68)
+}
+
+
+unsafe fn warp_sample(p: usize, start: Instant) -> WarpSample {
+    let module = physics(p);
+    WarpSample {
+        us: start.elapsed().as_micros(),
+        physics: module,
+        pos: module.and_then(|phys| rd(phys + 0x70)),
+        lock: rd(p + 0xD1),
+        target: rd(p + 0xE0),
+    }
+}
+
+fn delta(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let [x, y, z] = delta(a, b);
+    x.hypot(y).hypot(z)
+}
+
+// Opt-in probe point for scripts/trace-raven-writer.js. The trace can arm a
+// short-lived data watchpoint before our write without touching game code.
+#[no_mangle]
+#[inline(never)]
+pub extern "C" fn nr_raven_trace_begin(position_y: usize, cast: u64) {
+    std::hint::black_box((position_y, cast));
+}
+
+fn report_warp(probe: &WarpProbe, interrupted: bool) {
+    let end = probe.samples.last().and_then(|s| s.pos);
+    let near_start = end.is_some_and(|v| distance(v, probe.from) < 0.25)
+        && distance(probe.from, probe.to) > 0.5;
+    let jump = probe.samples.windows(2).any(|pair| {
+        matches!((pair[0].pos, pair[1].pos), (Some(a), Some(b)) if distance(a, b) > 2.0)
+    });
+    let lost_sample = probe.samples.iter().any(|s| s.pos.is_none());
+    let module_changed = probe.samples.windows(2).any(|pair| pair[0].physics != pair[1].physics);
+    let end_error = end.map(|v| distance(v, probe.to));
+    let suspect = interrupted || near_start || jump || lost_sample || module_changed
+        || end_error.is_some_and(|error| error > 1.5);
+    crate::log(&format!(
+        "mist raven diagnostic v2 #{}: suspect={suspect} near_start={near_start} position_jump={jump} unreadable={lost_sample} module_changed={module_changed} interrupted={interrupted} end_error={end_error:?} samples={}",
+        probe.id, probe.samples.len()
+    ));
+    if suspect {
+        let mut previous: Option<&WarpSample> = None;
+        for s in &probe.samples {
+            let player_step = s.pos.zip(previous.and_then(|v| v.pos)).map(|(a, b)| delta(a, b));
+            let target_step = s.target.zip(previous.and_then(|v| v.target)).map(|(a, b)| delta(a, b));
+            crate::log(&format!(
+                "mist raven diagnostic v2 #{}: +{}us phys={:x?} lock={:?} pos={:?} target={:?} player_step={player_step:?} target_step={target_step:?}",
+                probe.id, s.us, s.physics, s.lock, s.pos, s.target
+            ));
+            previous = Some(s);
+        }
+    }
+}
+
+// Only repair axes that actually snapped back to their pre-cast value.
+// Ordinary fall, root motion and a shift of the local map origin must pass through.
+fn snapped_axes(from: [f32; 3], to: [f32; 3], now: [f32; 3]) -> [bool; 3] {
+    std::array::from_fn(|i| (to[i] - from[i]).abs() > 0.9
+        && (now[i] - from[i]).abs() < 0.22)
+}
+
+unsafe fn sample_warp(base: usize, st: &mut State, p: usize) {
+    let Some(probe) = st.warp_probe.as_mut() else { return };
+    let interrupted = probe.player != p;
+    if !interrupted {
+        let s = warp_sample(p, probe.start);
+        // First poll in each 10 ms slot; never replay missed slots in a burst.
+        let slot = s.us / 10_000;
+        if (1..=5).contains(&slot) && slot > u128::from(probe.last_check_slot) {
+            probe.last_check_slot = slot as u8;
+            if let (Some(now), Some(target)) = (s.pos, s.target) {
+                let axes = snapped_axes(probe.from, probe.to, now);
+                if axes.contains(&true) && s.lock.is_some_and(|v| v != 0)
+                    && s.physics == Some(probe.physics) && distance(target, probe.target) < 0.5
+                    && has_speffect(p, ACTIVE_SPEFFECT) == Some(true)
+                    && has_speffect(p, WARP_SPEFFECT) == Some(true)
+                    && has_speffect(p, 710000) == Some(true)
+                    && player(base) == Some(p) && physics(p) == Some(probe.physics) {
+                    let fresh = behind(probe.from, target);
+                    for i in 0..3 {
+                        if axes[i] { wr(probe.physics + 0x70 + i * 4, fresh[i]); }
+                    }
+                    probe.corrections += 1;
+                    crate::log(&format!("mist raven: warp #{} rollback correction {} check={slot}/5 +{}us axes={axes:?}", probe.id, probe.corrections, s.us));
+                }
+            }
+        }
+        probe.samples.push(s);
+    }
+    if interrupted || probe.start.elapsed() >= Duration::from_millis(150) {
+        report_warp(probe, interrupted);
+        st.warp_probe = None;
+    }
+}
+
 unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let p = player(base)?;
+    sample_warp(base, st, p);
     st.marker_tick = st.marker_tick.wrapping_add(1);
     if st.marker_tick >= 125 {
         st.marker_tick = 0;
@@ -124,6 +254,9 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
         wr::<u8>(skill + 0x20, 0);
         wr::<f32>(skill + 0x24, 0.0);
         crate::log("mist raven: skill charge spent");
+        st.cast_saw_warp = false;
+    } else if !active && st.active_on && !st.cast_saw_warp {
+        crate::log("mist raven diagnostic: skill ended without a warp marker (expected for dodge-only)");
     }
     st.active_on = active;
     // The 0.6 s dodge marker has two sources. During the skill crouch a hit
@@ -143,20 +276,53 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let on = has_speffect(p, WARP_SPEFFECT)?;
     let rising = on && !*was_on;
     *was_on = on;
-    if !rising || rd::<u8>(p + 0xD1)? == 0 {
+    if !rising {
         return Some(());
     }
-    let target: [f32; 3] = rd(p + 0xE0)?;
-    let phys: usize = rd(rd::<usize>(p + 0x1B8)? + 0x68)?;
-    let pos: [f32; 3] = rd(phys + 0x70)?;
+    st.cast_saw_warp = true;
+    let lock = rd::<u8>(p + 0xD1);
+    if matches!(lock, None | Some(0)) {
+        crate::log(&format!("mist raven diagnostic: warp marker seen, skipped: native lock flag={lock:?}"));
+        return Some(());
+    }
+    let Some(target) = rd::<[f32; 3]>(p + 0xE0) else {
+        crate::log("mist raven diagnostic: warp marker seen, skipped: target position unreadable");
+        return None;
+    };
+    let Some((phys, pos)) = physics(p).and_then(|phys| rd::<[f32; 3]>(phys + 0x70).map(|pos| (phys, pos))) else {
+        crate::log("mist raven diagnostic: warp marker seen, skipped: player physics position unreadable");
+        return None;
+    };
     let to = behind(pos, target);
-    wr(phys + 0x70, to);
-    crate::log(&format!("mist raven: warp {pos:?} -> {to:?} (target {target:?})"));
+    st.warp_id += 1;
+    let id = st.warp_id;
+    let addr = phys.checked_add(0x70)?;
+    if !active || !matches!(has_speffect(p, 710000), Some(true))
+        || !to.iter().all(|v| v.is_finite())
+        || player(base) != Some(p) || physics(p) != Some(phys) {
+        crate::log(&format!("mist raven: warp #{id} skipped (invalid destination or local caster)"));
+        return Some(());
+    }
+    nr_raven_trace_begin(addr + 4, id);
+    let start = Instant::now();
+    use windows_sys::Win32::System::{Diagnostics::Debug::WriteProcessMemory, Threading::GetCurrentProcess};
+    let mut written = 0;
+    let size = std::mem::size_of_val(&to);
+    if WriteProcessMemory(GetCurrentProcess(), addr as _, to.as_ptr() as _, size, &mut written) == 0 || written != size {
+        crate::log(&format!("mist raven: warp #{id} write failed"));
+        return None;
+    }
+    let first = warp_sample(p, start);
+    let mut samples = Vec::with_capacity(40);
+    samples.push(first);
+    st.warp_probe = Some(WarpProbe { id, player: p, physics: phys, target, corrections: 0, last_check_slot: 0, start, from: pos, to, samples });
+    crate::log(&format!("mist raven: warp #{id} {pos:?} -> {to:?} (target {target:?})"));
     Some(())
 }
 
 pub fn spawn(base: usize) {
     std::thread::spawn(move || {
+        crate::log("mist raven diagnostic v2: enabled");
         let mut st = State::default();
         loop {
             unsafe { tick(base, &mut st) };
