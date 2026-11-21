@@ -389,6 +389,8 @@ namespace NrCore
         public string Param { get; set; }
         public int Id { get; set; }
         public int From { get; set; }
+        /// <summary>For duplicate-ID tables, match the target row by ID and this field instead of ID alone.</summary>
+        public string MatchBy { get; set; }
         /// <summary>Field -> value (JSON number/string/bool), converted to the field's type.</summary>
         public Dictionary<string, System.Text.Json.JsonElement> Set { get; set; } = new();
     }

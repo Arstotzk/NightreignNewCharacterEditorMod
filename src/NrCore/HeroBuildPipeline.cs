@@ -794,7 +794,18 @@ namespace NrCore
                         var raw = value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() : value.GetRawText();
                         ParamSet.Set(row, field, ParamSet.ConvertValue(ParamSet.Get(row, field), raw));
                     }
-                    ParamSet.AddOrReplace(param, row);
+                    if (entry.MatchBy == null)
+                    {
+                        ParamSet.AddOrReplace(param, row);
+                    }
+                    else
+                    {
+                        if (!entry.Set.ContainsKey(entry.MatchBy))
+                            throw new HeroBuildException($"{entry.Param} {entry.Id}: matchBy field must be set explicitly");
+                        var key = ParamSet.Get(row, entry.MatchBy);
+                        param.Rows.RemoveAll(r => r.ID == row.ID && Equals(ParamSet.Get(r, entry.MatchBy), key));
+                        param.Rows.Add(row);
+                    }
                 });
             }
         }

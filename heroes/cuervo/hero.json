@@ -242,6 +242,18 @@
       "from": 106400160,
       "set": { "_note": "Claws jump heavy 1H (judge 960) -> Cirque AtkParam 6400160.", "variationId": 6401, "behaviorJudgeId": 960 }
     },
+    {"param": "SwordArtsTableParam", "id": 323060000, "from": 70000010, "matchBy": "swordArtsId", "set": {"_note": "Add Chilling Mist to the backhand blade compatibility table without replacing the other entries.", "swordArtsId": 227}},
+    {"param": "AttachEffectParam", "id": 7122800, "from": 7122800, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7122900, "from": 7122900, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7123100, "from": 7123100, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7123600, "from": 7123600, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7123700, "from": 7123700, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7123900, "from": 7123900, "set": {"_note": "Starting weapon skill relics compatible with Cuervo's backhand blades: enable the Cuervo bit, keep every vanilla hero bit.", "unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7124000, "from": 7124000, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7124300, "from": 7124300, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7124400, "from": 7124400, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7124500, "from": 7124500, "set": {"unknown_9c3": 1}},
+    {"param": "AttachEffectParam", "id": 7124600, "from": 7124600, "set": {"unknown_9c3": 1}},
     {
       "param": "BehaviorParam_PC",
       "id": 106401965,
