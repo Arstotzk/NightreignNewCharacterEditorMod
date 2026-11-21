@@ -539,6 +539,8 @@
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9675, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
     {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9676, "text": {"ru": "Забытый кубок Куэрво", "en": "Cuervo's Forgotten Goblet"}},
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9676, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
+    {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9677, "text": {"ru": "Алый кубок Куэрво", "en": "Cuervo's Scarlet Goblet"}},
+    {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9677, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
     {"binder": "item_dlc01", "fmg": "AntiqueName", "id": 1999, "text": {"ru": "Величественная сцена ворона", "en": "Majestic Raven Scene"}},
     {"binder": "item_dlc01", "fmg": "AntiqueName", "id": 2002, "text": {"ru": "Сияющая сцена ворона", "en": "Radiant Raven Scene"}}
   ],
@@ -557,6 +559,4 @@
     "iconSkill": "assets/icon_skill.png",
     "iconUltimate": "assets/icon_ultimate.png"
   }
-    {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9677, "text": {"ru": "Алый кубок Куэрво", "en": "Cuervo's Scarlet Goblet"}},
-    {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9677, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
 }
