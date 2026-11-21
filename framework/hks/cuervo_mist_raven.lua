@@ -57,7 +57,9 @@ function CuervoRavenJumpAttack()
     end
     if pairedMoveset then
         SetVariable("JumpAttack_HandCondition", 5)
-    elseif c_Style == HAND_RIGHT_BOTH then
+    elseif c_Style == HAND_LEFT_BOTH and GetEquipType(hand, WEAPON_CATEGORY_CROSSBOW) == TRUE then
+        SetVariable("JumpAttack_HandCondition", 3)
+    elseif c_Style == HAND_RIGHT_BOTH or c_Style == HAND_LEFT_BOTH then
         SetVariable("JumpAttack_HandCondition", 1)
     else
         SetVariable("JumpAttack_HandCondition", 0)
