@@ -48,6 +48,15 @@ def add_row(root, sprite_ids, from_row, to_row, y):
     return changed
 
 
+def move_ready_button(root, dy):
+    # The top-level Button is the co-op confirmation, not the per-slot Ready badge.
+    buttons = root.findall("./tags/item[@type='PlaceObject2Tag'][@name='Button'][@characterId='77']")
+    if len(buttons) != 1 or buttons[0].find("matrix") is None:
+        raise ValueError("Co-op ready button placement not found")
+    matrix = buttons[0].find("matrix")
+    matrix.set("translateY", str(int(matrix.attrib["translateY"]) + dy))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("input")
@@ -56,11 +65,14 @@ def main():
     parser.add_argument("--from-row", type=int, default=0)
     parser.add_argument("--to-row", type=int, default=2)
     parser.add_argument("--y", type=int, default=4160)
+    parser.add_argument("--ready-dy", type=int, default=0)
     args = parser.parse_args()
 
     tree = ET.parse(args.input)
     sprite_ids = {int(x) for x in args.sprites.split(",") if x.strip()}
     changed = add_row(tree.getroot(), sprite_ids, args.from_row, args.to_row, args.y)
+    if args.ready_dy:
+        move_ready_button(tree.getroot(), args.ready_dy)
     tree.write(args.output, encoding="UTF-8", xml_declaration=True)
     print("changed:", changed)
 

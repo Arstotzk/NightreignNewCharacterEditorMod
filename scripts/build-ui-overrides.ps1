@@ -90,7 +90,7 @@ try {
   New-Item -ItemType Directory -Force $outMenu | Out-Null
 
   $files = @(
-    @{ Name = '02_600_heroselect.gfx'; Sprites = '80,91' },
+    @{ Name = '02_600_heroselect.gfx'; Sprites = '80,91'; ReadyOffset = 2080 },
     @{ Name = '02_810_trainingareaheroselect.gfx'; Sprites = '26' }
   )
   if ($Report) {
@@ -112,7 +112,9 @@ try {
     if ($file.Codex) {
       & $python (Join-Path $PSScriptRoot 'gfx_add_codex_heroes.py') $xml $xml3 --report $Report | Out-Host
     } else {
-      & $python (Join-Path $PSScriptRoot 'gfx_add_row.py') $xml $xml3 --sprites $file.Sprites --from-row 0 --to-row 2 --y 4160 | Out-Host
+      $rowArgs = @($xml, $xml3, '--sprites', $file.Sprites, '--from-row', '0', '--to-row', '2', '--y', '4160')
+      if ($file.ReadyOffset) { $rowArgs += @('--ready-dy', $file.ReadyOffset) }
+      & $python (Join-Path $PSScriptRoot 'gfx_add_row.py') @rowArgs | Out-Host
     }
     if ($LASTEXITCODE -ne 0) { throw "GFX patch failed for $($file.Name)" }
 
