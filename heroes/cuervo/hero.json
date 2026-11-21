@@ -24,7 +24,7 @@
       "ultimateSummary": "Rise in a whirlwind of strikes and crash down, staggering nearby foes.",
       "passiveTitle": "Double Jump",
       "passiveSummary": "Jump again while airborne. Strengthens jump attacks.",
-      "background": "The assassin clad in black feathers caught up with the fugitive too late. In the mist above the body, the Nightlord's final sword stroke took shape. He remembers the old law: whoever strikes before your blade offers up their own neck to it.\n\nHigh dexterity and stamina let him keep up a flurry of attacks. His second jump lets him change direction in midair and strike from above.\n\nPreferred weapons: backhand blades",
+      "background": "The assassin clad in black feathers caught up with the fugitive too late. In the mist above the body, the Nightlord's final sword stroke took shape. He remembers the old law: whoever strikes before your blade offers up their own neck to it.\n\nHigh dexterity and stamina let him keep up a flurry of attacks. His second jump lets him change direction in midair and strike from above.\n\nPreferred weapons: none",
       "skillDescription": "Drop low to slip under an attack, then vanish in mist and reappear behind the locked-on target.\nThe follow-up plunging strike deals increased damage.",
       "ultimateDescription": "Rise into the air with a series of spinning strikes, then crash down with a final strike that staggers nearby enemies.\nInvincible for the whole technique.",
       "passiveDescription": "Jump a second time while in midair.\nThe second jump can change direction.\nStrengthens jump attacks."
@@ -37,7 +37,7 @@
       "ultimateSummary": "Взмойте вихрем ударов и обрушьтесь вниз, сбивая врагов поблизости.",
       "passiveTitle": "Двойной прыжок",
       "passiveSummary": "Совершите второй прыжок в воздухе. Усиливает атаки в прыжке.",
-      "background": "Убийца в чёрных перьях настиг беглеца слишком поздно. В тумане над телом проступил последний удар меча Владыки Ночи. Он помнит старый закон: тот, кто опередил твой клинок, сам подставил под него шею.\n\nВысокая ловкость и запас выносливости позволяют ему обрушивать на врагов град ударов. Второй прыжок помогает сменить направление в воздухе и атаковать сверху.\n\nПредпочтения: клинки обратного хвата",
+      "background": "Убийца в чёрных перьях настиг беглеца слишком поздно. В тумане над телом проступил последний удар меча Владыки Ночи. Он помнит старый закон: тот, кто опередил твой клинок, сам подставил под него шею.\n\nВысокая ловкость и запас выносливости позволяют ему обрушивать на врагов град ударов. Второй прыжок помогает сменить направление в воздухе и атаковать сверху.\n\nПредпочтения отсутствуют",
       "skillDescription": "Пригнитесь, чтобы уйти из-под атаки, растворитесь в тумане и появитесь за спиной цели в таргете.\nСледующий удар сверху наносит повышенный урон.",
       "ultimateDescription": "Взмойте в воздух в вихре ударов и обрушьтесь вниз завершающим ударом, сбивающим с ног врагов поблизости.\nВо время приёма персонаж неуязвим.",
       "passiveDescription": "Совершите второй прыжок в воздухе.\nВо время второго прыжка можно сменить направление.\nУсиливает атаки в прыжке."
@@ -547,7 +547,7 @@
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9673, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
     {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9674, "text": {"ru": "Запечатанная урна Куэрво", "en": "Cuervo's Sealed Urn"}},
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9674, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
-    {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9675, "text": {"ru": "РСЃС‚С‘СЂС‚С‹Р№ кубок Куэрво", "en": "Cuervo's Worn Goblet"}},
+    {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9675, "text": {"ru": "Истёртый кубок Куэрво", "en": "Cuervo's Worn Goblet"}},
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9675, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
     {"binder": "item_dlc01", "fmg": "GoodsName", "id": 9676, "text": {"ru": "Забытый кубок Куэрво", "en": "Cuervo's Forgotten Goblet"}},
     {"binder": "item_dlc01", "fmg": "GoodsInfo", "id": 9676, "text": {"ru": "Новая чаша для обрядов над реликвиями", "en": "A new chalice for relic rites"}},
