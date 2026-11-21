@@ -69,11 +69,14 @@ def collect_codex(report):
             continue
         with Image.open(path) as source:
             art = source.convert('RGBA')
+        width, height = 986, 1414
+        if art.size == (width, height):
+            sprites.append((sprite_name(hero['Slot']), art))
+            continue
         bounds = art.getchannel('A').getbbox()
         if bounds:
             art = art.crop(bounds)
         # Match the vanilla HeroImage frame without stretching the source art.
-        width, height = 986, 1414
         scale = min(width / art.width, (height - 40) / art.height)
         art = art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))),
                          Image.LANCZOS)
