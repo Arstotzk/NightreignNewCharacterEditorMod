@@ -42,9 +42,20 @@ function CuervoRavenJumpAttack()
     if GetVariable("IsLockon") == true then
         act(TurnToLockonTargetImmediately, 0)
     end
-    SetVariable("JumpAttackForm", 2) -- heavy, as R2 in ExecFallAttack
-    SetVariable("JumpAttackFormRequest", 1)
-    if ContainDs3Dual(env(GetEquipWeaponSpecialCategoryNumber, HAND_RIGHT)) == TRUE then
+    local hand = HAND_RIGHT
+    if c_Style == HAND_LEFT_BOTH then
+        hand = HAND_LEFT
+    end
+    local pairedMoveset = ContainDs3Dual(env(GetEquipWeaponSpecialCategoryNumber, hand)) == TRUE
+    if IsEnableDualWielding() == HAND_RIGHT then
+        -- Same form as a vanilla jumping L1 with two compatible weapons.
+        SetVariable("JumpAttackForm", pairedMoveset and 6 or 3)
+        SetVariable("JumpAttackFormRequest", pairedMoveset and 3 or 2)
+    else
+        SetVariable("JumpAttackForm", 2) -- heavy, as R2 in ExecFallAttack
+        SetVariable("JumpAttackFormRequest", 1)
+    end
+    if pairedMoveset then
         SetVariable("JumpAttack_HandCondition", 5)
     elseif c_Style == HAND_RIGHT_BOTH then
         SetVariable("JumpAttack_HandCondition", 1)
