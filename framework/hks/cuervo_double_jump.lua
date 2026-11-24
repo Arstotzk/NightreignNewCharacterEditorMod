@@ -12,6 +12,18 @@ CUERVO_DOUBLE_JUMP_USED = FALSE
 -- TRUE from our take-off until landing / the next vanilla wall jump.
 CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
 local cuervoDuskbloodsAirJumpActive = false
+local cuervoDuskbloodsPreviousMotionWeight = nil
+local cuervoDuskbloodsPreviousJumpUseMotion = nil
+
+local function CuervoRestoreDuskbloodsJumpMotion()
+    if cuervoDuskbloodsPreviousMotionWeight ~= nil then
+        SetVariable("JumpMotion_Override", cuervoDuskbloodsPreviousMotionWeight)
+        SetVariable("JumpUseMotion_Bool", cuervoDuskbloodsPreviousJumpUseMotion)
+        cuervoDuskbloodsPreviousMotionWeight = nil
+        cuervoDuskbloodsPreviousJumpUseMotion = nil
+    end
+    cuervoDuskbloodsAirJumpActive = false
+end
 -- TRUE while the vanilla WallJumpReady_onUpdate runs (see below).
 CUERVO_IN_VANILLA_WALL_READY = FALSE
 -- Calibration knob: root-motion travel multiplier (act 2001) for the kick while
@@ -79,7 +91,7 @@ function CuervoExecDoubleJump()
     end
     CUERVO_DOUBLE_JUMP_USED = TRUE
     CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
-    cuervoDuskbloodsAirJumpActive = false
+    CuervoRestoreDuskbloodsJumpMotion()
     act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
     act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
     act(2025, env(404))
@@ -118,7 +130,7 @@ Update = function()
     if CUERVO_DOUBLE_JUMP_USED == TRUE and env(201) == TRUE then
         CUERVO_DOUBLE_JUMP_USED = FALSE
         CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
-        cuervoDuskbloodsAirJumpActive = false
+        CuervoRestoreDuskbloodsJumpMotion()
     end
     if CUERVO_PENDING_WALL_READY == TRUE and env(201) == TRUE then
         CUERVO_PENDING_WALL_READY = FALSE
@@ -174,7 +186,15 @@ WallJumpReady_onUpdate = function()
             and CUERVO_DOUBLE_JUMP_WALL_CONTACT == 1
             and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
             jumpType = 5
+            -- The WallJumpStart layer binds its weight to JumpMotion_Override
+            -- (normally 0.01). Use the authored arc, not a 1%-weight blend.
+            if not cuervoDuskbloodsAirJumpActive then
+                cuervoDuskbloodsPreviousMotionWeight = hkbGetVariable("JumpMotion_Override")
+                cuervoDuskbloodsPreviousJumpUseMotion = hkbGetVariable("JumpUseMotion_Bool")
+            end
             cuervoDuskbloodsAirJumpActive = true
+            SetVariable("JumpMotion_Override", 1.0)
+            SetVariable("JumpUseMotion_Bool", false)
         end
         SetVariable("Selector_WallJumpType", jumpType)
     end
@@ -235,7 +255,7 @@ end
 CUERVO_VANILLA_WallJumpStart_onDeactivate = WallJumpStart_onDeactivate
 WallJumpStart_onDeactivate = function()
     CUERVO_IN_WALL_START = FALSE
-    cuervoDuskbloodsAirJumpActive = false
+    CuervoRestoreDuskbloodsJumpMotion()
     return CUERVO_VANILLA_WallJumpStart_onDeactivate()
 end
 
