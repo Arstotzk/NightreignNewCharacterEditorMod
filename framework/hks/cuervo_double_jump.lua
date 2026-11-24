@@ -94,9 +94,8 @@ function CuervoExecDoubleJump()
     CUERVO_DOUBLE_JUMP_USED = TRUE
     CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
     CuervoRestoreDuskbloodsJumpMotion()
-    if CUERVO_DUSKBLOODS_AIRJUMP == true and GetVariable("IsLockon") ~= true
-        and hkbGetVariable("MoveSpeedLevel") > 0 then
-        cuervoDuskbloodsForwardAngle = hkbGetVariable("TurnAngle")
+    if CUERVO_DUSKBLOODS_AIRJUMP == true and hkbGetVariable("MoveSpeedLevel") > 0 then
+        cuervoDuskbloodsForwardAngle = hkbGetVariable(GetVariable("IsLockon") == true and "MoveAngle" or "TurnAngle")
     end
     act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
     act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
@@ -157,11 +156,31 @@ CUERVO_VANILLA_WallJumpReady_onUpdate = WallJumpReady_onUpdate
 WallJumpReady_onUpdate = function()
     local moving = hkbGetVariable("MoveSpeedLevel") > 0
     local lockon = GetVariable("IsLockon") == true
-    local capturedForward = cuervoDuskbloodsForwardAngle ~= nil and not lockon
+    local capturedForward = cuervoDuskbloodsForwardAngle ~= nil
     if CUERVO_DUSKBLOODS_AIRJUMP == true and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE then
         act(2002, 710092) -- test-only positive control: our ready handler ran
+        if moving or capturedForward then
+            if not cuervoDuskbloodsAirJumpActive then
+                cuervoDuskbloodsPreviousMotionWeight = hkbGetVariable("JumpMotion_Override")
+                cuervoDuskbloodsPreviousJumpUseMotion = hkbGetVariable("JumpUseMotion_Bool")
+                act(2002, 710090)
+            end
+            cuervoDuskbloodsAirJumpActive = true
+            if lockon then act(2018) end
+            local angle = moving and hkbGetVariable(lockon and "MoveAngle" or "TurnAngle")
+                or cuervoDuskbloodsForwardAngle
+            act(2029, angle)
+            SetAIActionState()
+            SetVariable("JumpMotion_Override", 1.0)
+            SetVariable("JumpUseMotion_Bool", false)
+            SetVariable("Selector_WallContactType", 1)
+            SetVariable("Selector_WallJumpType", 5)
+            act(2001, 1) -- the custom clip already carries its own arc
+            ExecEventAllBody("W_WallJumpStart")
+            return
+        end
     end
-    if CUERVO_DOUBLE_JUMP_ACTIVE == FALSE or (not moving and not capturedForward) then
+    if CUERVO_DOUBLE_JUMP_ACTIVE == FALSE or not moving then
         -- The vanilla ready state calls JumpCommonFunction -> ExecWallJump right
         -- after its kick, while the wall-jump press is still buffered: that
         -- fired our double jump on the same press, so at a wall you got only
@@ -189,35 +208,15 @@ WallJumpReady_onUpdate = function()
         end
         act(2018)
     else
-        local angle = moving and hkbGetVariable("TurnAngle") or cuervoDuskbloodsForwardAngle
+        local angle = hkbGetVariable("TurnAngle")
         if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
             act(2029, angle - 180)
         else
             act(2029, angle)
         end
-        local jumpType = CUERVO_DOUBLE_JUMP_WALL_TYPE
-        -- Slot 5 exists only in the offline Duskbloods test behavior graph.
-        -- No-stick, locked-on and actual wall kicks still use the baseline clips.
-        if CUERVO_DUSKBLOODS_AIRJUMP == true and jumpType == 1
-            and CUERVO_DOUBLE_JUMP_WALL_CONTACT == 1
-            and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
-            jumpType = 5
-            -- The WallJumpStart layer binds its weight to JumpMotion_Override
-            -- (normally 0.01). Use the authored arc, not a 1%-weight blend.
-            if not cuervoDuskbloodsAirJumpActive then
-                cuervoDuskbloodsPreviousMotionWeight = hkbGetVariable("JumpMotion_Override")
-                cuervoDuskbloodsPreviousJumpUseMotion = hkbGetVariable("JumpUseMotion_Bool")
-                act(2002, 710090) -- test-only: mark HKS selector 5 before firing it
-            end
-            cuervoDuskbloodsAirJumpActive = true
-            SetVariable("JumpMotion_Override", 1.0)
-            SetVariable("JumpUseMotion_Bool", false)
-        end
-        SetVariable("Selector_WallJumpType", jumpType)
+        SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
     end
-    -- The custom HKX carries its own arc. Do not double it with
-    -- the legacy wall-kick multiplier.
-    act(2001, cuervoDuskbloodsAirJumpActive and 1 or CUERVO_DOUBLE_JUMP_TRAVEL)
+    act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     ExecEventAllBody("W_WallJumpStart")
 end
 
