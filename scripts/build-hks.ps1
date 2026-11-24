@@ -7,7 +7,8 @@ param(
   # Text c0000.hks + common_define.hks used instead of the decompiled vanilla one
   # (MoreWeapons: adds the ER DLC weapon categories, e.g. backhand blade 58).
   [string]$Base = "other_mods\MoreWeapons\action\script",
-  [switch]$Vanilla
+  [switch]$Vanilla,
+  [switch]$CuervoDuskbloodsAirJump
 )
 # Builds <Out>/action/script/c0000.hks as Lua source:
 # vanilla c0000.hks (NR data0) -> DSLuaDecompiler -> + addons -> hks_fix.py
@@ -46,6 +47,10 @@ try {
       $text += "`n-- ==== addon: $($a.Name) ====`n" + [IO.File]::ReadAllText($a.FullName)
       Write-Host "HKS addon: $($a.Name)"
     }
+  }
+  if ($CuervoDuskbloodsAirJump) {
+    if ($Vanilla) { throw 'Air Jump test requires the Cuervo HKS addon' }
+    $text += "`nCUERVO_DUSKBLOODS_AIRJUMP = true`n"
   }
   $joined = Join-Path $work 'c0000.joined.lua'
   [IO.File]::WriteAllText($joined, $text, (New-Object Text.UTF8Encoding $false))

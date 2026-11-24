@@ -1,0 +1,108 @@
+using NrCore;
+using SoulsFormats;
+
+const int BaseId = 202410, TestId = 202499;
+const string HiName = "c0000_a00_hi.anibnd.dcx";
+const string AnimName = "c0000.anibnd.dcx";
+const string BehName = "c0000.behbnd.dcx";
+
+if (args.Length != 4 || (args[0] != "unpack" && args[0] != "pack"))
+    throw new ArgumentException("Usage: NrCuervoAirJump unpack|pack <work> <package> <vanilla-hi-binder>");
+
+var work = Path.GetFullPath(args[1]);
+var chr = Path.Combine(Path.GetFullPath(args[2]), "chr");
+var hiPath = Path.GetFullPath(args[3]);
+var behaviorsPath = Path.Combine(chr, BehName);
+var anibndPath = Path.Combine(chr, AnimName);
+var workBeh = Path.Combine(work, "behavior.hkx");
+
+if (args[0] == "unpack")
+{
+    var files = new (string Archive, string Entry, string Output)[]
+    {
+        (Path.Combine(work, "donor_c0000.anibnd.dcx"), "skeleton.hkx", "donor-skeleton.hkx"),
+        (Path.Combine(work, "donor_c0000_a000_lo.anibnd.dcx"), "a000_lo.compendium", "a000_lo.compendium"),
+        (Path.Combine(work, "donor_c0000_a000_lo.anibnd.dcx"), "a000_022001.hkx", "a000_022001.hkx"),
+        (anibndPath, "Skeleton.hkx", "nr-skeleton.hkx"),
+        (behaviorsPath, "#7000500", "behavior.hkx"),
+        (hiPath, "a00_hi.compendium", "a00_hi.compendium"),
+        (hiPath, $"a000_{BaseId}.hkx", $"a000_{BaseId}.hkx"),
+    };
+    foreach (var group in files.GroupBy(x => x.Archive))
+    {
+        var binder = Load(group.Key);
+        foreach (var item in group)
+        {
+            var entry = item.Entry[0] == '#' ? binder.Files.Single(f => f.ID == 7000500) : Find(binder, item.Entry);
+            File.WriteAllBytes(Path.Combine(work, item.Output), entry.Bytes.ToArray());
+        }
+    }
+    Console.WriteLine("Unpacked donor pose, target skeleton, wall jump, behavior and HKX compendia");
+    return;
+}
+
+var hi = Load(hiPath);
+var testHkx = $"a000_{TestId}.hkx";
+var original = Find(hi, $"a000_{BaseId}.hkx");
+var newBinderId = checked(original.ID + TestId - BaseId);
+Require(!hi.Files.Any(x => x.ID == newBinderId || FileNameIs(x, testHkx)), "new HKX id must be unused");
+var converted = File.ReadAllBytes(Path.Combine(work, testHkx));
+var newInnerPath = original.Name.Replace($"a000_{BaseId}", $"a000_{TestId}", StringComparison.Ordinal);
+Require(newInnerPath != original.Name, "new HKX path must differ");
+var insertion = hi.Files.FindIndex(f => f.ID > newBinderId);
+hi.Files.Insert(insertion < 0 ? hi.Files.Count : insertion,
+    new BinderFile(original.Flags, newBinderId, newInnerPath, converted));
+
+var anims = Load(anibndPath);
+var taeFile = Find(anims, "a00.tae");
+var tae = TAE.Read(taeFile.Bytes);
+var duplicate = TAE.Read(taeFile.Bytes).Animations.Single(a => a.ID == BaseId);
+Require(!tae.Animations.Any(a => a.ID == TestId), "new TAE id must be unused");
+Require(duplicate.MiniHeader is TAE.Animation.AnimMiniHeader.Standard { ImportsHKX: false },
+    "base TAE must read the HKX at its own id");
+duplicate.ID = TestId;
+duplicate.AnimFileName = duplicate.AnimFileName.Replace($"a000_{BaseId}", $"a000_{TestId}", StringComparison.Ordinal);
+tae.Animations.Add(duplicate);
+tae.Animations.Sort((a, b) => a.ID.CompareTo(b.ID));
+taeFile.Bytes = tae.Write();
+
+var behaviors = Load(behaviorsPath);
+var graph = behaviors.Files.Single(f => f.ID == 7000500);
+Require(graph.Bytes.Span.SequenceEqual(File.ReadAllBytes(workBeh)), "base behavior changed after unpack");
+graph.Bytes = File.ReadAllBytes(Path.Combine(work, "behavior-patched.hkx"));
+
+Directory.CreateDirectory(Path.Combine(work, "packed"));
+var newHi = Save(hi, HiName);
+var newAnims = Save(anims, AnimName);
+var newBeh = Save(behaviors, BehName);
+var roundHi = Load(newHi);
+Require(Find(roundHi, testHkx).Bytes.Span.SequenceEqual(converted), "converted HKX round trip");
+Require(Find(roundHi, $"a000_{BaseId}.hkx").Bytes.Span.SequenceEqual(original.Bytes.Span),
+    "vanilla HKX is unchanged");
+var roundTae = TAE.Read(Find(Load(newAnims), "a00.tae").Bytes);
+var originalTae = roundTae.Animations.Single(a => a.ID == BaseId);
+var newTae = roundTae.Animations.Single(a => a.ID == TestId);
+Require(newTae.AnimFileName == $"a000_{TestId}.hkt" && newTae.Events.Count == originalTae.Events.Count,
+    "new TAE binding");
+Require(newTae.Events.Zip(originalTae.Events).All(p =>
+    p.First.Type == p.Second.Type && p.First.StartTime == p.Second.StartTime &&
+    p.First.EndTime == p.Second.EndTime &&
+    p.First.GetParameterBytes(false).SequenceEqual(p.Second.GetParameterBytes(false))), "TAE events match");
+Require(Load(newBeh).Files.Single(f => f.ID == 7000500).Bytes.Span.SequenceEqual(graph.Bytes.Span),
+    "behavior HKX round trip");
+Console.WriteLine($"Binder round trips OK: {testHkx} (binder {newBinderId}), {newTae.Events.Count} unchanged TAE events, behavior graph");
+
+static BND4 Load(string path) => OodleSupport.RunWithOodle(() => BND4.Read(path));
+static bool FileNameIs(BinderFile f, string name) =>
+    string.Equals(Path.GetFileName(f.Name), name, StringComparison.OrdinalIgnoreCase);
+static BinderFile Find(BND4 b, string file) => b.Files.Single(f => FileNameIs(f, file));
+static void Require(bool ok, string message)
+{
+    if (!ok) throw new InvalidDataException(message);
+}
+string Save(BND4 binder, string name)
+{
+    var path = Path.Combine(work, "packed", name);
+    OodleSupport.RunWithOodle(() => binder.Write(path));
+    return path;
+}

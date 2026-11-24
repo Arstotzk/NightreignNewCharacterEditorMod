@@ -165,7 +165,15 @@ WallJumpReady_onUpdate = function()
         else
             act(2029, hkbGetVariable("TurnAngle"))
         end
-        SetVariable("Selector_WallJumpType", CUERVO_DOUBLE_JUMP_WALL_TYPE)
+        local jumpType = CUERVO_DOUBLE_JUMP_WALL_TYPE
+        -- Slot 5 exists only in the offline Duskbloods test behavior graph.
+        -- No-stick, locked-on and actual wall kicks still use the baseline clips.
+        if CUERVO_DUSKBLOODS_AIRJUMP == true and jumpType == 1
+            and CUERVO_DOUBLE_JUMP_WALL_CONTACT == 1
+            and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
+            jumpType = 5
+        end
+        SetVariable("Selector_WallJumpType", jumpType)
     end
     ExecEventAllBody("W_WallJumpStart")
 end
