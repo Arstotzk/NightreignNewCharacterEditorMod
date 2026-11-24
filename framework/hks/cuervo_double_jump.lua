@@ -14,6 +14,7 @@ CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
 local cuervoDuskbloodsAirJumpActive = false
 local cuervoDuskbloodsPreviousMotionWeight = nil
 local cuervoDuskbloodsPreviousJumpUseMotion = nil
+local cuervoDuskbloodsForwardAngle = nil
 
 local function CuervoRestoreDuskbloodsJumpMotion()
     if cuervoDuskbloodsPreviousMotionWeight ~= nil then
@@ -23,6 +24,7 @@ local function CuervoRestoreDuskbloodsJumpMotion()
         cuervoDuskbloodsPreviousJumpUseMotion = nil
     end
     cuervoDuskbloodsAirJumpActive = false
+    cuervoDuskbloodsForwardAngle = nil
 end
 -- TRUE while the vanilla WallJumpReady_onUpdate runs (see below).
 CUERVO_IN_VANILLA_WALL_READY = FALSE
@@ -92,8 +94,15 @@ function CuervoExecDoubleJump()
     CUERVO_DOUBLE_JUMP_USED = TRUE
     CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
     CuervoRestoreDuskbloodsJumpMotion()
+    if CUERVO_DUSKBLOODS_AIRJUMP == true and GetVariable("IsLockon") ~= true
+        and hkbGetVariable("MoveSpeedLevel") > 0 then
+        cuervoDuskbloodsForwardAngle = hkbGetVariable("TurnAngle")
+    end
     act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
     act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
+    if CUERVO_DUSKBLOODS_AIRJUMP == true then
+        act(2002, 710093) -- test-only positive control: addon enabled at takeoff
+    end
     act(2025, env(404))
     SetAIActionState()
     if CUERVO_DOUBLE_JUMP_MODE == "super" then
@@ -146,7 +155,13 @@ end
 -- back kick - the character travels where the stick points.
 CUERVO_VANILLA_WallJumpReady_onUpdate = WallJumpReady_onUpdate
 WallJumpReady_onUpdate = function()
-    if CUERVO_DOUBLE_JUMP_ACTIVE == FALSE or hkbGetVariable("MoveSpeedLevel") == 0 then
+    local moving = hkbGetVariable("MoveSpeedLevel") > 0
+    local lockon = GetVariable("IsLockon") == true
+    local capturedForward = cuervoDuskbloodsForwardAngle ~= nil and not lockon
+    if CUERVO_DUSKBLOODS_AIRJUMP == true and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE then
+        act(2002, 710092) -- test-only positive control: our ready handler ran
+    end
+    if CUERVO_DOUBLE_JUMP_ACTIVE == FALSE or (not moving and not capturedForward) then
         -- The vanilla ready state calls JumpCommonFunction -> ExecWallJump right
         -- after its kick, while the wall-jump press is still buffered: that
         -- fired our double jump on the same press, so at a wall you got only
@@ -158,7 +173,7 @@ WallJumpReady_onUpdate = function()
     end
     SetAIActionState()
     SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
-    if GetVariable("IsLockon") == true then
+    if lockon then
         -- Locked on, the engine keeps facing the target, so a turn does nothing.
         -- Pick the kick direction from MoveAngle like vanilla WallJumpReady does
         -- and cancel the fixed lock-on facing (act 2018).
@@ -174,10 +189,11 @@ WallJumpReady_onUpdate = function()
         end
         act(2018)
     else
+        local angle = moving and hkbGetVariable("TurnAngle") or cuervoDuskbloodsForwardAngle
         if CUERVO_DOUBLE_JUMP_FLIP == TRUE then
-            act(2029, hkbGetVariable("TurnAngle") - 180)
+            act(2029, angle - 180)
         else
-            act(2029, hkbGetVariable("TurnAngle"))
+            act(2029, angle)
         end
         local jumpType = CUERVO_DOUBLE_JUMP_WALL_TYPE
         -- Slot 5 exists only in the offline Duskbloods test behavior graph.

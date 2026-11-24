@@ -2,7 +2,7 @@ using NrCore;
 using SoulsFormats;
 
 const int BaseId = 202410, TestId = 202499;
-const int RequestMarker = 710090, ClipMarker = 710091;
+const int RequestMarker = 710090, ClipMarker = 710091, ReadyProbe = 710092, CaptureProbe = 710093;
 const string HiName = "c0000_a00_hi.anibnd.dcx";
 const string AnimName = "c0000.anibnd.dcx";
 const string BehName = "c0000.behbnd.dcx";
@@ -106,11 +106,15 @@ var effectsFile = Find(regulation, "SpEffectParam.param");
 var effects = PARAM.Read(effectsFile.Bytes);
 var def = PARAMDEF.XmlDeserialize(Path.Combine(RepoLayout.FindParamdefs(), "SpEffectParam.xml"), false);
 effects.ApplyParamdef(def);
-foreach (var id in new[] { RequestMarker, ClipMarker })
+var probeIds = new[] { RequestMarker, ClipMarker, ReadyProbe, CaptureProbe };
+foreach (var id in probeIds)
 {
     Require(!ParamSet.TryFindRow(effects, id, out _), $"diagnostic SpEffect {id} must be unused");
-    // PARAMDEF defaults, no effects, no category and no VFX.
-    var row = new PARAM.Row(id, "Cuervo air jump probe", def);
+    // Clone a proven self-applicable row, not the zero-filled PARAMDEF.
+    // 710006 has only the jump-attack damage bonus; remove that bonus.
+    var row = new PARAM.Row(ParamSet.FindRow(effects, 710006)) { ID = id };
+    foreach (var damage in new[] { "physics", "magic", "fire", "thunder", "dark" })
+        ParamSet.Set(row, damage + "AttackPowerRate", 1f);
     ParamSet.Set(row, "effectEndurance", 0.2f);
     ParamSet.Set(row, "vfxId", -1);
     effects.Rows.Add(row);
@@ -122,10 +126,10 @@ var regulationPath = Path.Combine(work, "packed", "regulation.bin");
 SFUtil.EncryptNightreignRegulation(regulationPath, regulation, DCX.Type.DCX_ZSTD);
 var roundEffects = PARAM.Read(Find(Regulation.Decrypt(regulationPath), "SpEffectParam.param").Bytes);
 roundEffects.ApplyParamdef(def);
-foreach (var id in new[] { RequestMarker, ClipMarker })
+foreach (var id in probeIds)
     Require((float)ParamSet.Get(ParamSet.FindRow(roundEffects, id), "effectEndurance") == 0.2f,
         $"diagnostic SpEffect {id} round trip");
-Console.WriteLine($"Regulation round trip OK: neutral jump probe markers {RequestMarker}, {ClipMarker}");
+Console.WriteLine($"Regulation round trip OK: neutral jump probe markers {string.Join(", ", probeIds)}");
 
 static BND4 Load(string path) => OodleSupport.RunWithOodle(() => BND4.Read(path));
 static bool FileNameIs(BinderFile f, string name) =>

@@ -36,6 +36,8 @@ const DOUBLE_JUMP_DODGE_SPEFFECT: i32 = 710049;
 // Neutral markers only present in the offline Duskbloods test package.
 const AIR_JUMP_REQUEST_PROBE: i32 = 710090;
 const AIR_JUMP_CLIP_PROBE: i32 = 710091;
+const AIR_JUMP_READY_PROBE: i32 = 710092;
+const AIR_JUMP_CAPTURE_PROBE: i32 = 710093;
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
 /// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
@@ -106,6 +108,8 @@ pub struct State {
     marker_last: String,
     air_jump_diagnostics: bool,
     air_jump_dodge: bool,
+    air_jump_capture_seen: bool,
+    air_jump_ready_seen: bool,
     air_jump_request: bool,
     air_jump_probe: Option<AirJumpProbe>,
 }
@@ -127,11 +131,21 @@ unsafe fn sample_air_jump(st: &mut State, p: usize, double_jump: bool) {
     // extra effects while idle unless we are finishing a pending sample.
     if double_jump && !st.air_jump_dodge {
         crate::log("air jump probe: Cuervo double-jump takeoff");
+        st.air_jump_capture_seen = false;
+        st.air_jump_ready_seen = false;
     }
     st.air_jump_dodge = double_jump;
     if !double_jump && st.air_jump_probe.is_none() {
         st.air_jump_request = false;
         return;
+    }
+    if !st.air_jump_capture_seen && has_speffect(p, AIR_JUMP_CAPTURE_PROBE) == Some(true) {
+        st.air_jump_capture_seen = true;
+        crate::log("air jump probe: test HKS and probe effect confirmed");
+    }
+    if !st.air_jump_ready_seen && has_speffect(p, AIR_JUMP_READY_PROBE) == Some(true) {
+        st.air_jump_ready_seen = true;
+        crate::log("air jump probe: test wall-jump ready handler confirmed");
     }
     let requested = has_speffect(p, AIR_JUMP_REQUEST_PROBE) == Some(true);
     let rising = requested && !st.air_jump_request;
