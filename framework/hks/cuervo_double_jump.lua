@@ -11,6 +11,7 @@ local CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT = 710049
 CUERVO_DOUBLE_JUMP_USED = FALSE
 -- TRUE from our take-off until landing / the next vanilla wall jump.
 CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
+local cuervoDuskbloodsAirJumpActive = false
 -- TRUE while the vanilla WallJumpReady_onUpdate runs (see below).
 CUERVO_IN_VANILLA_WALL_READY = FALSE
 -- Calibration knob: root-motion travel multiplier (act 2001) for the kick while
@@ -78,6 +79,7 @@ function CuervoExecDoubleJump()
     end
     CUERVO_DOUBLE_JUMP_USED = TRUE
     CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
+    cuervoDuskbloodsAirJumpActive = false
     act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
     act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
     act(2025, env(404))
@@ -116,6 +118,7 @@ Update = function()
     if CUERVO_DOUBLE_JUMP_USED == TRUE and env(201) == TRUE then
         CUERVO_DOUBLE_JUMP_USED = FALSE
         CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
+        cuervoDuskbloodsAirJumpActive = false
     end
     if CUERVO_PENDING_WALL_READY == TRUE and env(201) == TRUE then
         CUERVO_PENDING_WALL_READY = FALSE
@@ -142,7 +145,6 @@ WallJumpReady_onUpdate = function()
         return
     end
     SetAIActionState()
-    act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     SetVariable("Selector_WallContactType", CUERVO_DOUBLE_JUMP_WALL_CONTACT)
     if GetVariable("IsLockon") == true then
         -- Locked on, the engine keeps facing the target, so a turn does nothing.
@@ -172,9 +174,13 @@ WallJumpReady_onUpdate = function()
             and CUERVO_DOUBLE_JUMP_WALL_CONTACT == 1
             and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
             jumpType = 5
+            cuervoDuskbloodsAirJumpActive = true
         end
         SetVariable("Selector_WallJumpType", jumpType)
     end
+    -- The custom HKX carries its own arc. Do not double it with
+    -- the legacy wall-kick multiplier.
+    act(2001, cuervoDuskbloodsAirJumpActive and 1 or CUERVO_DOUBLE_JUMP_TRAVEL)
     ExecEventAllBody("W_WallJumpStart")
 end
 
@@ -194,7 +200,8 @@ end
 CUERVO_VANILLA_WallJumpStart_onUpdate = WallJumpStart_onUpdate
 WallJumpStart_onUpdate = function()
     CUERVO_WALL_KICK_FRAME = CUERVO_WALL_KICK_FRAME + 1
-    if CUERVO_WALL_KICK_CANCEL_FRAMES > 0 and CUERVO_WALL_KICK_FRAME == CUERVO_WALL_KICK_CANCEL_FRAMES
+    if not cuervoDuskbloodsAirJumpActive
+        and CUERVO_WALL_KICK_CANCEL_FRAMES > 0 and CUERVO_WALL_KICK_FRAME == CUERVO_WALL_KICK_CANCEL_FRAMES
         and CUERVO_PENDING_WALL_READY == FALSE
         and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE
         and (CUERVO_DOUBLE_JUMP_USED == FALSE or ISENABLE_WALLJUMP == TRUE) then
@@ -202,7 +209,9 @@ WallJumpStart_onUpdate = function()
         return
     end
     local r = CUERVO_VANILLA_WallJumpStart_onUpdate()
-    if CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and hkbGetVariable("MoveSpeedLevel") > 0 then
+    if cuervoDuskbloodsAirJumpActive then
+        act(2001, 1)
+    elseif CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and hkbGetVariable("MoveSpeedLevel") > 0 then
         act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     end
     return r
@@ -226,6 +235,7 @@ end
 CUERVO_VANILLA_WallJumpStart_onDeactivate = WallJumpStart_onDeactivate
 WallJumpStart_onDeactivate = function()
     CUERVO_IN_WALL_START = FALSE
+    cuervoDuskbloodsAirJumpActive = false
     return CUERVO_VANILLA_WallJumpStart_onDeactivate()
 end
 

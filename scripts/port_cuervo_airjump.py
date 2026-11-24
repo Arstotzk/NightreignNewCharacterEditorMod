@@ -12,6 +12,10 @@ CLIP = "a000_022001"
 BASE = "a000_202410"
 TEST = "a000_202499"
 TEST_ID = 202499
+# The former clip peaked at 3.64 before the legacy x2 movement multiplier.
+# Use an authored peak above that, now with the custom HKS multiplier fixed at 1.
+DEFAULT_HEIGHT = 8.4
+DEFAULT_DISTANCE = 6.0
 
 
 def extract_nup(path, work):
@@ -252,6 +256,13 @@ def bones(tag):
             for i in range(count)]
 
 
+def bind_rotation(tag, bone):
+    skeleton = tag.find("hkaSkeleton")
+    pose = tag.get(skeleton, "referencePose")
+    assert tag.stride(pose) == 48
+    return struct.unpack_from("<4f", tag.raw(pose), bone * 48 + 16)
+
+
 def split_spline(raw, num_tracks, float_offset):
     """Split the one little-endian block of the confirmed donor clip.
 
@@ -300,7 +311,22 @@ def split_spline(raw, num_tracks, float_offset):
     return tracks
 
 
-def port_clip(work):
+def arc_samples(count, height, distance, end_height):
+    def ease(t):
+        return t * t * (3 - 2 * t)
+
+    apex = 0.5
+    for i in range(count):
+        t = i / (count - 1)
+        if t <= apex:
+            y = height * ease(t / apex)
+        else:
+            y = height + (end_height - height) * ease((t - apex) / (1 - apex))
+        # Nightreign's forward jump a000_202020 travels along negative Z.
+        yield (0.0, y, -distance * ease(t), 0.0)
+
+
+def port_clip(work, height, distance):
     donor = Tag(work / f"{CLIP}.hkx", work / "a000_lo.compendium")
     nr_compendium = work / "a00_hi.compendium"
     result = Tag(work / f"{BASE}.hkx", nr_compendium)
@@ -308,8 +334,9 @@ def port_clip(work):
     dst = result.find("hkaSplineCompressedAnimation")
     src_bind = donor.find("hkaAnimationBinding")
     dst_bind = result.find("hkaAnimationBinding")
-    src_bones = bones(Tag(work / "donor-skeleton.hkx"))
-    dst_bones = bones(Tag(work / "nr-skeleton.hkx"))
+    src_rig = Tag(work / "donor-skeleton.hkx")
+    dst_rig = Tag(work / "nr-skeleton.hkx")
+    src_bones, dst_bones = bones(src_rig), bones(dst_rig)
     assert len(src_bones) == 195 and len(dst_bones) == 150
     dst_by_name = {name: i for i, name in enumerate(dst_bones)}
     indexes = [i[0] for i in struct.iter_unpack(
@@ -323,17 +350,45 @@ def port_clip(work):
                    ("annotationTracks", "transformOffsets", "floatOffsets"))
     assert donor.get(src, "extractedMotion") == 0
     root_item = result.get(dst, "extractedMotion")
-    root_samples = result.raw(result.get(root_item, "referenceFrameSamples"))
-    root_pose = result.raw(root_item)
+    root_samples_item = result.get(root_item, "referenceFrameSamples")
+    baseline_samples = list(struct.iter_unpack("<4f", result.raw(root_samples_item)))
+    assert len(baseline_samples) == 33
     original_duration = result.get(dst, "duration", "<f")
     src_float_offset = struct.unpack("<I", donor.raw(donor.get(src, "floatBlockOffsets")))[0]
     tracks = split_spline(donor.raw(donor.get(src, "data")), len(indexes), src_float_offset)
-    # Leave the donor's baked Master translation and incompatible shield pivots
-    # out of the pose. The original Nightreign extracted motion stays intact.
+    # Do not drive Nightreign's foot IK with targets authored under Duskbloods'
+    # different Master space. The visual thigh, calf, foot and toe tracks stay.
+    # Vanilla a000_202410 doesn't animate the six IK targets either.
     excluded = {"Master", "L_Shield", "R_Shield"}
-    mapped = sorted((dst_by_name[src_bones[i]], mask, data)
-                    for i, (mask, data) in zip(indexes, tracks) if src_bones[i] not in excluded)
-    assert len(mapped) == 78 and len({i for i, _, _ in mapped}) == len(mapped)
+    excluded.update(name for name in src_bones if name.startswith(("L_Foot_Target", "R_Foot_Target")))
+    mapped = []
+    for i, (mask, data) in zip(indexes, tracks):
+        name = src_bones[i]
+        if name in excluded:
+            continue
+        target = dst_by_name[name]
+        if name == "RootPos":
+            # Both rigs have horizontal-zero RootPos translation, but NR's
+            # Master is +90 and its RootPos compensates with -90 degrees.
+            # Preserve the donor's animated Y and encode target yaw explicitly.
+            assert mask == b"\x45\x20\x00\x00"
+            assert abs(bind_rotation(src_rig, i)[1]) < 0.001
+            q = bind_rotation(dst_rig, target)
+            assert -0.708 < q[1] < -0.706 and 0.706 < q[3] < 0.708
+            mask = bytes(((mask[0] & 0xC3) | (5 << 2), mask[1], 0x0F, 0))
+            data += struct.pack("<4f", *q)
+        mapped.append((target, mask, data))
+    # Use the target's neutral Master explicitly; the trajectory is supplied
+    # independently by hkaDefaultAnimatedReferenceFrame.
+    master = dst_by_name["Master"]
+    q = bind_rotation(dst_rig, master)
+    assert 0.706 < q[1] < 0.708 and 0.706 < q[3] < 0.708
+    mapped.append((master, b"\x55\x00\x0f\x00", struct.pack("<4f", *q)))
+    mapped.sort()
+    assert len(mapped) == 73 and len({i for i, _, _ in mapped}) == len(mapped)
+    animated = {dst_bones[i] for i, _, _ in mapped}
+    assert not animated & excluded.difference({"Master"})
+    assert all(f"{side}_{part}" in animated for side in "LR" for part in ("Thigh", "Calf", "Foot", "Toe0"))
     packed = b"".join(m for _, m, _ in mapped) + b"".join(p for _, _, p in mapped)
     float_offset = len(packed)
     packed += bytes(align_up(len(packed), 16) - len(packed))
@@ -352,17 +407,29 @@ def port_clip(work):
     result.replace_leaf(result.get(dst, "floatBlockOffsets"), struct.pack("<I", float_offset))
     result.replace_leaf(result.get(dst_bind, "transformTrackToBoneIndices"),
                         struct.pack(f"<{len(mapped)}h", *(i for i, _, _ in mapped)))
+    sample_count = 2 * len(baseline_samples) - 1
+    samples = list(arc_samples(sample_count, height, distance, baseline_samples[-1][1]))
+    peak = sample_count // 2
+    assert all(v[1] < w[1] for v, w in zip(samples[:peak], samples[1:peak + 1]))
+    assert all(v[1] > w[1] for v, w in zip(samples[peak:], samples[peak + 1:]))
+    assert all(v[2] > w[2] for v, w in zip(samples, samples[1:]))
+    assert all(v[3] == 0.0 for v in samples)
+    root_motion = b"".join(struct.pack("<4f", *sample) for sample in samples)
+    result.replace_leaf(root_samples_item, root_motion)
     output = work / f"{TEST}.hkx"
     result.save(output)
     verified = Tag(output, nr_compendium)
     anim = verified.find("hkaSplineCompressedAnimation")
-    assert verified.raw(root_item) == root_pose
-    assert verified.raw(verified.get(root_item, "referenceFrameSamples")) == root_samples
+    assert verified.raw(verified.get(root_item, "referenceFrameSamples")) == root_motion
     assert verified.get(anim, "duration", "<f") == original_duration
     assert verified.raw(verified.get(anim, "data")) == packed
     assert verified.get(anim, "numberOfTransformTracks") == len(mapped)
+    peak_step = max(math.dist(a[:3], b[:3]) for a, b in zip(samples, samples[1:]))
     print(f"HKX {TEST}: {len(mapped)} tracks, {verified.get(anim, 'numFrames')} pose samples, "
-          f"{original_duration:.6f}s, original {len(root_samples)//16} root-motion samples intact")
+          f"root yaw corrected, visual leg tracks retained, no donor foot IK")
+    print(f"Root motion: {len(samples)} samples / {original_duration:.6f}s, "
+          f"height {height:.2f} at {original_duration / 2:.3f}s, forward {distance:.2f}, "
+          f"first/peak sample delta {math.dist(samples[0][:3], samples[1][:3]):.3f}/{peak_step:.3f}")
 
 
 def port_behavior(work):
@@ -418,11 +485,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--extract", type=Path)
+    parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT)
+    parser.add_argument("--distance", type=float, default=DEFAULT_DISTANCE)
     args = parser.parse_args()
     if args.extract:
         extract_nup(args.extract, args.work)
     else:
-        port_clip(args.work)
+        if not (0 < args.height <= 12 and 0 < args.distance <= 15):
+            parser.error("height and distance must be positive and at most 12 and 15")
+        port_clip(args.work, args.height, args.distance)
         port_behavior(args.work)
 
 

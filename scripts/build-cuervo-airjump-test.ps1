@@ -2,6 +2,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$DuskbloodsNup,
     [string]$NightreignHiBinder = 'research\nr\chr\c0000_a00_hi.anibnd.dcx',
+    [double]$Height = 8.4,
+    [double]$Distance = 6.0,
     [switch]$SkipBaseBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +28,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Duskbloods extraction failed' }
     & dotnet run --project $patcher -c Release -- unpack $work $base $hi
     if ($LASTEXITCODE -ne 0) { throw 'Binder extraction failed' }
-    & python "$PSScriptRoot\port_cuervo_airjump.py" $work
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    & python "$PSScriptRoot\port_cuervo_airjump.py" $work `
+        --height ($Height.ToString($culture)) --distance ($Distance.ToString($culture))
     if ($LASTEXITCODE -ne 0) { throw 'HKX port failed' }
     & dotnet run --project $patcher -c Release --no-build -- pack $work $base $hi
     if ($LASTEXITCODE -ne 0) { throw 'Binder repack or round trip failed' }
