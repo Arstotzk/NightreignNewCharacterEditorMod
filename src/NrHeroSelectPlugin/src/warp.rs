@@ -32,6 +32,7 @@ const RVA_PLAYER_INS_VFTABLE: usize = 0x2c307f8;
 const WARP_SPEFFECT: i32 = 710002;
 /// Skill crouch dodge (clone of Raptor of the Mists protection 1570, 0.6 s).
 const DODGE_SPEFFECT: i32 = 710001;
+const DOUBLE_JUMP_DODGE_SPEFFECT: i32 = 710049;
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
 /// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
@@ -259,14 +260,11 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
         crate::log("mist raven diagnostic: skill ended without a warp marker (expected for dodge-only)");
     }
     st.active_on = active;
-    // The 0.6 s dodge marker has two sources. During the skill crouch a hit
-    // must reach ExecDamage (relic 1990); on a double jump it must not cause
-    // a hit reaction, even if the attack would knock the player down at 0 HP damage.
-    let dodge_window = has_speffect(p, DODGE_SPEFFECT)?;
-    let invincible = match (active, dodge_window) {
-        (true, false) | (false, true) => true, // post-crouch skill or second takeoff
-        _ => has_speffect(p, ULT_SPEFFECT)?,
-    };
+    // A crouch hit must reach ExecDamage (relic 1990). Second takeoff
+    // independently needs hit-reaction protection, not just zero HP damage.
+    let invincible = has_speffect(p, DOUBLE_JUMP_DODGE_SPEFFECT)?
+        || (active && !has_speffect(p, DODGE_SPEFFECT)?)
+        || has_speffect(p, ULT_SPEFFECT)?;
     if invincible || invincible != st.invincible_on {
         let flags = rd::<u8>(p + 0x1F3)?;
         wr(p + 0x1F3, if invincible { flags | 0x10 } else { flags & !0x10 });

@@ -8,6 +8,14 @@ Collected per hero (heroId 1..10):
              proper portrait 514, simple portrait 200 (+ blue/green/red tints),
              emblem 286, player emblem 148, dim player emblem 148,
              character-skill icon 160, ultimate-art icon 210, passive icon 160
+  * urns/  - seven relic-vessel item icons per hero (Urn, Goblet, Chalice,
+             Soot-Covered Urn, Sealed Urn, Decrepit Goblet, Forgotten Goblet)
+  * relics/ - character-restricted ("unique") relic item icons from
+             EquipParamAntique; the character mask is stored in AttachEffectParam
+
+Item icons (urns and relics) are 160x160 sprites in the SB_ItemIcon atlases
+and their sprite ids are the iconId values from AntiqueStandParam /
+EquipParamAntique.
 
 Sources (loose menu assets in data0.bhd, unpacked through WitchyBND + NrArchiveTool):
   00_solo_h.tpfbhd        -> MENU_Character_49*.tpf.dcx (heroes 1..8)
@@ -67,6 +75,84 @@ SPRITES = [
 
 GARB_SUFFIXES = (0, 10, 20, 30, 50, 60)
 
+# AntiqueStandParam rows: base + 0..6.  icon kind picks one of the three
+# item icons a hero owns (urns 19000+, goblets 19020+, chalices 19030+).
+URN_SUFFIXES = (
+    (0, 'urn', 'urn', 'урна'),
+    (1, 'goblet', 'goblet', 'кубок'),
+    (2, 'chalice', 'chalice', 'чаша'),
+    (3, 'soot_covered_urn', 'urn', 'закопчённая урна'),
+    (4, 'sealed_urn', 'urn', 'запечатанная урна'),
+    (5, 'decrepit_goblet', 'goblet', 'ветхий кубок'),
+    (6, 'forgotten_goblet', 'goblet', 'забытый кубок'),
+)
+
+URN_BASE_IDS = {
+    1: 1000, 2: 2000, 3: 3000, 4: 4000, 5: 5000,
+    6: 6000, 7: 7000, 8: 8000, 9: 9000, 10: 10000,
+}
+
+# heroId -> (urn iconId, goblet iconId, chalice iconId), from AntiqueStandParam.
+URN_ICON_IDS = {
+    1: (19000, 19020, 19030),
+    2: (19001, 19021, 19031),
+    3: (19002, 19022, 19032),
+    4: (19003, 19023, 19033),
+    5: (19004, 19024, 19034),
+    6: (19005, 19025, 19035),
+    7: (19006, 19026, 19036),
+    8: (19007, 19027, 19037),
+    9: (19040, 19041, 19042),
+    10: (19045, 19046, 19047),
+}
+
+# Character-restricted relics (EquipParamAntique id, English AntiqueName,
+# item iconId). Effects carry the hero bit mask; these are the named fixed
+# relics, not the random "Delicate/Polished/Grand ... Scene" rolls.
+UNIQUE_RELICS = {
+    1: [(11000, 'Slate Whetstone', 19153), (11001, "The Wylder's Earring", 19152), (11002, 'Silver Tear', 19154)],
+    2: [(12000, 'Third Volume', 21864), (12001, 'Stone Stake', 19171), (12002, "Witch's Brooch", 19172), (12003, "Cracked Witch's Brooch", 19173)],
+    3: [(13001, 'Cracked Sealing Wax', 19168), (13002, 'Edge of Order', 19169)],
+    4: [(14000, 'Golden Dew', 19155), (14001, 'Crown Medal', 19156), (14002, 'Blessed Iron Coin', 19157)],
+    5: [(15000, 'Torn Braided Cord', 19158), (15002, 'Black Claw Necklace', 19160)],
+    6: [(16001, 'Small Makeup Brush', 19175), (16002, 'Old Portrait', 19176)],
+    7: [(17001, 'Vestige of Night', 19165), (17002, 'Bone-Like Stone', 19166)],
+    8: [(18000, 'Blessed Flowers', 19161), (18002, 'Golden Sprout', 19163)],
+    9: [(19000, 'Cleansing Tear', 19182), (19001, 'Note "My Dear Successor"', 19183)],
+    10: [(19050, 'Leather Monocle Case', 19180), (19051, 'Glass Necklace', 19181)],
+}
+
+# Localisation names without an EquipParamAntique row (not obtainable / not
+# a relic item): 13000 Fine Arrowhead, 15001, 16000 Blade of Night Fragment,
+# 17000 Night Shard, 18001 Golden Shell.
+
+# Custom hero from this mod: 11_cuervo is maintained by hand, so only its
+# urns/ and relics/ are refreshed here.  Icons reuse vanilla item sprites.
+CUERVO_FOLDER = '11_cuervo'
+CUERVO_URNS = [
+    (2007, 'Урна Куэрво', 19001, 'urn_2007_cuervo_urn'),
+    (20000, 'Кубок Куэрво', 19021, 'urn_20000_cuervo_goblet'),
+    (20001, 'Чаша Куэрво', 19031, 'urn_20001_cuervo_chalice'),
+    (20002, 'Почерневшая урна Куэрво', 19001, 'urn_20002_cuervo_soot_covered_urn'),
+    (20003, 'Запечатанная урна Куэрво', 19001, 'urn_20003_cuervo_sealed_urn'),
+    (20004, 'Истёртый кубок Куэрво', 19021, 'urn_20004_cuervo_decrepit_goblet'),
+    (20005, 'Забытый кубок Куэрво', 19021, 'urn_20005_cuervo_forgotten_goblet'),
+    (20006, 'Алый кубок Куэрво', 19021, 'urn_20006_cuervo_crimson_goblet'),
+]
+CUERVO_RELICS = [
+    (1990, 'Mist Raven Scene', 19127),
+    (1991, 'Second Wind', 19107),
+    (1992, "Raven's Leap", 19104),
+    (1993, 'Full Breath', 19304),
+    (1994, "Raven's Might", 19300),
+    (1995, 'Mist Verdict', 19300),
+    (1996, 'Frost Whirlwind', 19311),
+    (1997, 'Storm Wing', 19107),
+    (1998, "Raven's Wisdom", 19301),
+    (1999, 'Majestic Raven Scene', 19308),
+    (2002, 'Radiant Raven Scene', 19309),
+]
+
 BASE_FILES = [
     '00_solo_h.tpfbhd',
     '00_solo_h.tpfbdt',
@@ -80,8 +166,14 @@ DLC_FILES = [
     '21_common_dlc01_h.sblytbnd.dcx',
 ]
 
-SUBTEX = re.compile(
-    r'name="MENU_MenuIcon_(\d+)\.png"\s+x="(\d+)"\s+width="(\d+)"\s+y="(\d+)"\s+height="(\d+)"')
+
+def subtex(prefix: str) -> re.Pattern:
+    return re.compile(
+        rf'name="MENU_{prefix}_(\d+)\.png"\s+x="(\d+)"\s+width="(\d+)"\s+y="(\d+)"\s+height="(\d+)"')
+
+
+MENU_SUBTEX = subtex('MenuIcon')
+ITEM_SUBTEX = subtex('ItemIcon')
 
 
 def run(*args) -> None:
@@ -128,16 +220,21 @@ def unpack(path: Path) -> Path:
     return out
 
 
-def sprite_table(layout_dir: Path) -> dict[int, tuple[str, int, int, int, int]]:
+def sprite_table(layout_dir: Path, pattern: re.Pattern = MENU_SUBTEX) -> dict[int, tuple[str, int, int, int, int]]:
     """sprite id -> (atlas stem, x, y, width, height)."""
     table: dict[int, tuple[str, int, int, int, int]] = {}
     for layout in sorted(layout_dir.glob('*.layout')):
         text = layout.read_text(encoding='utf-8-sig', errors='ignore')
-        for match in SUBTEX.finditer(text):
+        for match in pattern.finditer(text):
             sid = int(match.group(1))
             x, w, y, h = (int(match.group(i)) for i in (2, 3, 4, 5))
             table[sid] = (layout.stem, x, y, w, h)
     return table
+
+
+def slug(text: str) -> str:
+    text = text.lower().replace("'", '').replace('"', '')
+    return re.sub(r'[^a-z0-9]+', '_', text).strip('_')
 
 
 class AtlasCache:
@@ -185,12 +282,32 @@ def write_readme(out: Path, index: dict) -> None:
     )
     heroes = '\n'.join(
         f'| {hero["id"]} | {hero["name"]} | `{hero["folder"]}/` |' for hero in index['heroes'])
+    if index.get('customHeroes'):
+        heroes += '\n' + '\n'.join(
+            f'| {hero["id"]} | {hero["name"]} (мод) | `{hero["folder"]}/` |'
+            for hero in index['customHeroes'])
+    details = []
+    for hero in index['heroes'] + index.get('customHeroes', []):
+        urn_lines = '\n'.join(
+            f'  * `{u["file"]}` — {u["name"]} (id {u["id"]}, iconId {u["iconId"]})'
+            for u in hero['urns'])
+        relic_lines = '\n'.join(
+            f'  * `{r["file"]}` — {r["name"]} (id {r["id"]}, iconId {r["iconId"]})'
+            for r in hero['relics'])
+        details.append(
+            f'### {hero["folder"]}\n\n'
+            f'**Урны:**\n\n{urn_lines or "  * нет"}\n\n'
+            f'**Уникальные реликвии:**\n\n{relic_lines or "  * нет"}')
+    details_text = '\n\n'.join(details)
     text = f"""# Картинки персонажей Nightreign
 
 Извлечено из игры **Elden Ring: Nightreign {GAME_VERSION}** скриптом
-`scripts/extract_character_art.py`. Все 10 ванильных Nightfarer'ов.
+`scripts/extract_character_art.py`. Все 10 ванильных Nightfarer'ов
+плюс папка `11_cuervo` для модового героя.
 
 Чтобы пересобрать/обновить: `python scripts/extract_character_art.py`.
+Для модового Куэрво пересобираются только `11_cuervo/urns` и
+`11_cuervo/relics`, остальные файлы папки не затрагиваются.
 
 ## Структура
 
@@ -215,8 +332,16 @@ character_art/
       icon_skill_41150.png      160x160  иконка навыка (characterSkillIconId)
       icon_ultimate_41200.png   210x210  иконка ульты (ultimateArtIconId)
       icon_passive_41850.png    160x160  иконка пассивки (passiveAbilityIconId)
+    urns/
+      urn_1000_wylder_urn.png   160x160  сосуд героя (7 на героя)
+      ...                       urn/goblet/chalice + soot/sealed/decrepit/forgotten
+    relics/
+      relic_11001_the_wylders_earring.png  160x160 уникальная реликвия героя
   02_guardian/
   ...
+  11_cuervo/                    модовый герой (остальные файлы не трогаются)
+    urns/                      8 сосудов Куэрво
+    relics/                    11 уникальных реликвий Куэрво
 ```
 
 | Герой | heroId | Папка |
@@ -229,8 +354,31 @@ character_art/
 |---|---|---|---|
 {rows}
 | `garb/garb_NN_<id>.png` | `49000 + 100·(heroId−1) + (0,10,20,30,50,60)` | 1000x1000 | иллюстрации смены одежды (6 на героя) |
+| `urns/urn_<id>_<hero>_<vessel>.png` | `heroId·1000 + (0..6)` | 160x160 | сосуды героя (`AntiqueStandParam`) |
+| `relics/relic_<id>_<name>.png` | id из `EquipParamAntique` | 160x160 | уникальные реликвии героя |
 
 Все размеры — как в оригинале; PNG сохранены с альфа-каналом.
+
+## Урны и уникальные реликвии
+
+У каждого ванильного героя по 7 сосудов из `AntiqueStandParam`
+(ID `heroId·1000 + 0..6`): урна, кубок, чаша, закопчённая урна,
+запечатанная урна, ветхий кубок, забытый кубок. Для
+«закопчённой/запечатанной» используется иконка урны, для
+«ветхого/забытого» — иконка кубка. У модового Куэрво 8 сосудов
+(2007 и 20000–20006) и 11 уникальных реликвий (1990–1999, 2002);
+они готовятся из исходников в `character_art/11_cuervo` скриптом
+`scripts/prepare_cuervo_item_icons.py`. Этот экстрактор не перезаписывает
+готовые `11_cuervo/urns` и `11_cuervo/relics`.
+
+Уникальные реликвии — именованные фиксированные реликвии из
+`EquipParamAntique`, у эффектов которых в `AttachEffectParam` стоит бит
+только одного героя. Случайные `Delicate/Polished/Grand ... Scene` сюда
+не входят. Локализационные имена без строки `EquipParamAntique`
+(`13000` Fine Arrowhead, `15001`, `16000` Blade of Night Fragment,
+`17000` Night Shard, `18001` Golden Shell) пропущены.
+
+{details_text}
 
 ## Как это устроено в игре
 
@@ -240,6 +388,11 @@ character_art/
   DLC-герои 9/10 лежат в `21_common_dlc01_h` (`SB_MenuIcon_DLC01_0`).
   Для новых героев проект уже добавляет свой атлас `SB_MenuIcon_Mod_0`
   (`scripts/build_hero_icons.py`, ID 45000+10·(slot−11)).
+* **Урны и реликвии** — атласы `menu/01_common_h.tpf.dcx` →
+  `SB_ItemIcon_0/1/2.dds` и `21_common_dlc01_h.tpf.dcx` →
+  `SB_ItemIcon_DLC01_0.dds`, координаты — `SB_ItemIcon_*.layout`.
+  Имя спрайта — `MENU_ItemIcon_<iconId>.png`; `iconId` берётся из
+  `AntiqueStandParam` (сосуды) и `EquipParamAntique` (реликвии).
 * **Иллюстрации одежды** — по одному TPF на героя:
   `menu/00_solo_h.tpfbhd` → `MENU_Character_<49000+100·(heroId−1)+suffix>.tpf.dcx`
   (для DLC — `20_solo_dlc01_h.tpfbhd`). Внутри один DDS 1000x1000,
@@ -284,7 +437,13 @@ def main() -> None:
 
     sprites = sprite_table(base_layout)
     sprites.update(sprite_table(dlc_layout))
+    item_sprites = sprite_table(base_layout, ITEM_SUBTEX)
+    item_sprites.update(sprite_table(dlc_layout, ITEM_SUBTEX))
     atlases = {
+        'base': AtlasCache(base_icons),
+        'dlc': AtlasCache(dlc_icons),
+    }
+    item_atlases = {
         'base': AtlasCache(base_icons),
         'dlc': AtlasCache(dlc_icons),
     }
@@ -330,15 +489,89 @@ def main() -> None:
             files[rel] = sid
             artworks.append({'id': sid, 'file': rel})
 
+        urn_icons = URN_ICON_IDS[hero_id]
+        urn_base = URN_BASE_IDS[hero_id]
+        urns = []
+        for suffix, vessel_slug, icon_kind, vessel_name in URN_SUFFIXES:
+            sid = urn_base + suffix
+            icon_id = urn_icons[('urn', 'goblet', 'chalice').index(icon_kind)]
+            if icon_id not in item_sprites:
+                print(f'  ! {hero_name}: urn icon {icon_id} ({vessel_name}) missing')
+                continue
+            stem, *box = item_sprites[icon_id]
+            cache = item_atlases['dlc' if 'DLC01' in stem else 'base']
+            rel = f'urns/urn_{sid}_{hero_name}_{vessel_slug}.png'
+            save_png(cache.crop(stem, tuple(box)), folder / rel)
+            files[rel] = icon_id
+            urns.append({'id': sid, 'name': vessel_name, 'iconId': icon_id, 'file': rel})
+
+        relics = []
+        for rid, relic_name, icon_id in UNIQUE_RELICS.get(hero_id, []):
+            if icon_id not in item_sprites:
+                print(f'  ! {hero_name}: relic icon {icon_id} ({relic_name}) missing')
+                continue
+            stem, *box = item_sprites[icon_id]
+            cache = item_atlases['dlc' if 'DLC01' in stem else 'base']
+            rel = f'relics/relic_{rid}_{slug(relic_name)}.png'
+            save_png(cache.crop(stem, tuple(box)), folder / rel)
+            files[rel] = icon_id
+            relics.append({'id': rid, 'name': relic_name, 'iconId': icon_id, 'file': rel})
+
         index_heroes.append({
             'id': hero_id,
             'name': hero_name,
             'folder': folder.name,
             'spriteIds': sprite_ids,
             'artwork': artworks,
+            'urns': urns,
+            'relics': relics,
             'files': files,
         })
-        print(f'  {hero_name}: {len(artworks)} artwork, {len(sprite_ids)} sprite kinds')
+        print(f'  {hero_name}: {len(artworks)} artwork, {len(sprite_ids)} sprite kinds, '
+              f'{len(urns)} urns, {len(relics)} unique relics')
+
+    custom_heroes = []
+    cuervo_folder = out / CUERVO_FOLDER
+    # Cuervo's urns/relics are hand-made from character_art/11_cuervo sources
+    # by prepare_cuervo_item_icons.py; never overwrite those folders here.
+    cuervo_custom = (cuervo_folder / 'urns').is_dir() or (cuervo_folder / 'relics').is_dir()
+    if cuervo_folder.is_dir() and not cuervo_custom:
+        files: dict[str, str] = {}
+        urns = []
+        for sid, vessel_name, icon_id, file_slug in CUERVO_URNS:
+            if icon_id not in item_sprites:
+                print(f'  ! cuervo: urn icon {icon_id} ({vessel_name}) missing')
+                continue
+            stem, *box = item_sprites[icon_id]
+            cache = item_atlases['dlc' if 'DLC01' in stem else 'base']
+            rel = f'urns/{file_slug}.png'
+            save_png(cache.crop(stem, tuple(box)), cuervo_folder / rel)
+            files[rel] = icon_id
+            urns.append({'id': sid, 'name': vessel_name, 'iconId': icon_id, 'file': rel})
+
+        relics = []
+        for rid, relic_name, icon_id in CUERVO_RELICS:
+            if icon_id not in item_sprites:
+                print(f'  ! cuervo: relic icon {icon_id} ({relic_name}) missing')
+                continue
+            stem, *box = item_sprites[icon_id]
+            cache = item_atlases['dlc' if 'DLC01' in stem else 'base']
+            rel = f'relics/relic_{rid}_{slug(relic_name)}.png'
+            save_png(cache.crop(stem, tuple(box)), cuervo_folder / rel)
+            files[rel] = icon_id
+            relics.append({'id': rid, 'name': relic_name, 'iconId': icon_id, 'file': rel})
+
+        custom_heroes.append({
+            'id': 11,
+            'name': 'cuervo',
+            'folder': CUERVO_FOLDER,
+            'spriteIds': {},
+            'artwork': [],
+            'urns': urns,
+            'relics': relics,
+            'files': files,
+        })
+        print(f'  cuervo: {len(urns)} urns, {len(relics)} unique relics')
 
     index = {
         'game': 'ELDEN RING NIGHTREIGN',
@@ -350,6 +583,7 @@ def main() -> None:
             for name, sid, step, variants, size, note, file in SPRITES_DOC
         ],
         'heroes': index_heroes,
+        'customHeroes': custom_heroes,
     }
     (out / 'index.json').write_text(json.dumps(index, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     write_readme(out, index)

@@ -160,6 +160,12 @@
         "iconSkill": { "type": "string" },
         "iconUltimate": { "type": "string" }
       }
+    },
+    "itemIcons": {
+      "type": "object",
+      "description": "Custom MENU_ItemIcon id -> 160x160 PNG (relative to the pack). The builder packs them into SB_ItemIcon_Mod_0.",
+      "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+      "additionalProperties": { "type": "string" }
     }
   }
 }

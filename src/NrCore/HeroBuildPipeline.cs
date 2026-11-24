@@ -527,6 +527,7 @@ namespace NrCore
                 {
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
+                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect + 49, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 1, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 2, pack, errors);
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 3, pack, errors);
@@ -1039,13 +1040,18 @@ namespace NrCore
                 ParamSet.Set(row, "spEffectTextId_1", ids.TextBase + PassiveTextOffset);
                 ParamSet.AddOrReplace(param, row);
 
-                // Timed dodge the HKS addon applies with act(2002) (Cuervo: double jump).
+                // Timed dodge for the Mist Raven crouch.
                 // 1570 = Raptor of the Mists protection (all damage cut to 0), set by
                 // its TAE (a757_040000) for 0..0.667 s; here it needs its own duration.
                 var dodge = new PARAM.Row(ParamSet.FindRow(param, 1570)) { ID = ids.PassiveDodgeSpEffect };
                 ParamSet.Set(dodge, "effectEndurance", PassiveDodgeSeconds);
                 ParamSet.Set(dodge, "vfxId", ids.PassiveDodgeSpEffect);
                 ParamSet.AddOrReplace(param, dodge);
+
+                // Second takeoff has its own timer, but uses the same feather burst.
+                var jumpDodge = new PARAM.Row(dodge) { ID = ids.PassiveSpEffect + 49 };
+                ParamSet.Set(jumpDodge, "effectEndurance", 1f);
+                ParamSet.AddOrReplace(param, jumpDodge);
 
                 // Same dodge under the next ID (Cuervo 710002): the character-skill
                 // teleport marker. hero_select.dll watches the player's SpEffect list

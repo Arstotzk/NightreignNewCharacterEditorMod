@@ -330,6 +330,20 @@ crest (148 px, glyph without plate) and `emblem` the large round emblem
 ids `45000 + 10 * (slot - 11) + kind`). Missing files keep the `cloneFrom`
 (or `iconHero`) icons. Needs Python with Pillow and WitchyBND in `tools/`.
 
+Custom relic and vessel icons use the root-level `itemIcons` object instead:
+
+```json
+"itemIcons": {
+  "45900": "assets/item_icons/relic.png",
+  "45920": "assets/item_icons/urn.png"
+}
+```
+
+The ids must be free in the vanilla item-icon space (vanilla goes up to 21897;
+`45xxx` is free). The files must be 160x160 PNGs. `build_hero_icons.py` packs
+them into `SB_ItemIcon_Mod_0` (`MENU_ItemIcon_<id>`) in the same archives; the
+`EquipParamAntique` / `AntiqueStandParam` rows must point `iconId` at those ids.
+
 Custom icon ids follow the vanilla block layout, so the small portrait owns
 four consecutive ids (the game asks `simplePortraitId + tint`) and the dim HUD
 crest sits at `smallHudIconId + 10` (vanilla: 41130 -> 41140). Each custom hero

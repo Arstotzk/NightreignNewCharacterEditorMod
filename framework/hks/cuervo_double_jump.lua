@@ -5,9 +5,9 @@
 -- NrHeroBuilder HeroIds.PassiveSpEffect for Cuervo (slot 11); the builder puts it
 -- on Cuervo's helm as a resident SpEffect.
 CUERVO_DOUBLE_JUMP_SPEFFECT = 710000
--- HeroIds.PassiveDodgeSpEffect: no damage for a short window + feather burst
+-- Second takeoff: one second of protection + feather burst
 -- (Raptor of the Mists protection 1570 + FFX 440705), applied on take-off.
-CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT = 710001
+local CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT = 710049
 CUERVO_DOUBLE_JUMP_USED = FALSE
 -- TRUE from our take-off until landing / the next vanilla wall jump.
 CUERVO_DOUBLE_JUMP_ACTIVE = FALSE

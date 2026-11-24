@@ -34,8 +34,41 @@ CUERVO_RAVEN_ACTIVE = FALSE
 CUERVO_RAVEN_FRAME = 0
 CUERVO_RAVEN_WARPING = FALSE
 
+-- Native skill-power effects match 111/112 (including Dryleaf Whirlwind).
+-- Mist Raven's follow-up uses the shared 102 jump hit instead. Mirror the
+-- active sources only for that plunge, without editing its shared attacks.
+local raven_skill_bonus_first = 710044
+local raven_skill_bonus_last = 710048
+
+local function RavenHasSkillBonus(id)
+    return env(GetSpEffectID, id) == TRUE or env(1116, id) == TRUE
+end
+
+local function RavenClearSkillBonuses()
+    for id = raven_skill_bonus_first, raven_skill_bonus_last do
+        act(ClearSpEffect, id)
+    end
+end
+
+local function RavenApplySkillBonuses()
+    RavenClearSkillBonuses()
+    if RavenHasSkillBonus(7006700) then -- relic, including Will of the Balancers
+        act(AddSpEffect, 710044)
+    end
+    if RavenHasSkillBonus(312300) then -- talisman
+        act(AddSpEffect, 710045)
+    end
+    for tier = 2, 0, -1 do
+        if RavenHasSkillBonus(8350000 + tier) then
+            act(AddSpEffect, 710046 + tier)
+            break -- one tier of the same weapon passive
+        end
+    end
+end
+
 function CuervoRavenJumpAttack()
     act(AddSpEffect, CUERVO_RAVEN_STRIKE_SPEFFECT)
+    RavenApplySkillBonuses()
     if (env(1116, CUERVO_RELIC_SKILL_DEBUFF_MARKER) == TRUE or env(GetSpEffectID, CUERVO_RELIC_SKILL_DEBUFF_MARKER) == TRUE) then
         act(AddSpEffect, CUERVO_RELIC_SKILL_DEBUFF_BUFF)
     end
@@ -84,8 +117,11 @@ end
 CUERVO_RAVEN_VANILLA_ExecJump = ExecJump
 ExecJump = function()
     local jumped = CUERVO_RAVEN_VANILLA_ExecJump()
-    if jumped == TRUE and env(GetSpEffectID, CUERVO_RELIC_SKILL_DEBUFF_BUFF) == TRUE then
-        act(ClearSpEffect, CUERVO_RELIC_SKILL_DEBUFF_BUFF)
+    if jumped == TRUE and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
+        RavenClearSkillBonuses()
+        if env(GetSpEffectID, CUERVO_RELIC_SKILL_DEBUFF_BUFF) == TRUE then
+            act(ClearSpEffect, CUERVO_RELIC_SKILL_DEBUFF_BUFF)
+        end
     end
     return jumped
 end
@@ -95,7 +131,7 @@ ExecAttack = function(r1, r2, l1, l2, b1, b2, is_guard, blend_type, artsr1, arts
     if env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE and GetVariable("AddFookShotBlend") ~= 1
         and CUERVO_RAVEN_ACTIVE == FALSE
         and GetAttackRequest(is_guard) == ATTACK_REQUEST_SKILL then
-        act(AddSpEffect, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
+        act(AddSpEffect, 710001)
         act(AddSpEffect, CUERVO_RAVEN_ACTIVE_SPEFFECT)
         if GetVariable("IsLockon") == true then
             act(TurnToLockonTargetImmediately, 0)
@@ -122,7 +158,7 @@ CUERVO_RELIC_DODGE_BUFF = 710011
 CUERVO_MIST_RAVEN_VANILLA_ExecDamage = ExecDamage
 ExecDamage = function(is_parry, is_attackwhileguard)
     if CUERVO_RAVEN_ACTIVE == TRUE and CUERVO_RAVEN_WARPING == FALSE
-        and env(GetSpEffectID, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT) == TRUE
+        and env(GetSpEffectID, 710001) == TRUE
         and (env(GetDamageLevel) > DAMAGE_LEVEL_NONE or env(HasReceivedAnyDamage) == TRUE
             or (env(GetReceivedDamageType) ~= DAMAGE_TYPE_INVALID
                 and env(GetReceivedDamageType) ~= DAMAGE_TYPE_WEAK_POINT)) then

@@ -144,6 +144,11 @@
     {"param": "SpEffectVfxParam", "id": 710042, "from": 50, "set": {"_note": "Arrival burst: distinct VFX and playback category from both departure and stamina regen.", "initSfxId": 440705, "initDmyId": 220, "midstSfxId": -1, "midstDmyId": -1, "playCategory": 7, "playPriority": 0}},
     {"param": "SpEffectParam", "id": 710042, "from": 7500300, "set": {"_note": "Visual-only arrival feathers; no dodge or warp marker.", "effectEndurance": 0.2, "spCategory": 0, "vfxId": 710042}},
     {"param": "SpEffectParam", "id": 710043, "from": 7500300, "set": {"_note": "Invisible one-second grace timer when Full Breath leaves full stamina.", "effectEndurance": 1, "spCategory": 0}},
+    {"param": "SpEffectParam", "id": 710044, "from": 7006700, "set": {"_note": "Mist Raven only: mirror the Balancers' skill damage bonus onto the follow-up's jump category.", "effectEndurance": 1.5, "spCategory": 0, "magicSubCategoryChange1": 102, "magicSubCategoryChange2": 0}},
+    {"param": "SpEffectParam", "id": 710045, "from": 312300, "set": {"_note": "Mist Raven only: mirror the talisman's skill damage bonus.", "effectEndurance": 1.5, "spCategory": 0, "magicSubCategoryChange1": 102, "magicSubCategoryChange2": 0}},
+    {"param": "SpEffectParam", "id": 710046, "from": 8350000, "set": {"_note": "Mist Raven only: mirror weapon skill damage potency 1.", "effectEndurance": 1.5, "spCategory": 0, "magicSubCategoryChange1": 102, "magicSubCategoryChange2": 0}},
+    {"param": "SpEffectParam", "id": 710047, "from": 8350001, "set": {"_note": "Mist Raven only: mirror weapon skill damage potency 2.", "effectEndurance": 1.5, "spCategory": 0, "magicSubCategoryChange1": 102, "magicSubCategoryChange2": 0}},
+    {"param": "SpEffectParam", "id": 710048, "from": 8350002, "set": {"_note": "Mist Raven only: mirror weapon skill damage potency 3.", "effectEndurance": 1.5, "spCategory": 0, "magicSubCategoryChange1": 102, "magicSubCategoryChange2": 0}},
     {
       "param": "AntiqueStandParam",
       "id": 2007,
@@ -158,14 +163,15 @@
         "deepRelicSlot1": 3,
         "deepRelicSlot2": 3,
         "deepRelicSlot3": 0,
-        "goodsId": 9670
+        "goodsId": 9670,
+        "iconId": 45920
       }
     },
     {
       "param": "EquipParamGoods",
       "id": 9670,
       "from": 9600,
-      "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 2007, not Wylder's 1000." }
+      "set": { "_note": "Cuervo's own chalice item (9670 is free in vanilla). Own goods id so item -> AntiqueStandParam lookup returns 2007, not Wylder's 1000.", "iconId": 45920 }
     },
     {
       "param": "SpEffectParam",
@@ -236,12 +242,6 @@
         "throwAtkRate": 1
       }
     },
-    {
-      "param": "BehaviorParam_PC",
-      "id": 106401960,
-      "from": 106400160,
-      "set": { "_note": "Claws jump heavy 1H (judge 960) -> Cirque AtkParam 6400160.", "variationId": 6401, "behaviorJudgeId": 960 }
-    },
     {"param": "SwordArtsTableParam", "id": 323060000, "from": 70000010, "matchBy": "swordArtsId", "set": {"_note": "Add Chilling Mist to the backhand blade compatibility table without replacing the other entries.", "swordArtsId": 227}},
     {"param": "AttachEffectParam", "id": 7122800, "from": 7122800, "set": {"unknown_9c3": 1}},
     {"param": "AttachEffectParam", "id": 7122900, "from": 7122900, "set": {"unknown_9c3": 1}},
@@ -254,6 +254,12 @@
     {"param": "AttachEffectParam", "id": 7124400, "from": 7124400, "set": {"unknown_9c3": 1}},
     {"param": "AttachEffectParam", "id": 7124500, "from": 7124500, "set": {"unknown_9c3": 1}},
     {"param": "AttachEffectParam", "id": 7124600, "from": 7124600, "set": {"unknown_9c3": 1}},
+    {
+      "param": "BehaviorParam_PC",
+      "id": 106401960,
+      "from": 106400160,
+      "set": { "_note": "Claws jump heavy 1H (judge 960) -> Cirque AtkParam 6400160.", "variationId": 6401, "behaviorJudgeId": 960 }
+    },
     {
       "param": "BehaviorParam_PC",
       "id": 106401965,
@@ -419,13 +425,13 @@
     {"param": "AttachEffectTableParam", "id": 707900006, "from": 707031300, "set": {"_note": "Fixed table for Cuervo relic effect 7900006.", "attachEffectId": 7900006}},
     {"param": "AttachEffectTableParam", "id": 707900007, "from": 707031300, "set": {"_note": "Fixed table for Cuervo relic effect 7900007.", "attachEffectId": 7900007}},
     {"param": "AttachEffectTableParam", "id": 707900008, "from": 707031300, "set": {"_note": "Fixed table for Cuervo relic effect 7900008.", "attachEffectId": 7900008}},
-    {"param": "EquipParamAntique", "id": 1991, "from": 1030, "set": {"_note": "Normal green relic: jump stamina + Endurance +2.", "relicColor": 3, "isDeepRelic": 0, "iconId": 19107, "isSalable": 1, "attachEffectTableId_1": 707900001, "attachEffectTableId_2": 707000201, "attachEffectTableId_3": -1}},
-    {"param": "EquipParamAntique", "id": 1992, "from": 1000, "set": {"_note": "Normal red relic: jump HP + Vigor +2.", "relicColor": 0, "isDeepRelic": 0, "iconId": 19104, "isSalable": 1, "attachEffectTableId_1": 707900002, "attachEffectTableId_2": 707000001, "attachEffectTableId_3": -1}},
-    {"param": "EquipParamAntique", "id": 1993, "from": 2000001, "set": {"_note": "Deep red relic: attack buff at max stamina + Endurance +1.", "isSalable": 1, "attachEffectTableId_1": 707900003, "attachEffectTableId_2": 707000200, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
+    {"param": "EquipParamAntique", "id": 1991, "from": 1030, "set": {"_note": "Normal green relic: jump stamina + Endurance +2.", "relicColor": 3, "isDeepRelic": 0, "iconId": 45901, "isSalable": 1, "attachEffectTableId_1": 707900001, "attachEffectTableId_2": 707000201, "attachEffectTableId_3": -1}},
+    {"param": "EquipParamAntique", "id": 1992, "from": 1000, "set": {"_note": "Normal red relic: jump HP + Vigor +2.", "relicColor": 0, "isDeepRelic": 0, "iconId": 45902, "isSalable": 1, "attachEffectTableId_1": 707900002, "attachEffectTableId_2": 707000001, "attachEffectTableId_3": -1}},
+    {"param": "EquipParamAntique", "id": 1993, "from": 2000001, "set": {"_note": "Deep red relic: attack buff at max stamina + Endurance +1.", "iconId": 45903, "isSalable": 1, "attachEffectTableId_1": 707900003, "attachEffectTableId_2": 707000200, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "EquipParamAntique", "id": 1994, "from": 2000000, "set": {"_note": "Deep red relic: stat swap A (Str/Vig - End).", "relicColor": 0, "isDeepRelic": 1, "iconId": 19300, "isSalable": 1, "attachEffectTableId_1": 707900004, "attachEffectTableId_2": -1, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
-    {"param": "EquipParamAntique", "id": 1995, "from": 2000000, "set": {"_note": "Deep red relic: skill hits lower defense and slow.", "relicColor": 0, "isDeepRelic": 1, "iconId": 19300, "isSalable": 1, "attachEffectTableId_1": 707900005, "attachEffectTableId_2": -1, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
-    {"param": "EquipParamAntique", "id": 1996, "from": 2000300, "set": {"_note": "Deep green relic: ultimate frost + 20% attack vs frostbite + Arcane +2 (three effect tables).", "relicColor": 3, "isDeepRelic": 1, "iconId": 19311, "isSalable": 1, "attachEffectTableId_1": 707900006, "attachEffectTableId_2": 6260401, "attachEffectTableId_3": 707000701, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
-    {"param": "EquipParamAntique", "id": 1997, "from": 1090, "set": {"_note": "Normal green relic: ultimate boosts jump attacks + Dexterity +2.", "isSalable": 1, "attachEffectTableId_1": 707900007, "attachEffectTableId_2": 707000401, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
+    {"param": "EquipParamAntique", "id": 1995, "from": 2000000, "set": {"_note": "Deep red relic: skill hits lower defense and slow; secondary Physical Attack Up +2 (7001402).", "relicColor": 0, "isDeepRelic": 1, "iconId": 45905, "isSalable": 1, "attachEffectTableId_1": 707900005, "attachEffectTableId_2": 707001402, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
+    {"param": "EquipParamAntique", "id": 1996, "from": 2000300, "set": {"_note": "Deep green relic: ultimate frost + 20% attack vs frostbite + Arcane +2 (three effect tables).", "relicColor": 3, "isDeepRelic": 1, "iconId": 45906, "isSalable": 1, "attachEffectTableId_1": 707900006, "attachEffectTableId_2": 6260401, "attachEffectTableId_3": 707000701, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
+    {"param": "EquipParamAntique", "id": 1997, "from": 1090, "set": {"_note": "Normal green relic: ultimate boosts jump attacks + Dexterity +2.", "iconId": 45907, "isSalable": 1, "attachEffectTableId_1": 707900007, "attachEffectTableId_2": 707000401, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "EquipParamAntique", "id": 1998, "from": 2000100, "set": {"_note": "Deep blue relic: stat swap B (Mind/Int - Dex).", "relicColor": 1, "isDeepRelic": 1, "iconId": 19301, "isSalable": 1, "attachEffectTableId_1": 707900008, "attachEffectTableId_2": -1, "attachEffectTableId_3": -1, "attachEffectTableId_curse1": -1, "attachEffectTableId_curse2": -1, "attachEffectTableId_curse3": -1}},
     {"param": "ShopLineupParam", "id": 10050, "from": 10000, "set": {"equipId": 1991, "sellQuantity": 1, "eventFlag_forStock": 69790}},
     {"param": "ShopLineupParam", "id": 10051, "from": 10000, "set": {"equipId": 1992, "sellQuantity": 1, "eventFlag_forStock": 69800}},
@@ -435,20 +441,20 @@
     {"param": "ShopLineupParam", "id": 10055, "from": 10000, "set": {"equipId": 1996, "sellQuantity": 1, "eventFlag_forStock": 69840}},
     {"param": "ShopLineupParam", "id": 10056, "from": 10000, "set": {"equipId": 1997, "sellQuantity": 1, "eventFlag_forStock": 69850}},
     {"param": "ShopLineupParam", "id": 10057, "from": 10000, "set": {"equipId": 1998, "sellQuantity": 1, "eventFlag_forStock": 69860}},
-    {"param": "EquipParamGoods", "id": 9671, "from": 9604, "set": {"_note": "Cuervo's Goblet (blue/blue/green)."}},
-    {"param": "EquipParamGoods", "id": 9672, "from": 9605, "set": {"_note": "Cuervo's Chalice (blue/yellow/universal)."}},
-    {"param": "EquipParamGoods", "id": 9673, "from": 9703, "set": {"_note": "Cuervo's Blackened Urn (red/yellow/green)."}},
-    {"param": "EquipParamGoods", "id": 9674, "from": 9803, "set": {"_note": "Cuervo's Sealed Urn (yellow/yellow/red)."}},
-    {"param": "EquipParamGoods", "id": 9675, "from": 9925, "set": {"_note": "Cuervo's Worn Goblet (yellow/green/green)."}},
-    {"param": "EquipParamGoods", "id": 9676, "from": 9926, "set": {"_note": "Cuervo's Forgotten Goblet (red/blue/blue)."}},
-    {"param": "AntiqueStandParam", "id": 20000, "from": 2001, "set": {"_note": "Cuervo chalice 20000; heroType 2 so the plugin can hide it from Guardian (hero_relics.txt).", "disableParam_NT": 0, "heroType": 2, "unlockFlag": 60800, "goodsId": 9671, "iconId": 19021, "relicSlot1": 1, "relicSlot2": 1, "relicSlot3": 3, "deepRelicSlot1": 1, "deepRelicSlot2": 1, "deepRelicSlot3": 3}},
-    {"param": "AntiqueStandParam", "id": 20001, "from": 2002, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60810, "goodsId": 9672, "iconId": 19031, "relicSlot1": 1, "relicSlot2": 2, "relicSlot3": 4, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 2}},
-    {"param": "AntiqueStandParam", "id": 20002, "from": 2003, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60820, "goodsId": 9673, "iconId": 19001, "relicSlot1": 0, "relicSlot2": 2, "relicSlot3": 3, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 3}},
-    {"param": "AntiqueStandParam", "id": 20003, "from": 2004, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60830, "goodsId": 9674, "iconId": 19001, "relicSlot1": 2, "relicSlot2": 2, "relicSlot3": 0, "deepRelicSlot1": 3, "deepRelicSlot2": 3, "deepRelicSlot3": 1}},
-    {"param": "AntiqueStandParam", "id": 20004, "from": 2005, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60840, "goodsId": 9675, "iconId": 19021, "relicSlot1": 2, "relicSlot2": 3, "relicSlot3": 3, "deepRelicSlot1": 2, "deepRelicSlot2": 3, "deepRelicSlot3": 3}},
-    {"param": "AntiqueStandParam", "id": 20005, "from": 2006, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60850, "goodsId": 9676, "iconId": 19021, "relicSlot1": 0, "relicSlot2": 1, "relicSlot3": 1, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 4}},
-    {"param": "EquipParamGoods", "id": 9677, "from": 9926, "set": {"_note": "Cuervo's Scarlet Goblet."}},
-    {"param": "AntiqueStandParam", "id": 20006, "from": 2006, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60860, "goodsId": 9677, "iconId": 19021, "relicSlot1": 0, "relicSlot2": 0, "relicSlot3": 2, "deepRelicSlot1": 0, "deepRelicSlot2": 0, "deepRelicSlot3": 2}},
+    {"param": "EquipParamGoods", "id": 9671, "from": 9604, "set": {"_note": "Cuervo's Goblet (blue/blue/green).", "iconId": 45921}},
+    {"param": "EquipParamGoods", "id": 9672, "from": 9605, "set": {"_note": "Cuervo's Chalice (blue/yellow/universal).", "iconId": 45922}},
+    {"param": "EquipParamGoods", "id": 9673, "from": 9703, "set": {"_note": "Cuervo's Blackened Urn (red/yellow/green).", "iconId": 45923}},
+    {"param": "EquipParamGoods", "id": 9674, "from": 9803, "set": {"_note": "Cuervo's Sealed Urn (yellow/yellow/red).", "iconId": 45924}},
+    {"param": "EquipParamGoods", "id": 9675, "from": 9925, "set": {"_note": "Cuervo's Worn Goblet (yellow/green/green).", "iconId": 45925}},
+    {"param": "EquipParamGoods", "id": 9676, "from": 9926, "set": {"_note": "Cuervo's Forgotten Goblet (red/blue/blue).", "iconId": 45926}},
+    {"param": "AntiqueStandParam", "id": 20000, "from": 2001, "set": {"_note": "Cuervo chalice 20000; heroType 2 so the plugin can hide it from Guardian (hero_relics.txt).", "disableParam_NT": 0, "heroType": 2, "unlockFlag": 60800, "goodsId": 9671, "iconId": 45921, "relicSlot1": 1, "relicSlot2": 1, "relicSlot3": 3, "deepRelicSlot1": 1, "deepRelicSlot2": 1, "deepRelicSlot3": 3}},
+    {"param": "AntiqueStandParam", "id": 20001, "from": 2002, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60810, "goodsId": 9672, "iconId": 45922, "relicSlot1": 1, "relicSlot2": 2, "relicSlot3": 4, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 2}},
+    {"param": "AntiqueStandParam", "id": 20002, "from": 2003, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60820, "goodsId": 9673, "iconId": 45923, "relicSlot1": 0, "relicSlot2": 2, "relicSlot3": 3, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 3}},
+    {"param": "AntiqueStandParam", "id": 20003, "from": 2004, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60830, "goodsId": 9674, "iconId": 45924, "relicSlot1": 2, "relicSlot2": 2, "relicSlot3": 0, "deepRelicSlot1": 3, "deepRelicSlot2": 3, "deepRelicSlot3": 1}},
+    {"param": "AntiqueStandParam", "id": 20004, "from": 2005, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60840, "goodsId": 9675, "iconId": 45925, "relicSlot1": 2, "relicSlot2": 3, "relicSlot3": 3, "deepRelicSlot1": 2, "deepRelicSlot2": 3, "deepRelicSlot3": 3}},
+    {"param": "AntiqueStandParam", "id": 20005, "from": 2006, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60850, "goodsId": 9676, "iconId": 45926, "relicSlot1": 0, "relicSlot2": 1, "relicSlot3": 1, "deepRelicSlot1": 0, "deepRelicSlot2": 1, "deepRelicSlot3": 4}},
+    {"param": "EquipParamGoods", "id": 9677, "from": 9926, "set": {"_note": "Cuervo's Scarlet Goblet.", "iconId": 45927}},
+    {"param": "AntiqueStandParam", "id": 20006, "from": 2006, "set": {"disableParam_NT": 0, "heroType": 2, "unlockFlag": 60860, "goodsId": 9677, "iconId": 45927, "relicSlot1": 0, "relicSlot2": 0, "relicSlot3": 2, "deepRelicSlot1": 0, "deepRelicSlot2": 0, "deepRelicSlot3": 2}},
     {"param": "ShopLineupParam", "id": 10136, "from": 10123, "set": {"_note": "Small Jar Bazaar: Cuervo's Goblet (9671), 1200 Murk.", "equipId": 9671, "eventFlag_forStock": 60800}},
     {"param": "ShopLineupParam", "id": 13294, "from": 13210, "set": {"equipId": 9672, "eventFlag_forStock": 60810, "unknown_2c": 6095}},
     {"param": "ShopLineupParam", "id": 13295, "from": 13210, "set": {"equipId": 9673, "eventFlag_forStock": 60820, "unknown_2c": 6096}},
@@ -570,5 +576,21 @@
     "iconPassive": "assets/icon_passive.png",
     "iconSkill": "assets/icon_skill.png",
     "iconUltimate": "assets/icon_ultimate.png"
+  },
+  "itemIcons": {
+    "45901": "assets/item_icons/relics/relic_1991_second_wind.png",
+    "45902": "assets/item_icons/relics/relic_1992_ravens_leap.png",
+    "45903": "assets/item_icons/relics/relic_1993_full_breath.png",
+    "45905": "assets/item_icons/relics/relic_1995_mist_verdict.png",
+    "45906": "assets/item_icons/relics/relic_1996_frost_whirlwind.png",
+    "45907": "assets/item_icons/relics/relic_1997_storm_wing.png",
+    "45920": "assets/item_icons/urns/urn_2007_cuervo_urn.png",
+    "45921": "assets/item_icons/urns/urn_20000_cuervo_goblet.png",
+    "45922": "assets/item_icons/urns/urn_20001_cuervo_chalice.png",
+    "45923": "assets/item_icons/urns/urn_20002_cuervo_soot_covered_urn.png",
+    "45924": "assets/item_icons/urns/urn_20003_cuervo_sealed_urn.png",
+    "45925": "assets/item_icons/urns/urn_20004_cuervo_decrepit_goblet.png",
+    "45926": "assets/item_icons/urns/urn_20005_cuervo_forgotten_goblet.png",
+    "45927": "assets/item_icons/urns/urn_20006_cuervo_crimson_goblet.png"
   }
 }
