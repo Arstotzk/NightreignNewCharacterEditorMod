@@ -2,8 +2,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$DuskbloodsNup,
     [string]$NightreignHiBinder = 'research\nr\chr\c0000_a00_hi.anibnd.dcx',
-    [double]$Height = 8.4,
-    [double]$Distance = 6.0,
+    [double]$Height = 16.8,
+    [double]$Distance = 12.0,
     [switch]$SkipBaseBuild
 )
 $ErrorActionPreference = 'Stop'

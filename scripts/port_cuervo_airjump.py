@@ -14,8 +14,8 @@ TEST = "a000_202499"
 TEST_ID = 202499
 # The former clip peaked at 3.64 before the legacy x2 movement multiplier.
 # Use an authored peak above that, now with the custom HKS multiplier fixed at 1.
-DEFAULT_HEIGHT = 8.4
-DEFAULT_DISTANCE = 6.0
+DEFAULT_HEIGHT = 16.8
+DEFAULT_DISTANCE = 12.0
 
 
 def extract_nup(path, work):
@@ -491,8 +491,8 @@ def main():
     if args.extract:
         extract_nup(args.extract, args.work)
     else:
-        if not (0 < args.height <= 12 and 0 < args.distance <= 15):
-            parser.error("height and distance must be positive and at most 12 and 15")
+        if not (0 < args.height <= 20 and 0 < args.distance <= 15):
+            parser.error("height and distance must be positive and at most 20 and 15")
         port_clip(args.work, args.height, args.distance)
         port_behavior(args.work)
 
