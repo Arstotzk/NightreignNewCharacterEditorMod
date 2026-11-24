@@ -4,6 +4,7 @@ param(
     [string]$NightreignHiBinder = 'research\nr\chr\c0000_a00_hi.anibnd.dcx',
     [double]$Height = 16.8,
     [double]$Distance = 12.0,
+    [switch]$ZeroRootMotion,
     [switch]$SkipBaseBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -29,8 +30,9 @@ try {
     & dotnet run --project $patcher -c Release -- unpack $work $base $hi
     if ($LASTEXITCODE -ne 0) { throw 'Binder extraction failed' }
     $culture = [Globalization.CultureInfo]::InvariantCulture
-    & python "$PSScriptRoot\port_cuervo_airjump.py" $work `
-        --height ($Height.ToString($culture)) --distance ($Distance.ToString($culture))
+    $motionArgs = @('--height', $Height.ToString($culture), '--distance', $Distance.ToString($culture))
+    if ($ZeroRootMotion) { $motionArgs += '--zero-root-motion' }
+    & python "$PSScriptRoot\port_cuervo_airjump.py" $work @motionArgs
     if ($LASTEXITCODE -ne 0) { throw 'HKX port failed' }
     & dotnet run --project $patcher -c Release --no-build -- pack $work $base $hi
     if ($LASTEXITCODE -ne 0) { throw 'Binder repack or round trip failed' }

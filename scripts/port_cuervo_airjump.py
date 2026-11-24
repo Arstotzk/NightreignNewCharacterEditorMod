@@ -408,11 +408,16 @@ def port_clip(work, height, distance):
     result.replace_leaf(result.get(dst_bind, "transformTrackToBoneIndices"),
                         struct.pack(f"<{len(mapped)}h", *(i for i, _, _ in mapped)))
     sample_count = 2 * len(baseline_samples) - 1
-    samples = list(arc_samples(sample_count, height, distance, baseline_samples[-1][1]))
-    peak = sample_count // 2
-    assert all(v[1] < w[1] for v, w in zip(samples[:peak], samples[1:peak + 1]))
-    assert all(v[1] > w[1] for v, w in zip(samples[peak:], samples[peak + 1:]))
-    assert all(v[2] > w[2] for v, w in zip(samples, samples[1:]))
+    if height == distance == 0:
+        # A/B control: only zero the extracted motion, including the final
+        # falling offset. Keep the frame count, pose, graph, and TAE identical.
+        samples = [(0.0, 0.0, 0.0, 0.0)] * sample_count
+    else:
+        samples = list(arc_samples(sample_count, height, distance, baseline_samples[-1][1]))
+        peak = sample_count // 2
+        assert all(v[1] < w[1] for v, w in zip(samples[:peak], samples[1:peak + 1]))
+        assert all(v[1] > w[1] for v, w in zip(samples[peak:], samples[peak + 1:]))
+        assert all(v[2] > w[2] for v, w in zip(samples, samples[1:]))
     assert all(v[3] == 0.0 for v in samples)
     root_motion = b"".join(struct.pack("<4f", *sample) for sample in samples)
     result.replace_leaf(root_samples_item, root_motion)
@@ -487,11 +492,14 @@ def main():
     parser.add_argument("--extract", type=Path)
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT)
     parser.add_argument("--distance", type=float, default=DEFAULT_DISTANCE)
+    parser.add_argument("--zero-root-motion", action="store_true")
     args = parser.parse_args()
     if args.extract:
         extract_nup(args.extract, args.work)
     else:
-        if not (0 < args.height <= 20 and 0 < args.distance <= 15):
+        if args.zero_root_motion:
+            args.height = args.distance = 0.0
+        elif not (0 < args.height <= 20 and 0 < args.distance <= 15):
             parser.error("height and distance must be positive and at most 20 and 15")
         port_clip(args.work, args.height, args.distance)
         port_behavior(args.work)
