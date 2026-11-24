@@ -18,6 +18,7 @@ if not exist "%PROFILE%" (
 )
 
 echo Starting the Cuervo Air Jump test (offline only)...
+set "NR_CUERVO_AIRJUMP_PROBE=1"
 "%ME3%" launch --online false -p "%PROFILE%"
 if errorlevel 1 (
   echo me3 exited with error %errorlevel%

@@ -191,6 +191,7 @@ WallJumpReady_onUpdate = function()
             if not cuervoDuskbloodsAirJumpActive then
                 cuervoDuskbloodsPreviousMotionWeight = hkbGetVariable("JumpMotion_Override")
                 cuervoDuskbloodsPreviousJumpUseMotion = hkbGetVariable("JumpUseMotion_Bool")
+                act(2002, 710090) -- test-only: mark HKS selector 5 before firing it
             end
             cuervoDuskbloodsAirJumpActive = true
             SetVariable("JumpMotion_Override", 1.0)

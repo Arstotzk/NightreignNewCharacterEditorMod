@@ -38,7 +38,9 @@ try {
     New-Item -ItemType Directory -Path $out -Force | Out-Null
     Get-ChildItem -LiteralPath $base | Copy-Item -Destination $out -Recurse -Force
     Copy-Item "$work\packed\*.dcx" (Join-Path $out 'chr') -Force
+    Copy-Item "$work\packed\regulation.bin" $out -Force
     & "$PSScriptRoot\build-hks.ps1" -Out $out -CuervoDuskbloodsAirJump
+    & "$PSScriptRoot\build-hero-plugin.ps1" -Out $out
     $profile = Join-Path $out 'profile.me3'
     $content = Get-Content -LiteralPath $profile -Raw
     if ($content -notmatch '(?m)^\s*savefile\s*=') { throw 'Base profile must have a separate savefile' }

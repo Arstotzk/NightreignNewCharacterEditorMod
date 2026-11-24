@@ -33,6 +33,9 @@ const WARP_SPEFFECT: i32 = 710002;
 /// Skill crouch dodge (clone of Raptor of the Mists protection 1570, 0.6 s).
 const DODGE_SPEFFECT: i32 = 710001;
 const DOUBLE_JUMP_DODGE_SPEFFECT: i32 = 710049;
+// Neutral markers only present in the offline Duskbloods test package.
+const AIR_JUMP_REQUEST_PROBE: i32 = 710090;
+const AIR_JUMP_CLIP_PROBE: i32 = 710091;
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
 /// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
@@ -101,6 +104,74 @@ pub struct State {
     invincible_on: bool,
     marker_tick: u32,
     marker_last: String,
+    air_jump_diagnostics: bool,
+    air_jump_dodge: bool,
+    air_jump_request: bool,
+    air_jump_probe: Option<AirJumpProbe>,
+}
+
+struct AirJumpProbe {
+    player: usize,
+    physics: usize,
+    start: Instant,
+    from: [f32; 3],
+    clip_seen: bool,
+    peak_up: f32,
+    peak_horizontal: f32,
+    slots: Vec<(u128, f32, f32)>,
+}
+
+/// Observes the local position only. It does not move the character.
+unsafe fn sample_air_jump(st: &mut State, p: usize, double_jump: bool) {
+    // 710049 is already applied by the double-jump HKS. Do not scan for
+    // extra effects while idle unless we are finishing a pending sample.
+    if double_jump && !st.air_jump_dodge {
+        crate::log("air jump probe: Cuervo double-jump takeoff");
+    }
+    st.air_jump_dodge = double_jump;
+    if !double_jump && st.air_jump_probe.is_none() {
+        st.air_jump_request = false;
+        return;
+    }
+    let requested = has_speffect(p, AIR_JUMP_REQUEST_PROBE) == Some(true);
+    let rising = requested && !st.air_jump_request;
+    st.air_jump_request = requested;
+    if rising {
+        let Some(module) = physics(p) else { return };
+        let Some(from) = rd::<[f32; 3]>(module + 0x70) else { return };
+        crate::log("air jump probe: HKS requested selector 5");
+        st.air_jump_probe = Some(AirJumpProbe {
+            player: p, physics: module, start: Instant::now(), from,
+            clip_seen: false, peak_up: 0.0, peak_horizontal: 0.0, slots: Vec::with_capacity(4),
+        });
+    }
+    let Some(probe) = st.air_jump_probe.as_mut() else { return };
+    let elapsed = probe.start.elapsed().as_millis();
+    let interrupted = probe.player != p || physics(p) != Some(probe.physics);
+    if !interrupted && elapsed <= 1100 {
+        if !probe.clip_seen && has_speffect(p, AIR_JUMP_CLIP_PROBE) == Some(true) {
+            probe.clip_seen = true;
+            crate::log(&format!("air jump probe: TAE 202499 marker at {elapsed} ms"));
+        }
+        if let Some(pos) = rd::<[f32; 3]>(probe.physics + 0x70) {
+            let [dx, dy, dz] = delta(pos, probe.from);
+            let horizontal = dx.hypot(dz);
+            if dy.is_finite() && horizontal.is_finite() {
+                probe.peak_up = probe.peak_up.max(dy);
+                probe.peak_horizontal = probe.peak_horizontal.max(horizontal);
+                let times = [100, 250, 533, 1000];
+                if times.get(probe.slots.len()).is_some_and(|&t| elapsed >= t) {
+                    probe.slots.push((elapsed, dy, horizontal));
+                }
+            }
+        }
+    } else {
+        crate::log(&format!(
+            "air jump probe: clip_tae={} interrupted={interrupted} peak_up={:.3} peak_horizontal={:.3} samples_ms_up_horizontal={:?}",
+            probe.clip_seen, probe.peak_up, probe.peak_horizontal, probe.slots
+        ));
+        st.air_jump_probe = None;
+    }
 }
 
 struct WarpProbe {
@@ -232,6 +303,10 @@ unsafe fn sample_warp(base: usize, st: &mut State, p: usize) {
 unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let p = player(base)?;
     sample_warp(base, st, p);
+    let double_jump = has_speffect(p, DOUBLE_JUMP_DODGE_SPEFFECT);
+    if st.air_jump_diagnostics {
+        sample_air_jump(st, p, double_jump == Some(true));
+    }
     st.marker_tick = st.marker_tick.wrapping_add(1);
     if st.marker_tick >= 125 {
         st.marker_tick = 0;
@@ -262,7 +337,7 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     st.active_on = active;
     // A crouch hit must reach ExecDamage (relic 1990). Second takeoff
     // independently needs hit-reaction protection, not just zero HP damage.
-    let invincible = has_speffect(p, DOUBLE_JUMP_DODGE_SPEFFECT)?
+    let invincible = double_jump?
         || (active && !has_speffect(p, DODGE_SPEFFECT)?)
         || has_speffect(p, ULT_SPEFFECT)?;
     if invincible || invincible != st.invincible_on {
@@ -321,7 +396,11 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
 pub fn spawn(base: usize) {
     std::thread::spawn(move || {
         crate::log("mist raven diagnostic v2: enabled");
-        let mut st = State::default();
+        let air_jump_diagnostics = std::env::var_os("NR_CUERVO_AIRJUMP_PROBE").is_some();
+        if air_jump_diagnostics {
+            crate::log("air jump probe: enabled");
+        }
+        let mut st = State { air_jump_diagnostics, ..State::default() };
         loop {
             unsafe { tick(base, &mut st) };
             std::thread::sleep(Duration::from_millis(4));

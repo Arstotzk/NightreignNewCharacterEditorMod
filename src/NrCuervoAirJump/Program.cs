@@ -2,6 +2,7 @@ using NrCore;
 using SoulsFormats;
 
 const int BaseId = 202410, TestId = 202499;
+const int RequestMarker = 710090, ClipMarker = 710091;
 const string HiName = "c0000_a00_hi.anibnd.dcx";
 const string AnimName = "c0000.anibnd.dcx";
 const string BehName = "c0000.behbnd.dcx";
@@ -62,6 +63,11 @@ Require(duplicate.MiniHeader is TAE.Animation.AnimMiniHeader.Standard { ImportsH
     "base TAE must read the HKX at its own id");
 duplicate.ID = TestId;
 duplicate.AnimFileName = duplicate.AnimFileName.Replace($"a000_{BaseId}", $"a000_{TestId}", StringComparison.Ordinal);
+var diagnosticGroup = new TAE.EventGroup(67);
+duplicate.EventGroups.Add(diagnosticGroup);
+var diagnosticBytes = new byte[8];
+System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(diagnosticBytes, ClipMarker);
+duplicate.Events.Add(new TAE.Event(0.03333333f, 0.1f, 67, 0, diagnosticBytes, false) { Group = diagnosticGroup });
 tae.Animations.Add(duplicate);
 tae.Animations.Sort((a, b) => a.ID.CompareTo(b.ID));
 taeFile.Bytes = tae.Write();
@@ -82,15 +88,44 @@ Require(Find(roundHi, $"a000_{BaseId}.hkx").Bytes.Span.SequenceEqual(original.By
 var roundTae = TAE.Read(Find(Load(newAnims), "a00.tae").Bytes);
 var originalTae = roundTae.Animations.Single(a => a.ID == BaseId);
 var newTae = roundTae.Animations.Single(a => a.ID == TestId);
-Require(newTae.AnimFileName == $"a000_{TestId}.hkt" && newTae.Events.Count == originalTae.Events.Count,
+Require(newTae.AnimFileName == $"a000_{TestId}.hkt" && newTae.Events.Count == originalTae.Events.Count + 1,
     "new TAE binding");
-Require(newTae.Events.Zip(originalTae.Events).All(p =>
+bool ClipProbe(TAE.Event e) => e.Type == 67 && e.GetParameterBytes(false).AsSpan().StartsWith(diagnosticBytes);
+Require(newTae.Events.Count(ClipProbe) == 1, "clip diagnostic marker survived packing");
+Require(newTae.Events.Where(e => !ClipProbe(e)).Zip(originalTae.Events).All(p =>
     p.First.Type == p.Second.Type && p.First.StartTime == p.Second.StartTime &&
     p.First.EndTime == p.Second.EndTime &&
-    p.First.GetParameterBytes(false).SequenceEqual(p.Second.GetParameterBytes(false))), "TAE events match");
+    p.First.GetParameterBytes(false).AsSpan().TrimEnd((byte)0).SequenceEqual(
+        p.Second.GetParameterBytes(false).AsSpan().TrimEnd((byte)0))), "TAE events match");
 Require(Load(newBeh).Files.Single(f => f.ID == 7000500).Bytes.Span.SequenceEqual(graph.Bytes.Span),
     "behavior HKX round trip");
-Console.WriteLine($"Binder round trips OK: {testHkx} (binder {newBinderId}), {newTae.Events.Count} unchanged TAE events, behavior graph");
+Console.WriteLine($"Binder round trips OK: {testHkx} (binder {newBinderId}), {originalTae.Events.Count} unchanged TAE events + diagnostic marker, behavior graph");
+
+var regulation = Regulation.Decrypt(Path.Combine(Path.GetFullPath(args[2]), "regulation.bin"));
+var effectsFile = Find(regulation, "SpEffectParam.param");
+var effects = PARAM.Read(effectsFile.Bytes);
+var def = PARAMDEF.XmlDeserialize(Path.Combine(RepoLayout.FindParamdefs(), "SpEffectParam.xml"), false);
+effects.ApplyParamdef(def);
+foreach (var id in new[] { RequestMarker, ClipMarker })
+{
+    Require(!ParamSet.TryFindRow(effects, id, out _), $"diagnostic SpEffect {id} must be unused");
+    // PARAMDEF defaults, no effects, no category and no VFX.
+    var row = new PARAM.Row(id, "Cuervo air jump probe", def);
+    ParamSet.Set(row, "effectEndurance", 0.2f);
+    ParamSet.Set(row, "vfxId", -1);
+    effects.Rows.Add(row);
+}
+var effectsPath = Path.Combine(work, "SpEffectParam.param");
+ParamSet.Save(effects, effectsPath);
+effectsFile.Bytes = File.ReadAllBytes(effectsPath);
+var regulationPath = Path.Combine(work, "packed", "regulation.bin");
+SFUtil.EncryptNightreignRegulation(regulationPath, regulation, DCX.Type.DCX_ZSTD);
+var roundEffects = PARAM.Read(Find(Regulation.Decrypt(regulationPath), "SpEffectParam.param").Bytes);
+roundEffects.ApplyParamdef(def);
+foreach (var id in new[] { RequestMarker, ClipMarker })
+    Require((float)ParamSet.Get(ParamSet.FindRow(roundEffects, id), "effectEndurance") == 0.2f,
+        $"diagnostic SpEffect {id} round trip");
+Console.WriteLine($"Regulation round trip OK: neutral jump probe markers {RequestMarker}, {ClipMarker}");
 
 static BND4 Load(string path) => OodleSupport.RunWithOodle(() => BND4.Read(path));
 static bool FileNameIs(BinderFile f, string name) =>
