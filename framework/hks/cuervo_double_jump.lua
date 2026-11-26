@@ -36,6 +36,7 @@ local cuervoFollowupInLate = false
 local cuervoLateActive = false
 local cuervoChainLanding = nil
 local cuervoChainJumpPending = false
+local cuervoFallJumpPending = false
 local cuervoJumpHeld = false
 local cuervoJumpRequested = false
 local cuervoEarlyDashJump = false
@@ -107,7 +108,12 @@ local function CuervoDodgeHeld()
     return env(ActionDuration, ACTION_ARM_SP_MOVE) > 0
 end
 
+local function CuervoIsNormalFall()
+    return IsNodeActive("FallStart_CMSG", "FallLoop_CMSG") == TRUE
+end
+
 local function CuervoSampleChainJump(grounded)
+    cuervoFallJumpPending = false
     if CUERVO_DUSKBLOODS_AIRJUMP ~= true or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
         return
     end
@@ -128,6 +134,8 @@ local function CuervoSampleChainJump(grounded)
             end
         elseif cuervoWallKickElapsed ~= nil or cuervoWallReady then
             cuervoChainJumpPending = true
+        elseif CuervoIsNormalFall() then
+            cuervoFallJumpPending = true
         end
     end
 end
@@ -142,7 +150,7 @@ local function CuervoSampleAirDashInput(grounded)
         return
     end
     local airborne = grounded == FALSE and (cuervoJumpArmed or CUERVO_DOUBLE_JUMP_USED == TRUE
-        or IsNodeActive("FallStart_CMSG", "FallLoop_CMSG") == TRUE)
+        or CuervoIsNormalFall())
     local held = CuervoDodgeHeld()
     local queued = CuervoDodgeRequested()
     local pressed = held and not cuervoDodgeHeld
@@ -275,10 +283,10 @@ function CuervoDoubleJumpContactType()
     return 3
 end
 
-local function CuervoStartFollowupJump()
+local function CuervoStartFollowupJump(from_fall)
     cuervoFollowupPreviousSelector = cuervoDashPreviousSelector or cuervoWallKickSelector
         or hkbGetVariable("Selector_WallJumpType")
-    cuervoFollowupInLate = not cuervoLateActive
+    cuervoFollowupInLate = not from_fall and not cuervoLateActive
     if cuervoDuskbloodsForwardAngle ~= nil then
         cuervoFollowupSlot = cuervoFollowupInLate and 21 or 5
         if GetVariable("IsLockon") == true then act(LockonFixedAngleCancel) end
@@ -299,7 +307,7 @@ end
 -- the direction (WallJumpReady_onUpdate). Chosen by the owner 2026-11-11 over
 -- W_Jump_N/F (normal height), W_SuperJump (spiritstream launch, far too high)
 -- and W_Jump_FookShot (back flip, travels far).
-function CuervoExecDoubleJump(buffered)
+function CuervoExecDoubleJump(buffered, from_fall)
     if CUERVO_IN_VANILLA_WALL_READY == TRUE then
         return FALSE
     end
@@ -344,8 +352,8 @@ function CuervoExecDoubleJump(buffered)
         return TRUE
     end
     if CUERVO_DUSKBLOODS_AIRJUMP == true
-        and (CUERVO_IN_WALL_START == TRUE or cuervoAirDashUsed or cuervoWallJumpTaken) then
-        CuervoStartFollowupJump()
+        and (from_fall or CUERVO_IN_WALL_START == TRUE or cuervoAirDashUsed or cuervoWallJumpTaken) then
+        CuervoStartFollowupJump(from_fall)
         return TRUE
     end
     SetVariable("Selector_WallContactType", CuervoDoubleJumpContactType())
@@ -461,7 +469,11 @@ FallCommonFunction = function(enable_falling_death, is_jump, fall_style)
         or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
         return result
     end
-    if CuervoTryAirDash() == TRUE or CuervoExecDoubleJump() == TRUE then
+    -- Ordinary falls may not queue ACTION_ARM_JUMP. Read the captured press
+    -- and enter the takeoff directly, without the wall-ready state.
+    local jump = cuervoFallJumpPending or env(ActionRequest, ACTION_ARM_JUMP) == TRUE
+    cuervoFallJumpPending = false
+    if CuervoTryAirDash() == TRUE or (jump and CuervoExecDoubleJump(true, true) == TRUE) then
         return TRUE
     end
     return result
