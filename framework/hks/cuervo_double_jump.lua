@@ -141,7 +141,8 @@ local function CuervoSampleAirDashInput(grounded)
         cuervoDiscardDodge = false
         return
     end
-    local airborne = grounded == FALSE and (cuervoJumpArmed or CUERVO_DOUBLE_JUMP_USED == TRUE)
+    local airborne = grounded == FALSE and (cuervoJumpArmed or CUERVO_DOUBLE_JUMP_USED == TRUE
+        or IsNodeActive("FallStart_CMSG", "FallLoop_CMSG") == TRUE)
     local held = CuervoDodgeHeld()
     local queued = CuervoDodgeRequested()
     local pressed = held and not cuervoDodgeHeld
@@ -219,6 +220,7 @@ local function CuervoStartAirDash()
         act(FaceDirection, cuervoDashInput)
     end
     cuervoDashInput = nil
+    cuervoJumpArmed = true
     cuervoAirDashUsed = true
     cuervoChainLanding = true
     AddStamina(STAMINA_REDUCE_ROLLING)
@@ -426,21 +428,43 @@ ExecEvent = function(event, ...)
 end
 
 local CuervoVanillaActJump = Act_Jump
-Act_Jump = function()
-    local result = CuervoVanillaActJump()
-    if result == TRUE or cuervoDashInput == nil or cuervoAirDashUsed
+local function CuervoTryAirDash()
+    if cuervoDashInput == nil or cuervoAirDashUsed
         or CUERVO_PENDING_WALL_READY == TRUE or CUERVO_IN_VANILLA_WALL_READY == TRUE
         or (cuervoFollowupInLate and CUERVO_IN_WALL_START == TRUE)
         or env(201) ~= FALSE or GetVariable("JumpAttackForm") ~= 0
         or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
-        return result
+        return FALSE
     end
     if env(GetStamina) <= 0 then
         cuervoDashInput = nil
-        return result
+        return FALSE
     end
     CuervoStartAirDash()
     return TRUE
+end
+
+Act_Jump = function()
+    local result = CuervoVanillaActJump()
+    if result ~= TRUE and CuervoTryAirDash() == TRUE then
+        return TRUE
+    end
+    return result
+end
+
+-- Stepping off a ledge uses the fall callbacks instead of Act_Jump.
+local CuervoVanillaFallCommonFunction = FallCommonFunction
+FallCommonFunction = function(enable_falling_death, is_jump, fall_style)
+    local result = CuervoVanillaFallCommonFunction(enable_falling_death, is_jump, fall_style)
+    if result == TRUE or CUERVO_DUSKBLOODS_AIRJUMP ~= true or fall_style ~= FALL_DEFAULT
+        or env(IsLanding) ~= FALSE or env(IsTruelyLanding) == TRUE
+        or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
+        return result
+    end
+    if CuervoTryAirDash() == TRUE or CuervoExecDoubleJump() == TRUE then
+        return TRUE
+    end
+    return result
 end
 
 local CuervoVanillaEvasionRequest = GetEvasionRequest
