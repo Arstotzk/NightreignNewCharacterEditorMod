@@ -1,0 +1,84 @@
+Установка Cuervo через ME3
+=========================
+
+Тестовая сборка для Steam на Windows, nightreign.exe версии 1.3.3.0.
+
+0. Выберите сохранение
+
+   Закройте игру и откройте %APPDATA%\Nightreign\<ваш SteamID>.
+   Скопируйте выбранный сейв в ту же папку под именем NR0000.ncm.
+   Используйте NR0000.sl2 для прогресса из обычной игры или NR0000.co2
+   для прогресса из Seamless, если у него стандартное расширение.
+   Если NR0000.ncm уже есть, используйте его или сначала сделайте
+   резервную копию. При отсутствии исходного сейва пропустите этот шаг.
+
+1. Установите ME3
+
+   Скачайте и запустите me3_installer.exe:
+   https://github.com/garyttierney/me3/releases/tag/v0.13.0
+
+2. Установите NightreignCharacterMod
+
+   Распакуйте NightreignCharacterMod.zip в:
+   %LOCALAPPDATA%\garyttierney\me3\config\profiles\nightreign-mods
+
+   Положите готовый NightreignCharacterMod.me3 в папку profiles,
+   рядом с папкой nightreign-mods. Профиль уже настроен для NR0000.ncm.
+
+3. Установите CuervoCharacter
+
+   Распакуйте CuervoCharacter.zip в папку
+   nightreign-mods\NightreignCharacterMod\characters.
+   После распаковки в ней должна появиться папка CuervoCharacter
+   с файлом regulation.bin.
+
+4. Запустите игру
+
+   Откройте Steam и дважды щёлкните NightreignCharacterMod.me3.
+   В Крепости Круглого стола откройте меню смены персонажа.
+   Готовый профиль подключает пакет Cuervo и DLL библиотеки.
+   Дополнительные моды добавляйте в профиль отдельными записями.
+   Если они меняют те же игровые файлы, потребуется объединение
+   (см. раздел ниже).
+
+Кооп через Seamless
+
+   Скачайте Seamless Co-op 1.13 отдельно:
+   https://www.nexusmods.com/eldenringnightreign/mods/3
+
+   Распакуйте папку SeamlessCoop в nightreign-mods. Файл nrsc.dll
+   должен лежать в nightreign-mods\SeamlessCoop\nrsc.dll. В лежащем
+   рядом nrsc_settings.ini задайте save_file_extension = ncm
+   и общий для группы cooppassword.
+
+   Положите NightreignCharacterMod-Seamless.me3 в папку profiles
+   рядом с nightreign-mods. Откройте Steam и запустите этот профиль.
+
+Сборка общего regulation.bin
+
+   Если несколько модов меняют regulation.bin, для совместной игры
+   соберите один общий файл с их изменениями. Запустите команду из папки
+   исходников проекта. Нужны .NET 10 SDK и Smithbox в tools\Smithbox.
+
+   В PowerShell укажите путь к ванильному regulation.bin из папки игры
+   и пути ко всем regulation.bin из распакованных модов этой же версии.
+   Для нового мода добавьте его путь отдельной строкой в список $modFiles.
+
+   $vanilla = 'C:\путь к игре\Game\regulation.bin'
+   $modFiles = @(
+       'C:\Mods\Первый мод\regulation.bin'
+       'C:\Mods\Второй мод\regulation.bin'
+   )
+   $out = '.\build\compatibility\regulation.bin'
+   dotnet run --project .\src\NrRegTool -c Release -- merge-params $vanilla $out @modFiles
+
+   При успехе общий файл появится по пути $out. При повторной сборке
+   укажите новый выходной путь. Если команда сообщает No output written,
+   сначала разберите перечисленные конфликты.
+
+   Команда объединяет параметры. Если моды меняют одни и те же
+   скрипты, анимации, меню или тексты, эти файлы объединяют отдельно.
+   Для одновременной игры с двумя и более новыми героями подготовьте
+   общую сборку с одним regulation.bin и общими ресурсами. Подключите
+   её одним блоком [[packages]] с уникальным id, а отдельные пакеты
+   этих героев отключите.
