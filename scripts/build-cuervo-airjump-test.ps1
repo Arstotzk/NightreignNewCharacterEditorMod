@@ -5,6 +5,7 @@ param(
     [double]$Height = 16.8,
     [double]$Distance = 12.0,
     [switch]$ZeroRootMotion,
+    [switch]$PoseProbe,
     [switch]$SkipBaseBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -32,6 +33,7 @@ try {
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $motionArgs = @('--height', $Height.ToString($culture), '--distance', $Distance.ToString($culture))
     if ($ZeroRootMotion) { $motionArgs += '--zero-root-motion' }
+    if ($PoseProbe) { $motionArgs += '--pose-probe' }
     & python "$PSScriptRoot\port_cuervo_airjump.py" $work @motionArgs
     if ($LASTEXITCODE -ne 0) { throw 'HKX port failed' }
     & dotnet run --project $patcher -c Release --no-build -- pack $work $base $hi

@@ -12,6 +12,14 @@ CLIP = "a000_022001"
 BASE = "a000_202410"
 TEST = "a000_202499"
 TEST_ID = 202499
+DASH_ID = 202990
+DASH_ANGLES = (0, 45, 90, 135, 180, -135, -90, -45)
+WALL_VARIANTS = {202410: 202980, 202411: 202981, 202420: 202982}
+STATIONARY_FOLLOWUPS = (202983, 202984)
+WALL_KICK_FRAMES = 32
+FIRST_WALL_KICK_FRAMES = 21
+CHAIN_STATE = "WallJumpCancelLate"
+CHAIN_EVENT = "W_WallJumpCancelLate"
 # The former clip peaked at 3.64 before the legacy x2 movement multiplier.
 # Use an authored peak above that, now with the custom HKS multiplier fixed at 1.
 DEFAULT_HEIGHT = 16.8
@@ -19,7 +27,7 @@ DEFAULT_DISTANCE = 12.0
 
 
 def extract_nup(path, work):
-    wanted = {"c0000.anibnd.dcx", "c0000_a000_lo.anibnd.dcx"}
+    wanted = {"c0000.anibnd.dcx", "c0000_a000_lo.anibnd.dcx", "c0000_a000_md.anibnd.dcx"}
     work.mkdir(parents=True, exist_ok=True)
     with path.open("rb") as f:
         header = f.read(128)
@@ -215,11 +223,11 @@ class Tag:
         self.items.append((flags, new, len(raw) // stride))
         return len(self.items) - 1
 
-    def append_reference(self, item, ref):
-        new = self.append_like(item, self.raw(item) + struct.pack("<Q", ref), clone_patches=True)
+    def append_references(self, item, refs):
+        new = self.append_like(item, self.raw(item) + struct.pack(f"<{len(refs)}Q", *refs), clone_patches=True)
         _, old, count = self.items[item]
         patch_tid = self.patch_at[old]  # all entries are non-null pointer slots
-        self.patch[patch_tid].append(self.items[new][1] + 8 * count)
+        self.patch[patch_tid].extend(self.items[new][1] + 8 * (count + i) for i in range(len(refs)))
         return new
 
     def replace_leaf(self, item, raw):
@@ -326,8 +334,12 @@ def arc_samples(count, height, distance, end_height):
         yield (0.0, y, -distance * ease(t), 0.0)
 
 
-def port_clip(work, height, distance):
-    donor = Tag(work / f"{CLIP}.hkx", work / "a000_lo.compendium")
+def port_clip(work, height, distance, pose_probe=False, *, dash_sector=None):
+    dash = dash_sector is not None
+    donor_name, donor_compendium, output_name = CLIP, "a000_lo.compendium", TEST
+    if dash:
+        donor_name, donor_compendium, output_name = "a000_114000", "a000_md.compendium", f"a000_{DASH_ID + dash_sector}"
+    donor = Tag(work / f"{donor_name}.hkx", work / donor_compendium)
     nr_compendium = work / "a00_hi.compendium"
     result = Tag(work / f"{BASE}.hkx", nr_compendium)
     src = donor.find("hkaSplineCompressedAnimation")
@@ -353,7 +365,13 @@ def port_clip(work, height, distance):
     root_samples_item = result.get(root_item, "referenceFrameSamples")
     baseline_samples = list(struct.iter_unpack("<4f", result.raw(root_samples_item)))
     assert len(baseline_samples) == 33
-    original_duration = result.get(dst, "duration", "<f")
+    duration = result.get(dst, "duration", "<f")
+    if dash:
+        # Play the opening dash pose at its authored rate. HKS blends out
+        # after 0.55 s instead of squeezing the entire recovery into that span.
+        duration = donor.get(src, "duration", "<f")
+        result.put(dst, "duration", duration, "<f")
+        result.put(root_item, "duration", duration, "<f")
     src_float_offset = struct.unpack("<I", donor.raw(donor.get(src, "floatBlockOffsets")))[0]
     tracks = split_spline(donor.raw(donor.get(src, "data")), len(indexes), src_float_offset)
     # Do not drive Nightreign's foot IK with targets authored under Duskbloods'
@@ -375,6 +393,16 @@ def port_clip(work, height, distance):
             assert abs(bind_rotation(src_rig, i)[1]) < 0.001
             q = bind_rotation(dst_rig, target)
             assert -0.708 < q[1] < -0.706 and 0.706 < q[3] < 0.708
+            if dash and DASH_ANGLES[dash_sector] == 180:
+                # Keep the tested backstep pose. Sideways input turns the
+                # character before the neutral pose starts, as in the double jump.
+                turn = math.atan2(q[1], q[3]) - math.pi / 2
+                q = (0.0, math.sin(turn), 0.0, math.cos(turn))
+            if pose_probe:
+                # Local half-turn around Z: q * (0, 0, 1, 0). Only the
+                # visible pose flips; extracted motion is a separate item.
+                x, y, z, w = q
+                q = (y, -x, w, -z)
             mask = bytes(((mask[0] & 0xC3) | (5 << 2), mask[1], 0x0F, 0))
             data += struct.pack("<4f", *q)
         mapped.append((target, mask, data))
@@ -395,7 +423,7 @@ def port_clip(work, height, distance):
     assert split_spline(packed, len(mapped), float_offset) == [(m, d) for _, m, d in mapped]
     for field in ("numFrames", "maxFramesPerBlock"):
         result.put(dst, field, donor.get(src, field))
-    scale = original_duration / donor.get(src, "duration", "<f")
+    scale = duration / donor.get(src, "duration", "<f")
     for field, multiplier in (("frameDuration", scale), ("blockDuration", scale),
                               ("blockInverseDuration", 1 / scale)):
         value = donor.get(src, field, "<f") * multiplier
@@ -421,23 +449,30 @@ def port_clip(work, height, distance):
     assert all(v[3] == 0.0 for v in samples)
     root_motion = b"".join(struct.pack("<4f", *sample) for sample in samples)
     result.replace_leaf(root_samples_item, root_motion)
-    output = work / f"{TEST}.hkx"
+    output = work / f"{output_name}.hkx"
     result.save(output)
     verified = Tag(output, nr_compendium)
     anim = verified.find("hkaSplineCompressedAnimation")
     assert verified.raw(verified.get(root_item, "referenceFrameSamples")) == root_motion
-    assert verified.get(anim, "duration", "<f") == original_duration
+    assert verified.get(anim, "duration", "<f") == duration
     assert verified.raw(verified.get(anim, "data")) == packed
     assert verified.get(anim, "numberOfTransformTracks") == len(mapped)
     peak_step = max(math.dist(a[:3], b[:3]) for a, b in zip(samples, samples[1:]))
-    print(f"HKX {TEST}: {len(mapped)} tracks, {verified.get(anim, 'numFrames')} pose samples, "
+    print(f"HKX {donor_name} -> {output_name}: {len(mapped)} tracks, {verified.get(anim, 'numFrames')} pose samples, "
           f"root yaw corrected, visual leg tracks retained, no donor foot IK")
-    print(f"Root motion: {len(samples)} samples / {original_duration:.6f}s, "
-          f"height {height:.2f} at {original_duration / 2:.3f}s, forward {distance:.2f}, "
+    if pose_probe:
+        print("HKX playback probe: upside-down RootPos on directed second jump")
+    print(f"Root motion: {len(samples)} samples / {duration:.6f}s, "
+          f"height {height:.2f} at {duration / 2:.3f}s, forward {distance:.2f}, "
           f"first/peak sample delta {math.dist(samples[0][:3], samples[1][:3]):.3f}/{peak_step:.3f}")
 
 
 def port_behavior(work):
+    compendium = work / "a00_hi.compendium"
+    for anim_id in WALL_VARIANTS:
+        anim = Tag(work / f"a000_{anim_id}.hkx", compendium)
+        duration = anim.get(anim.find("hkaSplineCompressedAnimation"), "duration", "<f")
+        assert math.isclose(duration, WALL_KICK_FRAMES / 30, abs_tol=1e-6)
     tag = Tag(work / "behavior.hkx")
     branch = tag.find("hkbManualSelectorGenerator", "WallJumpStart_B Selector_InputDir")
     branch_array = tag.get(branch, "generators")
@@ -452,38 +487,184 @@ def port_behavior(work):
     strings = tag.find("hkbBehaviorGraphStringData")
     names_array = tag.get(strings, "animationNames")
     names = tag.array(names_array)
-    assert len(names) < 32767 and all(TEST not in tag.text(x) for x in names)
-    old_path = names[tag.get(old_clip, "animationInternalId", "<h")]
-    assert tag.text(old_path).endswith(BASE + ".hkx")
-    new_path = tag.replace_text(old_path, tag.text(old_path).replace(BASE, TEST))
-    tag.put(strings, "animationNames", tag.append_reference(names_array, new_path))
+    custom_ids = (TEST_ID, *range(DASH_ID, DASH_ID + len(DASH_ANGLES)), *WALL_VARIANTS.values(), *STATIONARY_FOLLOWUPS)
+    custom_names = [f"a000_{i}" for i in custom_ids]
+    assert len(names) + len(custom_ids) < 32767
+    assert not any(any(name in tag.text(x) for name in custom_names) for x in names)
+    paths, variants = [], []
+    registered = {}
 
-    new_clip = tag.append_like(old_clip, tag.raw(old_clip), clone_patches=True)
-    for field in ("name", "animationName"):
-        old_text = tag.get(old_clip, field)
-        tag.put(new_clip, field, tag.replace_text(old_text, tag.text(old_text).replace(BASE, TEST)))
-    tag.put(new_clip, "animationInternalId", len(names), "<h")
+    def make_variant(template, anim_id, label, clip_suffix="", playback_scale=1.0):
+        clip_array = tag.get(template, "generators")
+        template_clip, = tag.array(clip_array)
+        old_name = tag.text(tag.get(template_clip, "animationName"))
+        name = f"a000_{anim_id}"
+        old_path = names[tag.get(template_clip, "animationInternalId", "<h")]
+        assert tag.text(old_path).endswith(old_name + ".hkx")
+        binding_id = tag.get(template_clip, "animationInternalId", "<h")
+        if name != old_name:
+            if anim_id not in registered:
+                registered[anim_id] = len(names) + len(paths)
+                paths.append(tag.replace_text(old_path, tag.text(old_path).replace(old_name, name)))
+            binding_id = registered[anim_id]
+        clip = tag.append_like(template_clip, tag.raw(template_clip), clone_patches=True)
+        old_clip_name = tag.get(template_clip, "name")
+        tag.put(clip, "name", tag.replace_text(old_clip_name,
+                tag.text(old_clip_name).replace(old_name, name) + clip_suffix))
+        old_anim_name = tag.get(template_clip, "animationName")
+        tag.put(clip, "animationName", tag.replace_text(old_anim_name, name))
+        tag.put(clip, "animationInternalId", binding_id, "<h")
+        speed = tag.get(template_clip, "playbackSpeed", "<f") * playback_scale
+        tag.put(clip, "playbackSpeed", speed, "<f")
+        generator = tag.append_like(template, tag.raw(template), clone_patches=True)
+        tag.put(generator, "name", tag.replace_text(tag.get(template, "name"), label))
+        tag.put(generator, "animId", anim_id)
+        tag.put(generator, "generators", tag.append_like(
+            clip_array, struct.pack("<Q", clip), clone_patches=True))
+        variants.append((anim_id, name, generator, clip, speed))
+        return generator
 
-    new_cmsg = tag.append_like(old_cmsg, tag.raw(old_cmsg), clone_patches=True)
-    old_name = tag.get(old_cmsg, "name")
-    tag.put(new_cmsg, "name", tag.replace_text(old_name, "WallJumpStart_B_CuervoAirJump_CMSG"))
-    tag.put(new_cmsg, "animId", TEST_ID)
-    tag.put(new_cmsg, "generators", tag.append_like(
-        old_clip_array, struct.pack("<Q", new_clip), clone_patches=True))
-    tag.put(branch, "generators", tag.append_reference(branch_array, new_cmsg))
+    generators = [make_variant(old_cmsg, TEST_ID, "WallJumpStart_B_CuervoAirJump_CMSG")]
+    generators.extend(make_variant(old_cmsg, DASH_ID + sector, f"CuervoAirDash_{sector}_CMSG")
+                      for sector in range(len(DASH_ANGLES)))
+
+    # Select at the state boundary. Adding the clip below WallDir left the
+    # ordinary Jump_F generator active even with its layer's useMotion off.
+    state = tag.find("hkbStateMachine::StateInfo", "WallJumpStart")
+    layers = tag.find("hkbLayerGenerator", "WallJumpStart LayerGenerator")
+    assert tag.get(state, "generator") == layers
+    base_layer, wall_layer = tag.array(tag.get(layers, "layers"))
+    assert tag.text(tag.get(tag.get(base_layer, "generator"), "name")) == "Jump_F HandCondition Selector"
+    wall_dirs = tag.get(wall_layer, "generator")
+    wall_dirs_array = tag.get(wall_dirs, "generators")
+    contacts = tag.array(wall_dirs_array)
+    assert len(contacts) == 4 and branch in contacts
+    binding = tag.get(tag.get(branch, "variableBindingSet"), "bindings")
+    variables = tag.array(tag.get(strings, "variableNames"))
+    assert tag.items[binding][2] == 1 and tag.text(tag.get(binding, "memberPath")) == "selectedGeneratorIndex"
+    assert tag.text(variables[tag.get(binding, "variableIndex")]) == "Selector_WallJumpType"
+
+    def layer_wall_kick(generator):
+        wall_layer_clone = tag.append_like(wall_layer, tag.raw(wall_layer), clone_patches=True)
+        tag.put(wall_layer_clone, "generator", generator)
+        layers_clone = tag.append_like(layers, tag.raw(layers), clone_patches=True)
+        tag.put(layers_clone, "layers", tag.append_like(tag.get(layers, "layers"),
+                struct.pack("<2Q", base_layer, wall_layer_clone), clone_patches=True))
+        return layers_clone
+
+    wall_routes = []
+
+    def wall_kick_layer(first_slot, animation_ids, label, speed):
+        new_contacts = []
+        for contact in contacts:
+            inputs = tag.get(contact, "generators")
+            original_inputs = tag.array(inputs)
+            assert len(original_inputs) == 5
+            new_inputs = [make_variant(cmsg, animation_ids[tag.get(cmsg, "animId")],
+                                      tag.text(tag.get(cmsg, "name")) + label, label, speed)
+                          for cmsg in original_inputs]
+            input_clone = tag.append_like(contact, tag.raw(contact), clone_patches=True)
+            tag.put(input_clone, "generators", tag.append_references(
+                inputs, [original_inputs[0]] * (first_slot - len(original_inputs)) + new_inputs))
+            tag.put(input_clone, "selectedIndexCanChangeAfterActivate", 0, "<B")
+            new_contacts.append(input_clone)
+            wall_routes.append((input_clone, first_slot, new_inputs))
+        dirs_clone = tag.append_like(wall_dirs, tag.raw(wall_dirs), clone_patches=True)
+        tag.put(dirs_clone, "generators", tag.append_references(wall_dirs_array, new_contacts))
+        return layer_wall_kick(dirs_clone)
+
+    wall_kick_slot = 5 + len(generators)
+    assert wall_kick_slot == 14
+    boosted = wall_kick_layer(wall_kick_slot, WALL_VARIANTS, "_CuervoBoosted", 1.0)
+    # Shorten only Cuervo's first kick pose. Its native HKX and takeoff TAE still
+    # use exactly the stock velocity, including the variants without stick input.
+    first_wall_slot = 32
+    first_wall = wall_kick_layer(first_wall_slot, {id: id for id in WALL_VARIANTS},
+                                 "_CuervoFirstWall", WALL_KICK_FRAMES / FIRST_WALL_KICK_FRAMES)
+    stationary = [layer_wall_kick(make_variant(old_branches[0], id, f"CuervoFollowup_{id}_CMSG"))
+                  for id in STATIONARY_FOLLOWUPS]
+    route = tag.append_like(branch, tag.raw(branch), clone_patches=True)
+    tag.put(route, "name", tag.replace_text(tag.get(branch, "name"), "WallJumpStart Cuervo Motion Selector"))
+    regular_routes = generators + [boosted] * 5 + stationary
+    default_routes = [layers] * (first_wall_slot - 5 - len(regular_routes))
+    route_choices = [layers] * 5 + regular_routes + default_routes + [first_wall] * 5
+    routes = tag.append_references(branch_array, route_choices[5:])
+    struct.pack_into("<5Q", tag.data, tag.items[routes][1], *([layers] * 5))
+    tag.put(route, "generators", routes)
+    tag.put(route, "selectedIndexCanChangeAfterActivate", 0, "<B")
+    tag.put(state, "generator", route)
+
+    # Use a state and event already registered by Nightreign. Both have a
+    # separate selector and clip generators from WallJumpStart. Havok visits
+    # both states during the blend, so neither can own the other's clip/TAE.
+    chain = tag.find("hkbStateMachine::StateInfo", CHAIN_STATE)
+    chain_original = tag.get(chain, "generator")
+    chain_jump = make_variant(old_cmsg, TEST_ID, "CuervoChainJump_CMSG", "_CuervoChain")
+    chain_stationary = [
+        layer_wall_kick(make_variant(old_branches[0], id, f"CuervoChainFollowup_{id}_CMSG", "_CuervoChain"))
+        for id in STATIONARY_FOLLOWUPS
+    ]
+    chain_dashes = [make_variant(old_cmsg, DASH_ID + sector, f"CuervoChainDash_{sector}_CMSG", "_CuervoChain")
+                    for sector in range(len(DASH_ANGLES))]
+    chain_choices = [chain_original] * 21 + [chain_jump, *chain_stationary, *chain_dashes]
+    tag.put(strings, "animationNames", tag.append_references(names_array, paths))
+    chain_route = tag.append_like(branch, tag.raw(branch), clone_patches=True)
+    tag.put(chain_route, "name", tag.replace_text(tag.get(branch, "name"), "Cuervo Chain Motion Selector"))
+    chain_routes = tag.append_references(branch_array, chain_choices[5:])
+    struct.pack_into("<5Q", tag.data, tag.items[chain_routes][1], *chain_choices[:5])
+    tag.put(chain_route, "generators", chain_routes)
+    tag.put(chain_route, "selectedIndexCanChangeAfterActivate", 0, "<B")
+    tag.put(chain, "generator", chain_route)
+
+    # The stock HKS never sends the late-cancel event and the graph has one
+    # transition for it. Leave the normal jump, wall and dash blends intact.
+    machine = tag.find("hkbStateMachine", "NewJump StateMachine")
+    wildcard = tag.get(machine, "wildcardTransitions")
+    transitions = tag.get(wildcard, "transitions")
+    event_names = [tag.text(item) for item in tag.array(tag.get(strings, "eventNames"))]
+    event_id = event_names.index(CHAIN_EVENT)
+    raw = tag.raw(transitions)
+    stride = tag.stride(transitions)
+    fields = tag.field_map(tag.type_id(transitions))
+    event_offset, target_offset = fields["eventId"][0], fields["toStateId"][0]
+    effect_offset = fields["transition"][0]
+    pos, = (offset for offset in range(0, len(raw), stride)
+            if struct.unpack_from("<i", raw, offset + event_offset)[0] == event_id)
+    assert struct.unpack_from("<i", raw, pos + target_offset)[0] == tag.get(chain, "stateId")
+    old_effect = struct.unpack_from("<Q", raw, pos + effect_offset)[0]
+    effect = tag.append_like(old_effect, tag.raw(old_effect), clone_patches=True)
+    tag.put(effect, "duration", 1 / 30, "<f")
+    struct.pack_into("<Q", tag.data, tag.items[transitions][1] + pos + effect_offset, effect)
+
     output = work / "behavior-patched.hkx"
     tag.save(output)
 
     verified = Tag(output)
-    chosen = verified.array(verified.get(branch, "generators"))
-    assert chosen[:5] == old_branches and chosen[5:] == [new_cmsg]
+    assert verified.get(state, "generator") == route
+    assert verified.array(verified.get(route, "generators")) == route_choices
+    assert verified.array(verified.get(branch, "generators")) == old_branches
     assert verified.get(old_cmsg, "animId") == 202410
-    assert verified.get(new_cmsg, "animId") == TEST_ID
     reg = verified.array(verified.get(strings, "animationNames"))
-    assert reg[:len(names)] == names
-    assert verified.text(reg[verified.get(new_clip, "animationInternalId", "<h")]).endswith(TEST + ".hkx")
-    assert verified.array(verified.get(new_cmsg, "generators")) == [new_clip]
-    print(f"Behavior: original selectors 0-4 intact; Cuervo selector 5 -> {TEST} (TAE {TEST_ID})")
+    assert reg == names + paths
+    assert verified.get(chain, "generator") == chain_route and chain_route != route
+    assert verified.array(verified.get(chain_route, "generators")) == chain_choices
+    assert set(chain_choices[21:]).isdisjoint(verified.array(verified.get(route, "generators")))
+    updated_transitions = bytearray(raw)
+    struct.pack_into("<Q", updated_transitions, pos + effect_offset, effect)
+    assert verified.raw(transitions) == updated_transitions
+    assert abs(verified.get(effect, "duration", "<f") - 1 / 30) < 1e-6
+    for contact, slot, branches in wall_routes:
+        assert verified.array(verified.get(contact, "generators"))[slot:] == branches
+    for anim_id, name, cmsg, clip, speed in variants:
+        assert verified.get(cmsg, "animId") == anim_id
+        assert verified.array(verified.get(cmsg, "generators")) == [clip]
+        assert verified.text(reg[verified.get(clip, "animationInternalId", "<h")]).endswith(name + ".hkx")
+        assert math.isclose(verified.get(clip, "playbackSpeed", "<f"), speed, abs_tol=1e-6)
+    print(f"Behavior: WallJumpStart slots 0-4 -> vanilla layers; slot 5 -> {TEST} alone (TAE {TEST_ID})")
+    print(f"Behavior: WallJumpStart slots 6–13 -> directional AirStep (TAE {DASH_ID}–{DASH_ID + len(DASH_ANGLES) - 1})")
+    print("Behavior: slots 14–18 preserve the wall contact and play the boosted Cuervo wall takeoff")
+    print("Behavior: slots 32–36 play the first Cuervo wall kick in 21 frames at stock takeoff velocity")
+    print(f"Behavior: {CHAIN_EVENT} -> independent native selector, 33 ms chain transition")
 
 
 def main():
@@ -493,6 +674,7 @@ def main():
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT)
     parser.add_argument("--distance", type=float, default=DEFAULT_DISTANCE)
     parser.add_argument("--zero-root-motion", action="store_true")
+    parser.add_argument("--pose-probe", action="store_true")
     args = parser.parse_args()
     if args.extract:
         extract_nup(args.extract, args.work)
@@ -501,7 +683,9 @@ def main():
             args.height = args.distance = 0.0
         elif not (0 < args.height <= 20 and 0 < args.distance <= 15):
             parser.error("height and distance must be positive and at most 20 and 15")
-        port_clip(args.work, args.height, args.distance)
+        port_clip(args.work, args.height, args.distance, args.pose_probe)
+        for sector in range(len(DASH_ANGLES)):
+            port_clip(args.work, 0.0, 0.0, dash_sector=sector)
         port_behavior(args.work)
 
 

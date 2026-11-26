@@ -38,6 +38,14 @@ const AIR_JUMP_REQUEST_PROBE: i32 = 710090;
 const AIR_JUMP_CLIP_PROBE: i32 = 710091;
 const AIR_JUMP_READY_PROBE: i32 = 710092;
 const AIR_JUMP_CAPTURE_PROBE: i32 = 710093;
+const AIR_DASH_CLIP_PROBE: i32 = 710096;
+const AIR_DASH_ANGLES: [i32; 8] = [0, 45, 90, 135, 180, -135, -90, -45];
+const WALL_KICK_PROBE: i32 = 710104;
+const AIR_DASH_PROBES: [(i32, &str); 3] = [
+    (710094, "air dash probe: airborne dodge captured"),
+    (710095, "air dash probe: HKS requested dash slot"),
+    (WALL_KICK_PROBE, "wall kick probe: boosted TAE clip confirmed"),
+];
 /// Character skill in progress (HKS adds it on the skill press).
 const ACTIVE_SPEFFECT: i32 = 710004;
 /// Ultimate in progress (HKS framework/hks/cuervo_dryleaf_ult.lua).
@@ -109,9 +117,102 @@ pub struct State {
     air_jump_diagnostics: bool,
     air_jump_dodge: bool,
     air_jump_capture_seen: bool,
+    air_jump_input_time: Option<Instant>,
     air_jump_ready_seen: bool,
     air_jump_request: bool,
     air_jump_probe: Option<AirJumpProbe>,
+    air_dash_markers: [bool; AIR_DASH_PROBES.len()],
+    air_dash_sector: Option<usize>,
+    air_dash_height: Option<MotionProbe>,
+    wall_kick_height: Option<MotionProbe>,
+}
+
+struct MotionProbe {
+    physics: usize,
+    start: Instant,
+    origin: [f32; 3],
+    min_delta: f32,
+    max_delta: f32,
+    horizontal: f32,
+    target_direction: Option<[f32; 2]>,
+    target_relative: [f32; 2],
+}
+
+unsafe fn start_motion_probe(p: usize) -> Option<MotionProbe> {
+    let module = physics(p)?;
+    let position = rd::<[f32; 3]>(module + 0x70)?;
+    let target_direction = if rd::<u8>(p + 0xD1) == Some(1) {
+        rd::<[f32; 3]>(p + 0xE0).and_then(|target| {
+            let [dx, _, dz] = delta(target, position);
+            let length = dx.hypot(dz);
+            (length.is_finite() && length > 0.01).then(|| [dx / length, dz / length])
+        })
+    } else {
+        None
+    };
+    position.iter().all(|v| v.is_finite()).then(|| MotionProbe {
+        physics: module, start: Instant::now(), origin: position,
+        min_delta: 0.0, max_delta: 0.0, horizontal: 0.0,
+        target_direction, target_relative: [0.0, 0.0],
+    })
+}
+
+unsafe fn sample_air_dash(st: &mut State, p: usize) {
+    for (previous, (id, message)) in st.air_dash_markers.iter_mut().zip(AIR_DASH_PROBES) {
+        if let Some(present) = has_speffect(p, id) {
+            if present && !*previous {
+                crate::log(message);
+                if id == WALL_KICK_PROBE {
+                    st.wall_kick_height = start_motion_probe(p);
+                }
+            }
+            *previous = present;
+        }
+    }
+    let sector = if st.air_dash_markers[1] || st.air_dash_sector.is_some() {
+        (0..AIR_DASH_ANGLES.len()).find(|&i| has_speffect(p, AIR_DASH_CLIP_PROBE + i as i32) == Some(true))
+    } else {
+        None
+    };
+    if let Some(i) = sector.filter(|_| sector != st.air_dash_sector) {
+        crate::log(&format!("air dash probe: TAE clip confirmed, input sector {} degrees", AIR_DASH_ANGLES[i]));
+        st.air_dash_height = start_motion_probe(p);
+        // A subsequent dash can change the wall trajectory before its peak.
+        st.wall_kick_height = None;
+    }
+    st.air_dash_sector = sector;
+    sample_motion(&mut st.air_dash_height, p, 450, "air dash");
+    sample_motion(&mut st.wall_kick_height, p, 800, "wall kick");
+}
+
+unsafe fn sample_motion(active: &mut Option<MotionProbe>, p: usize, duration_ms: u64, label: &str) {
+    let Some(probe) = active.as_mut() else { return };
+    if physics(p) != Some(probe.physics) {
+        *active = None;
+        return;
+    }
+    if probe.start.elapsed() < Duration::from_millis(duration_ms) {
+        if let Some(pos) = rd::<[f32; 3]>(probe.physics + 0x70) {
+            let [dx, dy, dz] = delta(pos, probe.origin);
+            let horizontal = dx.hypot(dz);
+            if dy.is_finite() && horizontal.is_finite() {
+                probe.min_delta = probe.min_delta.min(dy);
+                probe.max_delta = probe.max_delta.max(dy);
+                probe.horizontal = probe.horizontal.max(horizontal);
+                if let Some([fx, fz]) = probe.target_direction {
+                    probe.target_relative = [dx * fx + dz * fz, dz * fx - dx * fz];
+                }
+            }
+        }
+    } else {
+        crate::log(&format!("{label} probe: first {duration_ms} ms horizontal {:.3}, vertical delta {:.3}..{:.3}",
+            probe.horizontal, probe.min_delta, probe.max_delta));
+        if probe.target_direction.is_some() {
+            crate::log(&format!("{label} probe: toward target {:.3}, right of target {:.3}",
+                probe.target_relative[0], probe.target_relative[1]));
+        }
+        *active = None;
+    }
 }
 
 struct AirJumpProbe {
@@ -127,21 +228,20 @@ struct AirJumpProbe {
 
 /// Observes the local position only. It does not move the character.
 unsafe fn sample_air_jump(st: &mut State, p: usize, double_jump: bool) {
-    // 710049 is already applied by the double-jump HKS. Do not scan for
-    // extra effects while idle unless we are finishing a pending sample.
+    let captured = has_speffect(p, AIR_JUMP_CAPTURE_PROBE) == Some(true);
+    if captured && !st.air_jump_capture_seen {
+        st.air_jump_input_time = Some(Instant::now());
+        st.air_jump_ready_seen = false;
+        crate::log("air jump probe: accepted jump input");
+    }
+    st.air_jump_capture_seen = captured;
     if double_jump && !st.air_jump_dodge {
         crate::log("air jump probe: Cuervo double-jump takeoff");
-        st.air_jump_capture_seen = false;
-        st.air_jump_ready_seen = false;
     }
     st.air_jump_dodge = double_jump;
-    if !double_jump && st.air_jump_probe.is_none() {
+    if !captured && !double_jump && st.air_jump_probe.is_none() {
         st.air_jump_request = false;
         return;
-    }
-    if !st.air_jump_capture_seen && has_speffect(p, AIR_JUMP_CAPTURE_PROBE) == Some(true) {
-        st.air_jump_capture_seen = true;
-        crate::log("air jump probe: test HKS and probe effect confirmed");
     }
     if !st.air_jump_ready_seen && has_speffect(p, AIR_JUMP_READY_PROBE) == Some(true) {
         st.air_jump_ready_seen = true;
@@ -153,7 +253,7 @@ unsafe fn sample_air_jump(st: &mut State, p: usize, double_jump: bool) {
     if rising {
         let Some(module) = physics(p) else { return };
         let Some(from) = rd::<[f32; 3]>(module + 0x70) else { return };
-        crate::log("air jump probe: HKS requested selector 5");
+        crate::log("air jump probe: HKS requested takeoff");
         st.air_jump_probe = Some(AirJumpProbe {
             player: p, physics: module, start: Instant::now(), from,
             clip_seen: false, peak_up: 0.0, peak_horizontal: 0.0, slots: Vec::with_capacity(4),
@@ -165,7 +265,8 @@ unsafe fn sample_air_jump(st: &mut State, p: usize, double_jump: bool) {
     if !interrupted && elapsed <= 1100 {
         if !probe.clip_seen && has_speffect(p, AIR_JUMP_CLIP_PROBE) == Some(true) {
             probe.clip_seen = true;
-            crate::log(&format!("air jump probe: TAE 202499 marker at {elapsed} ms"));
+            let since_input = st.air_jump_input_time.take().map(|time| time.elapsed().as_millis());
+            crate::log(&format!("air jump probe: takeoff TAE at {elapsed} ms after dispatch, input-to-TAE={since_input:?} ms"));
         }
         if let Some(pos) = rd::<[f32; 3]>(probe.physics + 0x70) {
             let [dx, dy, dz] = delta(pos, probe.from);
@@ -320,6 +421,7 @@ unsafe fn tick(base: usize, st: &mut State) -> Option<()> {
     let double_jump = has_speffect(p, DOUBLE_JUMP_DODGE_SPEFFECT);
     if st.air_jump_diagnostics {
         sample_air_jump(st, p, double_jump == Some(true));
+        sample_air_dash(st, p);
     }
     st.marker_tick = st.marker_tick.wrapping_add(1);
     if st.marker_tick >= 125 {

@@ -12,19 +12,219 @@ CUERVO_DOUBLE_JUMP_USED = FALSE
 -- TRUE from our take-off until landing / the next vanilla wall jump.
 CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
 local cuervoDuskbloodsAirJumpActive = false
-local cuervoDuskbloodsPreviousMotionWeight = nil
-local cuervoDuskbloodsPreviousJumpUseMotion = nil
 local cuervoDuskbloodsForwardAngle = nil
+local cuervoPreviousWallJumpType = nil
+local cuervoJumpArmed = false
+local cuervoJumpAirborne = false
+local cuervoAirDashUsed = false
+local cuervoDashPreviousSelector = nil
+local cuervoDashInput = nil
+local cuervoDashFollowInput = false
+local cuervoDashElapsed = nil
+local cuervoDashInLate = false
+local cuervoDashExiting = false
+local cuervoTryingVanillaWallJump = false
+local cuervoWallReady = false
+local cuervoWallJumpTaken = false
+local cuervoWallKickSelector = nil
+local cuervoWallKickElapsed = nil
+local cuervoWallFollowupEnding = false
+local cuervoHoldWallPose = false
+local cuervoFollowupSlot = nil
+local cuervoFollowupPreviousSelector = nil
+local cuervoFollowupInLate = false
+local cuervoLateActive = false
+local cuervoChainLanding = nil
+local cuervoChainJumpPending = false
+local cuervoJumpHeld = false
+local cuervoJumpRequested = false
+local cuervoEarlyDashJump = false
+local CUERVO_DASH_DURATION = 0.55
+local CUERVO_DASH_JUMP_CANCEL = 0.45
+-- The behavior graph plays Cuervo's first wall pose in 21 frames at 30 fps.
+local CUERVO_WALL_FIRST_SLOT = 32
+local CUERVO_WALL_KICK_DURATION = 21 / 30
+local CUERVO_WALL_FOLLOWUP_OPEN = CUERVO_WALL_KICK_DURATION - 3 / 30
+local cuervoDodgeHeld = false
+local cuervoDodgeQueued = false
+local cuervoOwnsDodge = false
+local cuervoGroundDodge = false
+local cuervoDiscardDodge = false
 
-local function CuervoRestoreDuskbloodsJumpMotion()
-    if cuervoDuskbloodsPreviousMotionWeight ~= nil then
-        SetVariable("JumpMotion_Override", cuervoDuskbloodsPreviousMotionWeight)
-        SetVariable("JumpUseMotion_Bool", cuervoDuskbloodsPreviousJumpUseMotion)
-        cuervoDuskbloodsPreviousMotionWeight = nil
-        cuervoDuskbloodsPreviousJumpUseMotion = nil
+local function CuervoFinishDirectedKick()
+    if cuervoPreviousWallJumpType ~= nil and hkbGetVariable("Selector_WallJumpType") == 5 then
+        SetVariable("Selector_WallJumpType", cuervoPreviousWallJumpType)
     end
+    cuervoPreviousWallJumpType = nil
     cuervoDuskbloodsAirJumpActive = false
-    cuervoDuskbloodsForwardAngle = nil
+end
+
+local function CuervoFinishAirDash()
+    if cuervoDashFollowInput then
+        act(LockonSystemUnableToTurnAngle, 0, 0)
+    end
+    if cuervoDashPreviousSelector ~= nil then
+        local slot = hkbGetVariable("Selector_WallJumpType")
+        if (slot >= 6 and slot <= 13) or (slot >= 24 and slot <= 31) then
+            SetVariable("Selector_WallJumpType", cuervoDashPreviousSelector)
+        end
+        cuervoDashPreviousSelector = nil
+    end
+    cuervoDashElapsed = nil
+    cuervoDashInLate = false
+    cuervoDashExiting = false
+    cuervoDashFollowInput = false
+end
+
+local function CuervoFinishFollowupJump()
+    if cuervoFollowupSlot ~= nil and hkbGetVariable("Selector_WallJumpType") == cuervoFollowupSlot then
+        SetVariable("Selector_WallJumpType", cuervoFollowupPreviousSelector)
+    end
+    cuervoFollowupSlot = nil
+    cuervoFollowupPreviousSelector = nil
+    cuervoFollowupInLate = false
+end
+
+local function CuervoRestoreWallKickSelector()
+    if cuervoWallKickSelector ~= nil then
+        local slot = hkbGetVariable("Selector_WallJumpType")
+        if (slot >= 14 and slot <= 18)
+            or (slot >= CUERVO_WALL_FIRST_SLOT and slot < CUERVO_WALL_FIRST_SLOT + 5) then
+            SetVariable("Selector_WallJumpType", cuervoWallKickSelector)
+        end
+    end
+    cuervoWallKickSelector = nil
+end
+
+local function CuervoDodgeRequested()
+    return env(ActionRequest, ACTION_ARM_ROLLING) == TRUE
+        or env(ActionRequest, ACTION_ARM_BACKSTEP) == TRUE
+end
+
+local function CuervoDodgeHeld()
+    -- SP_MOVE is the mapped sprint/dodge button. ROLLING and BACKSTEP are
+    -- queued actions generated from it; neither reports the held button.
+    return env(ActionDuration, ACTION_ARM_SP_MOVE) > 0
+end
+
+local function CuervoSampleChainJump(grounded)
+    if CUERVO_DUSKBLOODS_AIRJUMP ~= true or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
+        return
+    end
+    local held = env(ActionDuration, ACTION_ARM_JUMP) > 0
+    local requested = env(ActionRequest, ACTION_ARM_JUMP) == TRUE
+    local pressed = held and not cuervoJumpHeld
+    local queued = requested and not cuervoJumpRequested and not held and not cuervoJumpHeld
+    cuervoJumpHeld = held
+    cuervoJumpRequested = requested
+    if grounded == TRUE then
+        cuervoChainJumpPending = false
+    elseif CUERVO_DOUBLE_JUMP_USED == FALSE and (pressed or queued) then
+        if cuervoDashElapsed ~= nil then
+            if cuervoDashElapsed + GetDeltaTime() + 1e-6 < CUERVO_DASH_JUMP_CANCEL then
+                cuervoEarlyDashJump = true
+            elseif pressed or not cuervoEarlyDashJump then
+                cuervoChainJumpPending = true
+            end
+        elseif cuervoWallKickElapsed ~= nil or cuervoWallReady then
+            cuervoChainJumpPending = true
+        end
+    end
+end
+
+local function CuervoSampleAirDashInput(grounded)
+    if CUERVO_DUSKBLOODS_AIRJUMP ~= true or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
+        cuervoDodgeHeld = false
+        cuervoDodgeQueued = false
+        cuervoOwnsDodge = false
+        cuervoGroundDodge = false
+        cuervoDiscardDodge = false
+        return
+    end
+    local airborne = grounded == FALSE and (cuervoJumpArmed or CUERVO_DOUBLE_JUMP_USED == TRUE)
+    local held = CuervoDodgeHeld()
+    local queued = CuervoDodgeRequested()
+    local pressed = held and not cuervoDodgeHeld
+    local newRequest = queued and not cuervoDodgeQueued
+    cuervoDodgeHeld = held
+    cuervoDodgeQueued = queued
+    if pressed then
+        cuervoOwnsDodge = airborne
+        cuervoGroundDodge = not airborne
+    elseif not held and not queued and grounded == TRUE and not cuervoJumpAirborne then
+        cuervoOwnsDodge = false
+        cuervoGroundDodge = false
+    end
+    if pressed or not queued then
+        cuervoDiscardDodge = false
+    end
+    if airborne and (pressed or newRequest) then
+        cuervoOwnsDodge = true
+        if not cuervoAirDashUsed and cuervoDashInput == nil then
+            local angle = 180 -- Dodge without movement follows the backstep direction.
+            local moving = hkbGetVariable("MoveSpeedLevel") > 0
+            -- The directed double jump already turned the body off the target.
+            -- TurnAngle measures the remaining turn to the stick from that heading.
+            cuervoDashFollowInput = moving and CUERVO_DOUBLE_JUMP_USED == TRUE
+            if moving then
+                local locked = GetVariable("IsLockon") == true
+                angle = hkbGetVariable(locked and not cuervoDashFollowInput and "MoveAngle" or "TurnAngle")
+            end
+            cuervoDashInput = angle
+            act(AddSpEffect, 710094)
+        end
+    end
+    if queued and (airborne or cuervoOwnsDodge or cuervoDiscardDodge or (cuervoJumpAirborne and not cuervoGroundDodge)) then
+        cuervoDiscardDodge = true
+        ResetRequest()
+        if not held then
+            cuervoOwnsDodge = false
+        end
+        return true
+    end
+end
+
+local function CuervoHoldDashHeading()
+    act(LockonSystemUnableToTurnAngle, 180, 180)
+    act(LockonFixedAngleCancel)
+    act(DisallowAdditiveTurning, TRUE)
+end
+
+local function CuervoStartAirDash()
+    CuervoFinishDirectedKick()
+    CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
+    cuervoDashPreviousSelector = cuervoFollowupPreviousSelector or cuervoWallKickSelector
+        or hkbGetVariable("Selector_WallJumpType")
+    cuervoDashInLate = CUERVO_IN_WALL_START == TRUE and not cuervoLateActive
+    local baseSlot = cuervoDashInLate and 24 or 6
+    cuervoChainJumpPending = false
+    cuervoWallKickElapsed = nil
+    cuervoEarlyDashJump = false
+    if cuervoDashFollowInput then
+        SetVariable("Selector_WallJumpType", baseSlot)
+        CuervoHoldDashHeading()
+        act(FaceDirection, cuervoDashInput)
+    elseif GetVariable("IsLockon") == true then
+        local sector = math.floor((cuervoDashInput + 22.5) / 45) % 8
+        SetVariable("Selector_WallJumpType", baseSlot + sector)
+        if sector == 0 or sector == 4 then
+            act(TurnToLockonTargetImmediately)
+        else
+            -- Same order as the directed double jump in WallJumpReady.
+            act(LockonFixedAngleCancel)
+            act(FaceDirection, cuervoDashInput)
+        end
+    else
+        SetVariable("Selector_WallJumpType", baseSlot)
+        act(FaceDirection, cuervoDashInput)
+    end
+    cuervoDashInput = nil
+    cuervoAirDashUsed = true
+    cuervoChainLanding = true
+    AddStamina(STAMINA_REDUCE_ROLLING)
+    act(AddSpEffect, 710095)
+    SetAIActionState()
+    ExecEventAllBody(cuervoDashInLate and "W_WallJumpCancelLate" or "W_WallJumpStart")
 end
 -- TRUE while the vanilla WallJumpReady_onUpdate runs (see below).
 CUERVO_IN_VANILLA_WALL_READY = FALSE
@@ -73,19 +273,41 @@ function CuervoDoubleJumpContactType()
     return 3
 end
 
+local function CuervoStartFollowupJump()
+    cuervoFollowupPreviousSelector = cuervoDashPreviousSelector or cuervoWallKickSelector
+        or hkbGetVariable("Selector_WallJumpType")
+    cuervoFollowupInLate = not cuervoLateActive
+    if cuervoDuskbloodsForwardAngle ~= nil then
+        cuervoFollowupSlot = cuervoFollowupInLate and 21 or 5
+        if GetVariable("IsLockon") == true then act(LockonFixedAngleCancel) end
+        act(FaceDirection, cuervoDuskbloodsForwardAngle)
+        act(SetMovementScaleMult, CUERVO_DOUBLE_JUMP_TRAVEL)
+    else
+        local stationary = cuervoFollowupInLate and 22 or 19
+        cuervoFollowupSlot = stationary + (cuervoWallJumpTaken and 1 or 0)
+    end
+    SetVariable("Selector_WallJumpType", cuervoFollowupSlot)
+    cuervoWallKickElapsed = nil
+    act(AddSpEffect, 710090)
+    ExecEventAllBody(cuervoFollowupInLate and "W_WallJumpCancelLate" or "W_WallJumpStart")
+end
+
 -- Second take-off in the air: the vanilla wall-jump kick (W_WallJumpReady ->
 -- W_WallJumpStart), without a wall. Higher than a normal jump; the stick picks
 -- the direction (WallJumpReady_onUpdate). Chosen by the owner 2026-11-11 over
 -- W_Jump_N/F (normal height), W_SuperJump (spiritstream launch, far too high)
 -- and W_Jump_FookShot (back flip, travels far).
-function CuervoExecDoubleJump()
+function CuervoExecDoubleJump(buffered)
     if CUERVO_IN_VANILLA_WALL_READY == TRUE then
         return FALSE
     end
     if CUERVO_DOUBLE_JUMP_USED == TRUE or env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == FALSE then
         return FALSE
     end
-    if env(1106, ACTION_ARM_CHANGE_STYLE) == FALSE or GetVariable("JumpAttackForm") ~= 0 then
+    if CUERVO_DUSKBLOODS_AIRJUMP == true and env(201) == TRUE then
+        return FALSE
+    end
+    if (not buffered and env(1106, ACTION_ARM_CHANGE_STYLE) == FALSE) or GetVariable("JumpAttackForm") ~= 0 then
         return FALSE
     end
     if env(1001) <= 0 then -- no stamina, same rule as ExecJump
@@ -93,14 +315,17 @@ function CuervoExecDoubleJump()
     end
     CUERVO_DOUBLE_JUMP_USED = TRUE
     CUERVO_DOUBLE_JUMP_ACTIVE = TRUE
-    CuervoRestoreDuskbloodsJumpMotion()
+    cuervoChainJumpPending = false
+    cuervoDuskbloodsForwardAngle = nil
     if CUERVO_DUSKBLOODS_AIRJUMP == true and hkbGetVariable("MoveSpeedLevel") > 0 then
         cuervoDuskbloodsForwardAngle = hkbGetVariable(GetVariable("IsLockon") == true and "MoveAngle" or "TurnAngle")
     end
     act(1001, STAMINA_REDUCE_RIDE_JUMP) -- same cost as the vanilla wall jump
-    act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
-    if CUERVO_DUSKBLOODS_AIRJUMP == true then
-        act(2002, 710093) -- test-only positive control: addon enabled at takeoff
+    if CUERVO_DUSKBLOODS_AIRJUMP ~= true or CUERVO_DOUBLE_JUMP_MODE == "super" then
+        act(2002, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
+    else
+        cuervoChainLanding = true
+        act(2002, 710093) -- accepted input, before the takeoff TAE
     end
     act(2025, env(404))
     SetAIActionState()
@@ -116,6 +341,11 @@ function CuervoExecDoubleJump()
         ExecEventAllBody("W_SuperJump")
         return TRUE
     end
+    if CUERVO_DUSKBLOODS_AIRJUMP == true
+        and (CUERVO_IN_WALL_START == TRUE or cuervoAirDashUsed or cuervoWallJumpTaken) then
+        CuervoStartFollowupJump()
+        return TRUE
+    end
     SetVariable("Selector_WallContactType", CuervoDoubleJumpContactType())
     ExecEventAllBody("W_WallJumpReady")
     return TRUE
@@ -125,7 +355,13 @@ end
 -- ExecWallJump for a second jump in the air; extend it.
 CUERVO_VANILLA_ExecWallJump = ExecWallJump
 ExecWallJump = function()
-    if CUERVO_VANILLA_ExecWallJump() == TRUE then
+    if cuervoWallKickElapsed ~= nil or cuervoDashElapsed ~= nil then
+        return FALSE -- these states use their own cancel windows
+    end
+    cuervoTryingVanillaWallJump = true
+    local result = CUERVO_VANILLA_ExecWallJump()
+    cuervoTryingVanillaWallJump = false
+    if result == TRUE then
         CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
         return TRUE
     end
@@ -135,15 +371,87 @@ end
 -- Re-arm on the ground, like ISENABLE_WALLJUMP in the vanilla Update().
 CUERVO_VANILLA_Update = Update
 Update = function()
-    if CUERVO_DOUBLE_JUMP_USED == TRUE and env(201) == TRUE then
+    local grounded = env(201)
+    if grounded == FALSE and cuervoChainLanding == false then
+        cuervoChainLanding = nil
+    end
+    CuervoSampleChainJump(grounded)
+    CuervoSampleAirDashInput(grounded)
+    if cuervoWallKickElapsed ~= nil and grounded == FALSE then
+        cuervoWallKickElapsed = cuervoWallKickElapsed + GetDeltaTime()
+    end
+    if grounded == TRUE and (cuervoJumpAirborne or cuervoAirDashUsed) then
+        cuervoJumpArmed = false
+        cuervoJumpAirborne = false
+        cuervoAirDashUsed = false
+        cuervoDashInput = nil
+        if cuervoDashPreviousSelector == nil then cuervoDashFollowInput = false end
+    elseif grounded == FALSE and (cuervoJumpArmed or CUERVO_DOUBLE_JUMP_USED == TRUE) then
+        cuervoJumpAirborne = true
+    end
+    if CUERVO_DOUBLE_JUMP_USED == TRUE and grounded == TRUE then
         CUERVO_DOUBLE_JUMP_USED = FALSE
         CUERVO_DOUBLE_JUMP_ACTIVE = FALSE
-        CuervoRestoreDuskbloodsJumpMotion()
+        CuervoFinishDirectedKick()
+        cuervoDuskbloodsForwardAngle = nil
     end
-    if CUERVO_PENDING_WALL_READY == TRUE and env(201) == TRUE then
+    if CUERVO_PENDING_WALL_READY == TRUE and grounded == TRUE then
         CUERVO_PENDING_WALL_READY = FALSE
     end
-    return CUERVO_VANILLA_Update()
+    if grounded == TRUE then
+        cuervoWallReady = false
+        cuervoWallJumpTaken = false
+        cuervoWallKickElapsed = nil
+        cuervoWallFollowupEnding = false
+        CuervoRestoreWallKickSelector()
+    end
+    local result = CUERVO_VANILLA_Update()
+    -- Vanilla Update clears the lock-on turn restriction before state updates.
+    if cuervoDashPreviousSelector ~= nil and cuervoDashFollowInput and not cuervoDashExiting
+        and grounded == FALSE then
+        CuervoHoldDashHeading()
+    end
+    return result
+end
+
+local CuervoVanillaExecEvent = ExecEvent
+ExecEvent = function(event, ...)
+    if CUERVO_DUSKBLOODS_AIRJUMP == true and
+        (event == "W_Jump_N" or event == "W_Jump_F" or event == "W_Jump_D" or event == "W_Jump_S")
+        and env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
+        cuervoJumpArmed = true
+        cuervoChainLanding = nil
+    end
+    return CuervoVanillaExecEvent(event, ...)
+end
+
+local CuervoVanillaActJump = Act_Jump
+Act_Jump = function()
+    local result = CuervoVanillaActJump()
+    if result == TRUE or cuervoDashInput == nil or cuervoAirDashUsed
+        or CUERVO_PENDING_WALL_READY == TRUE or CUERVO_IN_VANILLA_WALL_READY == TRUE
+        or (cuervoFollowupInLate and CUERVO_IN_WALL_START == TRUE)
+        or env(201) ~= FALSE or GetVariable("JumpAttackForm") ~= 0
+        or env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) ~= TRUE then
+        return result
+    end
+    if env(GetStamina) <= 0 then
+        cuervoDashInput = nil
+        return result
+    end
+    CuervoStartAirDash()
+    return TRUE
+end
+
+local CuervoVanillaEvasionRequest = GetEvasionRequest
+GetEvasionRequest = function()
+    local request = CuervoVanillaEvasionRequest()
+    if (request == ATTACK_REQUEST_ROLLING or request == ATTACK_REQUEST_BACKSTEP)
+        and (cuervoOwnsDodge or cuervoJumpAirborne or cuervoDiscardDodge)
+        and CuervoSampleAirDashInput(env(201)) then
+        return ATTACK_REQUEST_INVALID
+    end
+    return request
 end
 
 -- Vanilla WallJumpReady_onUpdate re-picks Selector_WallContactType from
@@ -154,6 +462,8 @@ end
 -- back kick - the character travels where the stick points.
 CUERVO_VANILLA_WallJumpReady_onUpdate = WallJumpReady_onUpdate
 WallJumpReady_onUpdate = function()
+    if cuervoDashPreviousSelector ~= nil then return end
+    if cuervoWallKickSelector ~= nil and cuervoWallJumpTaken then return end
     local moving = hkbGetVariable("MoveSpeedLevel") > 0
     local lockon = GetVariable("IsLockon") == true
     local capturedForward = cuervoDuskbloodsForwardAngle ~= nil
@@ -161,8 +471,7 @@ WallJumpReady_onUpdate = function()
         act(2002, 710092) -- test-only positive control: our ready handler ran
         if moving or capturedForward then
             if not cuervoDuskbloodsAirJumpActive then
-                cuervoDuskbloodsPreviousMotionWeight = hkbGetVariable("JumpMotion_Override")
-                cuervoDuskbloodsPreviousJumpUseMotion = hkbGetVariable("JumpUseMotion_Bool")
+                cuervoPreviousWallJumpType = hkbGetVariable("Selector_WallJumpType")
                 act(2002, 710090)
             end
             cuervoDuskbloodsAirJumpActive = true
@@ -171,11 +480,9 @@ WallJumpReady_onUpdate = function()
                 or cuervoDuskbloodsForwardAngle
             act(2029, angle)
             SetAIActionState()
-            SetVariable("JumpMotion_Override", 1.0)
-            SetVariable("JumpUseMotion_Bool", false)
-            SetVariable("Selector_WallContactType", 1)
+            -- Slot 5 bypasses both vanilla movement layers at state entry.
             SetVariable("Selector_WallJumpType", 5)
-            act(2001, 1) -- the custom clip already carries its own arc
+            act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
             ExecEventAllBody("W_WallJumpStart")
             return
         end
@@ -220,10 +527,7 @@ WallJumpReady_onUpdate = function()
     ExecEventAllBody("W_WallJumpStart")
 end
 
--- WallJumpStart_onUpdate calls act(2018) (LockonFixedAngleCancel) every frame,
--- which spins the character back around mid-kick. Drop it during our jump, but
--- not while locked on: without it the lock-on turns the character to the target.
--- ponytail: wraps the engine act() globally; one compare per call.
+-- The unlocked wall kick holds its launch heading through the vanilla update.
 CUERVO_VANILLA_act = act
 act = function(id, ...)
     if id == 2018 and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and GetVariable("IsLockon") ~= true then
@@ -234,9 +538,108 @@ end
 
 -- WallJumpStart_onUpdate resets act(2001) to ~1 every frame; keep our boost.
 CUERVO_VANILLA_WallJumpStart_onUpdate = WallJumpStart_onUpdate
+local function CuervoLandChain()
+    if cuervoChainLanding == nil or GetVariable("JumpAttackForm") ~= 0
+        or (env(201) ~= TRUE and env(IsTruelyLanding) ~= TRUE) then
+        return false
+    end
+    if cuervoChainLanding then
+        cuervoChainLanding = false
+        if CuervoVanillaActJump() == TRUE then return true end
+        local height = env(GetFallHeight) / 100
+        local landIndex = GetLandIndex(height, FALSE)
+        SetVariable("LandIndex", landIndex)
+        SetVariable("LandIndex2", GetLandIndex2(height, TRUE))
+        local speed = GetVariable("MoveSpeedLevel")
+        if SetSlowFeet() == TRUE then speed = 0 end
+        if speed > 0.6 then
+            if JUMPS == 1 then
+                ExecEventNoReset("W_Jump_Land_To_Sprint")
+            elseif landIndex == LAND_HEAVY then
+                ExecEvasion(FALSE, ESTEP_LAND, FALSE)
+            elseif speed > 1.1 then
+                ExecEventNoReset("W_Jump_Land_To_Dash")
+            else
+                SetVariable("JumpLandMoveDirection", GetVariable("MoveDirection"))
+                ExecEventNoReset("W_Jump_Land_To_Run")
+            end
+        else
+            if landIndex > 0 then ResetRequest() end
+            local event = JUMPF == 1 and "W_Jump_Land_F" or JUMPD == 1 and "W_Jump_Land_D"
+                or JUMPS == 1 and "W_Jump_Land_S" or "W_Jump_Land_N"
+            ExecEventNoReset(event)
+        end
+    end
+    return true
+end
+
+local function CuervoUpdateAirDash()
+    if CuervoLandChain() then return end
+    if cuervoDashExiting or (cuervoFollowupSlot ~= nil and cuervoFollowupInLate ~= cuervoDashInLate) then
+        return
+    end
+    local slot = hkbGetVariable("Selector_WallJumpType")
+    local sector = slot - (cuervoDashInLate and 24 or 6)
+    if cuervoDashFollowInput then
+        CuervoHoldDashHeading()
+    elseif GetVariable("IsLockon") == true and sector > 0 and sector < 8 and sector ~= 4 then
+        act(LockonFixedAngleCancel)
+    end
+    act(DisallowAdditiveTurning, TRUE)
+    if CuervoVanillaActJump() == TRUE then
+        return
+    end
+    cuervoDashElapsed = cuervoDashElapsed + GetDeltaTime()
+    if cuervoChainJumpPending and cuervoDashElapsed + 1e-6 >= CUERVO_DASH_JUMP_CANCEL then
+        cuervoChainJumpPending = false
+        if CuervoExecDoubleJump(true) == TRUE then return end
+    end
+    if cuervoDashElapsed >= CUERVO_DASH_DURATION then
+        cuervoDashExiting = true
+        ExecEventAllBody("W_Jump_Loop")
+    end
+end
+
+local function CuervoUpdateFollowupJump()
+    if CuervoLandChain() then return end
+    if cuervoDashPreviousSelector ~= nil and cuervoDashInLate ~= cuervoFollowupInLate then return end
+    local result = CUERVO_VANILLA_WallJumpStart_onUpdate()
+    if cuervoFollowupSlot == 5 or cuervoFollowupSlot == 21 then
+        act(SetMovementScaleMult, CUERVO_DOUBLE_JUMP_TRAVEL)
+    end
+    return result
+end
+
+local function CuervoTryWallFollowup()
+    if cuervoWallKickElapsed == nil or not cuervoChainJumpPending
+        or cuervoWallKickElapsed + 1e-6 < CUERVO_WALL_FOLLOWUP_OPEN or env(201) ~= FALSE then
+        return false
+    end
+    cuervoChainJumpPending = false
+    return CuervoExecDoubleJump(true) == TRUE
+end
+
 WallJumpStart_onUpdate = function()
+    if cuervoDashElapsed ~= nil and not cuervoDashInLate then
+        return CuervoUpdateAirDash()
+    end
+    if cuervoFollowupSlot ~= nil and not cuervoFollowupInLate then
+        return CuervoUpdateFollowupJump()
+    end
+    if CuervoLandChain() then return end
+    -- During the blend the outgoing state can still update. Its stock
+    -- JumpCommonFunction can send W_Jump_Loop before the new clip reaches TAE.
+    if cuervoDashInLate or cuervoFollowupInLate then return end
+    if CuervoTryWallFollowup() then return end
+    if cuervoWallKickElapsed ~= nil and cuervoWallKickElapsed + 1e-6 >= CUERVO_WALL_KICK_DURATION then
+        if not cuervoWallFollowupEnding then
+            cuervoWallFollowupEnding = true
+            ExecEventAllBody("W_Jump_Loop")
+        end
+        return
+    end
     CUERVO_WALL_KICK_FRAME = CUERVO_WALL_KICK_FRAME + 1
-    if not cuervoDuskbloodsAirJumpActive
+    if not cuervoDuskbloodsAirJumpActive and cuervoWallKickElapsed == nil
         and CUERVO_WALL_KICK_CANCEL_FRAMES > 0 and CUERVO_WALL_KICK_FRAME == CUERVO_WALL_KICK_CANCEL_FRAMES
         and CUERVO_PENDING_WALL_READY == FALSE
         and env(1116, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE
@@ -244,9 +647,11 @@ WallJumpStart_onUpdate = function()
         ExecEventAllBody("W_Jump_Loop")
         return
     end
+    cuervoHoldWallPose = cuervoWallKickElapsed ~= nil and cuervoWallKickElapsed < CUERVO_WALL_KICK_DURATION
     local r = CUERVO_VANILLA_WallJumpStart_onUpdate()
+    cuervoHoldWallPose = false
     if cuervoDuskbloodsAirJumpActive then
-        act(2001, 1)
+        act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     elseif CUERVO_DOUBLE_JUMP_ACTIVE == TRUE and hkbGetVariable("MoveSpeedLevel") > 0 then
         act(2001, CUERVO_DOUBLE_JUMP_TRAVEL)
     end
@@ -265,14 +670,59 @@ CUERVO_VANILLA_WallJumpStart_onActivate = WallJumpStart_onActivate
 WallJumpStart_onActivate = function()
     CUERVO_IN_WALL_START = TRUE
     CUERVO_WALL_KICK_FRAME = 0
+    local slot = hkbGetVariable("Selector_WallJumpType")
+    if cuervoDashPreviousSelector ~= nil and not cuervoDashInLate and slot >= 6 and slot <= 13 then
+        cuervoDashElapsed = 0
+        act(DisallowAdditiveTurning, TRUE)
+    elseif cuervoWallJumpTaken and CUERVO_DOUBLE_JUMP_USED == FALSE
+        and slot >= CUERVO_WALL_FIRST_SLOT and slot < CUERVO_WALL_FIRST_SLOT + 5 then
+        cuervoWallKickElapsed = 0
+        cuervoWallFollowupEnding = false
+        cuervoChainLanding = true
+    end
     return CUERVO_VANILLA_WallJumpStart_onActivate()
 end
 
 CUERVO_VANILLA_WallJumpStart_onDeactivate = WallJumpStart_onDeactivate
 WallJumpStart_onDeactivate = function()
     CUERVO_IN_WALL_START = FALSE
-    CuervoRestoreDuskbloodsJumpMotion()
+    CuervoFinishDirectedKick()
+    CuervoRestoreWallKickSelector()
+    if cuervoDashElapsed ~= nil and not cuervoDashInLate then
+        CuervoFinishAirDash()
+    end
+    if cuervoFollowupSlot ~= nil and not cuervoFollowupInLate then
+        CuervoFinishFollowupJump()
+    end
     return CUERVO_VANILLA_WallJumpStart_onDeactivate()
+end
+
+local CuervoVanillaLateUpdate = WallJumpCancelLate_onUpdate
+local CuervoVanillaLateDeactivate = WallJumpCancelLate_onDeactivate
+WallJumpCancelLate_onUpdate = function()
+    if cuervoDashInLate or cuervoFollowupInLate then
+        if not cuervoLateActive then
+            cuervoLateActive = true
+            CUERVO_VANILLA_WallJumpStart_onActivate()
+            if cuervoDashInLate then
+                cuervoDashElapsed = 0
+                act(DisallowAdditiveTurning, TRUE)
+            end
+        end
+        if cuervoDashInLate then return CuervoUpdateAirDash() end
+        return CuervoUpdateFollowupJump()
+    end
+    return CuervoVanillaLateUpdate()
+end
+
+WallJumpCancelLate_onDeactivate = function()
+    if cuervoLateActive then
+        cuervoLateActive = false
+        if cuervoDashInLate then CuervoFinishAirDash() end
+        if cuervoFollowupInLate then CuervoFinishFollowupJump() end
+        return CUERVO_VANILLA_WallJumpStart_onDeactivate()
+    end
+    return CuervoVanillaLateDeactivate()
 end
 
 -- Vanilla starts a jump attack through several entry points and uses three
@@ -289,9 +739,34 @@ ExecEventAllBody = function(event)
     if CuervoIsJumpAttackStart(event) then
         CuervoJumpAttackBuff()
     end
-    if event == "W_WallJumpReady" and CUERVO_IN_WALL_START == TRUE then
-        CUERVO_PENDING_WALL_READY = TRUE
-        return CUERVO_VANILLA_ExecEventAllBody("W_Jump_Loop")
+    if event == "W_WallJumpReady" then
+        if cuervoTryingVanillaWallJump and CUERVO_DUSKBLOODS_AIRJUMP == true
+            and env(GetSpEffectID, CUERVO_DOUBLE_JUMP_SPEFFECT) == TRUE then
+            cuervoWallReady = true
+        end
+        if CUERVO_IN_WALL_START == TRUE then
+            CUERVO_PENDING_WALL_READY = TRUE
+            return CUERVO_VANILLA_ExecEventAllBody("W_Jump_Loop")
+        end
+    elseif event == "W_WallJumpStart" and CUERVO_IN_VANILLA_WALL_READY == TRUE
+        and CUERVO_DUSKBLOODS_AIRJUMP == true then
+        if CUERVO_DOUBLE_JUMP_ACTIVE == TRUE then
+            act(AddSpEffect, CUERVO_DOUBLE_JUMP_DODGE_SPEFFECT)
+        end
+        -- A native wall kick closes the chain only if Cuervo has already
+        -- used the air jump. A stationary air jump after a wall also
+        -- uses this vanilla animation path, so boost that final kick too.
+        local finalKick = (cuervoWallReady and CUERVO_DOUBLE_JUMP_USED == TRUE)
+            or (cuervoWallJumpTaken and CUERVO_DOUBLE_JUMP_ACTIVE == TRUE)
+        if cuervoWallReady then
+            cuervoWallJumpTaken = true
+            cuervoWallReady = false
+        end
+        if finalKick or (cuervoWallJumpTaken and CUERVO_DOUBLE_JUMP_USED == FALSE) then
+            cuervoWallKickSelector = hkbGetVariable("Selector_WallJumpType")
+            local slotBase = finalKick and 14 or CUERVO_WALL_FIRST_SLOT
+            SetVariable("Selector_WallJumpType", slotBase + cuervoWallKickSelector)
+        end
     end
     return CUERVO_VANILLA_ExecEventAllBody(event)
 end
@@ -300,6 +775,11 @@ end
 -- (research/hks/c0000.lua lines 25834-25850, 27718+), bypassing ExecEventAllBody.
 CUERVO_VANILLA_hkbFireEvent = hkbFireEvent
 hkbFireEvent = function(event, ...)
+    -- The stock 145 TAE flag ends on frame 26, before any wall HKX ends.
+    if event == "W_Jump_Loop"
+        and (cuervoHoldWallPose or (cuervoDashElapsed ~= nil and not cuervoDashExiting)) then
+        return
+    end
     if CuervoIsJumpAttackStart(event) then
         CuervoJumpAttackBuff()
     end
@@ -318,7 +798,15 @@ end
 
 CUERVO_VANILLA_Jump_Loop_onUpdate = Jump_Loop_onUpdate
 Jump_Loop_onUpdate = function()
+    if CuervoLandChain() then return end
+    if cuervoDashPreviousSelector ~= nil and not cuervoDashExiting then return end
+    if CuervoTryWallFollowup() then return end
     if CUERVO_PENDING_WALL_READY == TRUE then
+        -- The same WallJumpStart state is used for the dash and every kick.
+        -- Wait until its old selector is no longer active before re-entering.
+        if CUERVO_IN_WALL_START == TRUE then
+            return
+        end
         CUERVO_PENDING_WALL_READY = FALSE
         return CUERVO_VANILLA_ExecEventAllBody("W_WallJumpReady")
     end
