@@ -28,12 +28,17 @@ namespace NrCore
         public static PARAM Load(string paramsDir, string defsDir, string paramName)
         {
             string paramPath = Path.Combine(paramsDir, paramName + ".param");
-            string defPath = Path.Combine(defsDir, paramName + ".xml");
-            // BehaviorParam_PC, AtkParam_Pc/_Npc share the def of their base param.
-            if (!File.Exists(defPath))
-                defPath = Path.Combine(defsDir, System.Text.RegularExpressions.Regex.Replace(paramName, "_(Pc|PC|Npc)$", "") + ".xml");
             if (!File.Exists(paramPath)) throw new FileNotFoundException("param not found: " + paramPath);
-            return Load(paramPath, defPath);
+            return Load(paramPath, DefinitionPath(defsDir, paramName));
+        }
+
+        internal static string DefinitionPath(string defsDir, string paramName)
+        {
+            var path = Path.Combine(defsDir, paramName + ".xml");
+            if (File.Exists(path)) return path;
+            // BehaviorParam_PC and AtkParam_Pc/_Npc share the def of their base param.
+            var baseName = System.Text.RegularExpressions.Regex.Replace(paramName, "_(Pc|PC|Npc)$", "");
+            return Path.Combine(defsDir, baseName + ".xml");
         }
 
         public static void Save(PARAM param, string path)
