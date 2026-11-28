@@ -14,13 +14,21 @@ namespace NrCore
     {
         public static string FindRoot()
         {
+            var configured = Environment.GetEnvironmentVariable("NR_FRAMEWORK_ROOT");
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                var root = Path.GetFullPath(configured);
+                if (File.Exists(Path.Combine(root, "NrFramework.slnx"))) return root;
+                throw new DirectoryNotFoundException("not a Nightreign framework directory: " + root);
+            }
+
             foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
             {
                 var dir = new DirectoryInfo(start);
                 for (int i = 0; i < 10 && dir != null; i++, dir = dir.Parent)
                 {
                     if (Directory.Exists(Path.Combine(dir.FullName, "src")) &&
-                        File.Exists(Path.Combine(dir.FullName, "agent.md")))
+                        File.Exists(Path.Combine(dir.FullName, "NrFramework.slnx")))
                         return dir.FullName;
                 }
             }
