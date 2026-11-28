@@ -59,8 +59,8 @@ NightreignCharacterMod — подключение DLL и добавление п
 
    Нужны .NET 10 SDK, Smithbox и файлы игры указанной версии. Для меню
    и иллюстраций понадобятся Java, FFDec, WitchyBND и Python с Pillow.
-   Как раскладывать зависимости, описано в framework/vendor/README.md
-   и docs/RELEASING.md в репозитории.
+   Разложите зависимости по инструкции framework/vendor/README.md в репозитории.
+   Проверьте, что python --version запускается и Python видит Pillow.
 
    Создайте папку с исходниками пака. Для первого героя с ванильными
    моделью и оружием выполните из корня репозитория в PowerShell:
