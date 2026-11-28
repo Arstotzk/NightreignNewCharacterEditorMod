@@ -11,16 +11,33 @@ param(
   [switch]$StrictStats,
   [switch]$NoUi,
   [switch]$NoHks,
+  [string]$HksAddons = "",
   [switch]$RequireUi,
   [switch]$NoBuild,
   # Mod whose player behavior/animations/HKS carry the ER DLC weapon categories
   # (Cuervo's Smithscript Cirque needs them). Empty = vanilla files.
-  [string]$WeaponBase = "other_mods\MoreWeapons"
+  [string]$WeaponBase = "",
+  [switch]$WithMoreWeapons
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
+  if ($WithMoreWeapons) {
+    if (-not $WeaponBase) { throw "-WithMoreWeapons requires -WeaponBase" }
+    $WeaponBase = (Resolve-Path -LiteralPath $WeaponBase).Path.TrimEnd('\', '/')
+    $outPath = [IO.Path]::GetFullPath($Out).TrimEnd('\', '/')
+    foreach ($file in 'regulation.bin', 'dll\custom_drop_fxrs.dll', 'dll\custom_drop_fxrs.yaml') {
+      if (-not (Test-Path -LiteralPath (Join-Path $WeaponBase $file) -PathType Leaf)) {
+        throw "Missing MoreWeapons file: $file"
+      }
+    }
+    if ($outPath -eq $WeaponBase -or
+        $outPath.StartsWith($WeaponBase + '\', [StringComparison]::OrdinalIgnoreCase) -or
+        $WeaponBase.StartsWith($outPath + '\', [StringComparison]::OrdinalIgnoreCase)) {
+      throw "The output and MoreWeapons source must be separate directories."
+    }
+  }
   if (-not $NoBuild) {
     dotnet build src\NrHeroBuilder\NrHeroBuilder.csproj -c Release --nologo | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "builder build failed with exit code $LASTEXITCODE" }
@@ -42,6 +59,7 @@ try {
   if ($NoStats) { $builderArgs += '--no-stats' }
   if ($StrictStats) { $builderArgs += '--strict-stats' }
   if ($WeaponBase) { $builderArgs += @('--anim-base', $WeaponBase) }
+  if ($WithMoreWeapons) { $builderArgs += @('--mod-base', $WeaponBase) }
 
   & $exe @builderArgs
   if ($LASTEXITCODE -ne 0) { throw "dist build failed with exit code $LASTEXITCODE" }
@@ -91,10 +109,28 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "hero select and weapon Codex art failed with exit code $LASTEXITCODE" }
   }
 
-  if (-not $NoHks) {
-    $hksArgs = @{ Out = $Out; Base = $(if ($WeaponBase) { Join-Path $WeaponBase 'action\script' } else { '' }) }
+  if (-not $NoHks -and $HksAddons) {
+    $hksArgs = @{ Out = $Out; Addons = $HksAddons; Base = $(if ($WeaponBase) { Join-Path $WeaponBase 'action\script' } else { '' }) }
     if (![string]::IsNullOrWhiteSpace($Game)) { $hksArgs.Game = $Game }
     & (Join-Path $PSScriptRoot 'build-hks.ps1') @hksArgs
+  }
+
+  if ($WithMoreWeapons) {
+    # Generated files already include the shared edits. Fill in the remaining
+    # MoreWeapons models, sounds, icons, and native drop effects.
+    foreach ($file in Get-ChildItem -LiteralPath $WeaponBase -Recurse -File) {
+      $relative = $file.FullName.Substring($WeaponBase.Length + 1)
+      $destination = Join-Path $Out $relative
+      if (-not (Test-Path -LiteralPath $destination)) {
+        New-Item -ItemType Directory -Force (Split-Path -Parent $destination) | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $destination
+      }
+    }
+    Add-Content -LiteralPath (Join-Path $Out 'profile.me3') -Value @'
+
+[[natives]]
+path = "dll/custom_drop_fxrs.dll"
+'@
   }
 
   Write-Host "Dist: $Out"

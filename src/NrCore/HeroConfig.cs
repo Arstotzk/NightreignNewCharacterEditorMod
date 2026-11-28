@@ -391,6 +391,7 @@ namespace NrCore
         public int From { get; set; }
         /// <summary>For duplicate-ID tables, match the target row by ID and this field instead of ID alone.</summary>
         public string MatchBy { get; set; }
+        public bool NewOnly { get; set; }
         /// <summary>Field -> value (JSON number/string/bool), converted to the field's type.</summary>
         public Dictionary<string, System.Text.Json.JsonElement> Set { get; set; } = new();
     }
@@ -441,6 +442,24 @@ namespace NrCore
         public int? CodexIconId { get; set; }
         public int LeftHand { get; set; } = -1;
         public int Art { get; set; }
+        public HeroWeaponVariant Variant { get; set; }
+    }
+
+    public sealed class HeroWeaponVariant
+    {
+        public int From { get; set; }
+        public int BehaviorVariation { get; set; }
+        public int SwordArtsTable { get; set; }
+        public int AttackIdOffset { get; set; }
+        public int BulletIdOffset { get; set; }
+        public int AbsorptionId { get; set; }
+        public HeroWeaponMotion CombinedMotion { get; set; }
+    }
+
+    public sealed class HeroWeaponMotion
+    {
+        public int From { get; set; }
+        public int Id { get; set; }
     }
 
     public sealed class HeroAssets

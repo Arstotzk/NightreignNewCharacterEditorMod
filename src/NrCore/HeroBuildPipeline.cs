@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -27,6 +27,8 @@ namespace NrCore
         public string DictionaryPath { get; set; }
         /// <summary>Mod folder whose chr/c0000.anibnd.dcx replaces the game one as the base (MoreWeapons).</summary>
         public string AnimBase { get; set; }
+        /// <summary>Mod files used as the base for regulation, message and material edits.</summary>
+        public string ModBase { get; set; }
 
         /// <summary>Legacy single-pack override. When set, registry is bypassed.</summary>
         public int? Slot { get; set; }
@@ -196,6 +198,17 @@ namespace NrCore
                 if (!string.IsNullOrWhiteSpace(version.Warning)) report.Warnings.Add(version.Warning);
             }
             CheckVanillaRegulation(vanilla, versions, report);
+            var regulationBase = options.ModBase == null ? vanilla : Path.Combine(options.ModBase, "regulation.bin");
+            if (options.ModBase != null)
+            {
+                var original = Regulation.Decrypt(vanilla);
+                var mod = Regulation.Decrypt(regulationBase);
+                if (original.Version != mod.Version || original.Format != mod.Format ||
+                    original.Extended != mod.Extended ||
+                    !original.Files.Select(f => (f.ID, f.Name)).OrderBy(f => f.ID)
+                        .SequenceEqual(mod.Files.Select(f => (f.ID, f.Name)).OrderBy(f => f.ID)))
+                    throw new HeroBuildException($"Mod regulation layout does not match vanilla: {regulationBase}");
+            }
 
             var defsDir = RepoLayout.FindParamdefs(options.ParamdefsDir);
             var languages = ResolveLanguages(options, report);
@@ -206,7 +219,7 @@ namespace NrCore
             try
             {
                 var paramsDir = Path.Combine(tempRoot, "params");
-                Regulation.Extract(vanilla, paramsDir);
+                Regulation.Extract(regulationBase, paramsDir);
 
                 CheckParamIdConflicts(paramsDir, defsDir, packs, report);
                 if (options.ApplyStats)
@@ -245,6 +258,7 @@ namespace NrCore
                         ApplyTextIds(paramsDir, defsDir, pack.Ids);
 
                     ApplyParamOverlays(paramsDir, defsDir, pack);
+                    ApplyWeaponVariant(paramsDir, defsDir, pack, options.ModBase != null);
                     ApplyParamRows(paramsDir, defsDir, pack);
                     ApplyLoadout(paramsDir, defsDir, pack);
                     ApplyArmorModels(paramsDir, defsDir, pack);
@@ -258,14 +272,18 @@ namespace NrCore
                     ApplyRelicRolls(paramsDir, defsDir, pack);
 
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
-                AddMaterials(packs, gameDir, options.DictionaryPath, options.OutDir);
+                AddMaterials(packs, options.ModBase, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
-                ImportTaeAnimations(packs, options.AnimBase, gameDir, options.DictionaryPath, options.OutDir);
+                var animBase = options.AnimBase ?? options.ModBase;
+                if (options.ModBase != null)
+                    foreach (var motion in packs.Select(p => p.Config.Weapon?.Variant?.CombinedMotion).OfType<HeroWeaponMotion>())
+                        WeaponMotion.Clone(motion, animBase, options.OutDir, tempRoot);
+                ImportTaeAnimations(packs, animBase, gameDir, options.DictionaryPath, options.OutDir, options.ModBase != null);
 
                 WriteRelicAliases(packs, options.OutDir);
 
                 var regulationOut = Path.Combine(options.OutDir, "regulation.bin");
-                Regulation.Apply(vanilla, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
+                Regulation.Apply(regulationBase, paramsDir, regulationOut, DCX.Type.DCX_ZSTD);
                 report.Regulation = regulationOut;
 
                 if (options.IncludeMessages)
@@ -526,12 +544,6 @@ namespace NrCore
                 if (HasPassive(pack))
                 {
                     CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveSpEffect + 49, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 1, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 2, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectParam", pack.Ids.PassiveDodgeSpEffect + 3, pack, errors);
-                    CheckFree(paramsDir, defsDir, "SpEffectVfxParam", pack.Ids.PassiveDodgeSpEffect, pack, errors);
                     CheckFree(paramsDir, defsDir, "EquipParamProtector", pack.Ids.PassiveHelm, pack, errors);
                 }
             }
@@ -732,7 +744,7 @@ namespace NrCore
         /// lacks, e.g. ER DLC armor) to NR's allmaterial_dlc01 binder in the package.
         /// Without them the part loads but is not drawn.
         /// </summary>
-        static void AddMaterials(List<Pack> packs, string gameDir, string dictionaryPath, string outDir)
+        static void AddMaterials(List<Pack> packs, string modBase, string gameDir, string dictionaryPath, string outDir)
         {
             var files = packs
                 .Select(p => Path.Combine(Path.GetDirectoryName(p.Path), "assets", "material"))
@@ -740,11 +752,10 @@ namespace NrCore
                 .SelectMany(d => Directory.GetFiles(d, "*.matbin"))
                 .ToList();
             if (files.Count == 0) return;
-            if (gameDir == null) throw new HeroBuildException("assets/material needs the game folder (--game)");
-
-            var bytes = Archive.ExtractFile(
-                Path.Combine(gameDir, "data0.bhd"), Path.Combine(gameDir, "data0.bdt"),
-                RepoLayout.FindDictionary(dictionaryPath), "/" + MaterialBinder);
+            var basePath = modBase == null ? null : Path.Combine(modBase, MaterialBinder);
+            var bytes = File.Exists(basePath) ? File.ReadAllBytes(basePath) : ExtractGameFile(
+                gameDir ?? throw new HeroBuildException("assets/material needs --game or a material binder in --mod-base"),
+                dictionaryPath, MaterialBinder);
             var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
             var byName = bnd.Files.ToDictionary(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
             int nextId = bnd.Files.Max(f => f.ID) + 1;
@@ -764,6 +775,12 @@ namespace NrCore
         /// e.g. an ER weapon imported via `NrParamTool keep-rows`) to the regulation.
         /// Only new IDs: a vanilla row is never overwritten.
         /// </summary>
+        static readonly HashSet<string> WeaponTemplateParams = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "EquipParamWeapon", "BehaviorParam_PC", "AtkParam_Pc", "Bullet",
+            "SwordArtsParam", "SwordArtsTableParam", "WepAbsorpPosParam",
+        };
+
         static void ApplyParamOverlays(string paramsDir, string defsDir, Pack pack)
         {
             var dir = Path.Combine(Path.GetDirectoryName(pack.Path), "assets", "params");
@@ -771,6 +788,7 @@ namespace NrCore
             foreach (var file in Directory.GetFiles(dir, "*.param"))
             {
                 var name = Path.GetFileNameWithoutExtension(file);
+                if (pack.Config.Weapon?.Variant != null && WeaponTemplateParams.Contains(name)) continue;
                 var overlay = ParamSet.Load(Path.GetDirectoryName(file), defsDir, name);
                 ParamSet.Edit(paramsDir, defsDir, name, param =>
                 {
@@ -780,6 +798,109 @@ namespace NrCore
                     foreach (var row in overlay.Rows) param.Rows.Add(new PARAM.Row(row));
                 });
             }
+        }
+
+        static void ApplyWeaponVariant(string paramsDir, string defsDir, Pack pack, bool hasModBase)
+        {
+            var weapon = pack.Config.Weapon;
+            if (weapon?.Variant is not { } variant) return;
+
+            var templateDir = Path.Combine(Path.GetDirectoryName(pack.Path), "assets", "params");
+            PARAM Template(string name) => ParamSet.Load(templateDir, defsDir, name);
+            void Add(string table, params PARAM.Row[] rows) =>
+                ParamSet.Edit(paramsDir, defsDir, table, param => AddNewWeaponRows(param, rows, pack));
+            int Value(PARAM.Row row, string field) => Convert.ToInt32(ParamSet.Get(row, field));
+            void SetId(PARAM.Row row, string field, int id) =>
+                ParamSet.Set(row, field, ParamSet.ConvertValue(ParamSet.Get(row, field), id.ToString()));
+
+            var sourceWeapon = ParamSet.FindRow(Template("EquipParamWeapon"), variant.From);
+            int sourceVariation = Value(sourceWeapon, "behaviorVariationId");
+            int sourceFamily = sourceVariation / 10 * 10;
+            int variationOffset = variant.BehaviorVariation - sourceVariation;
+            if (variationOffset == 0 || variationOffset % 10 != 0 || weapon.RightHand % 1000000 != 750000)
+                throw new HeroBuildException($"{pack.Name}: use a separate behavior family and a starting weapon ID ending in 750000");
+
+            var row = new PARAM.Row(sourceWeapon) { ID = weapon.RightHand, Name = pack.Name + " starting weapon" };
+            SetId(row, "behaviorVariationId", variant.BehaviorVariation);
+            SetId(row, "swordArtsTableId", variant.SwordArtsTable);
+            SetId(row, "swordArtsParamId", weapon.Art);
+            SetId(row, "absorpParamId", variant.AbsorptionId);
+            if (hasModBase && variant.CombinedMotion is { } motion)
+            {
+                if (motion.From != Value(sourceWeapon, "spAtkcategory"))
+                    throw new HeroBuildException($"{pack.Name}: combined motion must clone the source weapon's special category");
+                SetId(row, "spAtkcategory", motion.Id);
+            }
+            foreach (var cell in row.Cells.Where(c => c.Def.InternalName.StartsWith("originEquipWep", StringComparison.Ordinal)))
+                cell.Value = weapon.RightHand;
+            Add("EquipParamWeapon", row);
+
+            int sourceArt = Value(sourceWeapon, "swordArtsParamId");
+            Add("SwordArtsParam", new PARAM.Row(ParamSet.FindRow(Template("SwordArtsParam"), sourceArt)) { ID = weapon.Art });
+            Add("WepAbsorpPosParam", new PARAM.Row(ParamSet.FindRow(Template("WepAbsorpPosParam"),
+                Value(sourceWeapon, "absorpParamId"))) { ID = variant.AbsorptionId });
+            var artsTable = Template("SwordArtsTableParam").Rows
+                .Where(r => r.ID == Value(sourceWeapon, "swordArtsTableId"))
+                .Select(source =>
+                {
+                    var entry = new PARAM.Row(source) { ID = variant.SwordArtsTable };
+                    if (Value(entry, "swordArtsId") == sourceArt) SetId(entry, "swordArtsId", weapon.Art);
+                    return entry;
+                }).ToArray();
+            if (!artsTable.Any(entry => Value(entry, "swordArtsId") == weapon.Art))
+                throw new HeroBuildException($"{pack.Name}: source weapon art is missing from its compatibility table");
+            Add("SwordArtsTableParam", artsTable);
+
+            var attacks = Template("AtkParam_Pc").Rows;
+            var bullets = Template("Bullet").Rows;
+            var attackIds = attacks.Select(r => r.ID).ToHashSet();
+            var bulletIds = bullets.Select(r => r.ID).ToHashSet();
+            Add("AtkParam_Pc", attacks.Select(a => new PARAM.Row(a) { ID = checked(a.ID + variant.AttackIdOffset) }).ToArray());
+            Add("Bullet", bullets.Select(source =>
+            {
+                var bullet = new PARAM.Row(source) { ID = checked(source.ID + variant.BulletIdOffset) };
+                if (attackIds.Contains(Value(bullet, "atkId_Bullet")))
+                    SetId(bullet, "atkId_Bullet", checked(Value(bullet, "atkId_Bullet") + variant.AttackIdOffset));
+                foreach (string field in new[] { "HitBulletID", "intervalCreateBulletId" })
+                    if (bulletIds.Contains(Value(bullet, field)))
+                        SetId(bullet, field, checked(Value(bullet, field) + variant.BulletIdOffset));
+                return bullet;
+            }).ToArray());
+            var sourceBehaviors = Template("BehaviorParam_PC").Rows
+                .Where(r => Value(r, "variationId") == sourceFamily || Value(r, "variationId") == sourceVariation)
+                .ToArray();
+            var sourceBehaviorIds = sourceBehaviors.Select(r => r.ID).ToHashSet();
+            int overrideOffset = sourceVariation - sourceFamily;
+            // The donor resolves missing judges through its original base family.
+            // Give the relocated weapon an exact row for inherited hits too.
+            var inherited = sourceBehaviors.Where(r => Value(r, "variationId") == sourceFamily &&
+                !sourceBehaviorIds.Contains(checked(r.ID + overrideOffset * 1000)));
+            var behaviorCopies = sourceBehaviors.Select(r => (Row: r, Offset: variationOffset))
+                .Concat(inherited.Select(r => (Row: r, Offset: variationOffset + overrideOffset)));
+            Add("BehaviorParam_PC", behaviorCopies.Select(copy =>
+                {
+                    var behavior = new PARAM.Row(copy.Row) { ID = checked(copy.Row.ID + copy.Offset * 1000) };
+                    SetId(behavior, "variationId", Value(behavior, "variationId") + copy.Offset);
+                    int id = Value(behavior, "refId");
+                    int type = Value(behavior, "refType");
+                    if (type == 0 && attackIds.Contains(id))
+                        SetId(behavior, "refId", checked(id + variant.AttackIdOffset));
+                    else if (type == 1 && bulletIds.Contains(id))
+                        SetId(behavior, "refId", checked(id + variant.BulletIdOffset));
+                    return behavior;
+                }).ToArray());
+        }
+
+        static void AddNewWeaponRows(PARAM param, PARAM.Row[] rows, Pack pack)
+        {
+            if (rows.Length == 0)
+                throw new HeroBuildException($"{pack.Name}: no weapon template rows in {param.ParamType}");
+            var occupied = param.Rows.Select(r => r.ID).ToHashSet();
+            var collisions = rows.Select(r => r.ID).Distinct().Where(occupied.Contains).ToArray();
+            if (collisions.Length > 0)
+                throw new HeroBuildException($"{pack.Name}: weapon variant IDs in {param.ParamType} are occupied",
+                    collisions.Select(id => id.ToString()).ToArray());
+            param.Rows.AddRange(rows);
         }
 
         static void ApplyParamRows(string paramsDir, string defsDir, Pack pack)
@@ -797,6 +918,8 @@ namespace NrCore
                     }
                     if (entry.MatchBy == null)
                     {
+                        if (entry.NewOnly && ParamSet.TryFindRow(param, row.ID, out _))
+                            throw new HeroBuildException($"{pack.Name}: {entry.Param} row {row.ID} is already occupied");
                         ParamSet.AddOrReplace(param, row);
                     }
                     else
@@ -949,9 +1072,10 @@ namespace NrCore
         /// target weapon's own BehaviorParam_PC rows. A key may carry a "#name" suffix
         /// ("a876.tae#raptor") to import into one TAE from several sources.
         /// </summary>
-        static void ImportTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir)
+        static void ImportTaeAnimations(List<Pack> packs, string animBase, string gameDir, string dictionaryPath, string outDir, bool hasModBase)
         {
-            var edits = packs.SelectMany(p => p.Config.AnimImport ?? new Dictionary<string, HeroAnimImport>()).ToList();
+            var edits = packs.SelectMany(pack => (pack.Config.AnimImport ?? new())
+                .Select(entry => (entry.Key, entry.Value, Motion: hasModBase ? pack.Config.Weapon?.Variant?.CombinedMotion : null))).ToList();
             if (edits.Count == 0) return;
             const string binder = "chr/c0000.anibnd.dcx";
             var outPath = Path.Combine(outDir, binder);
@@ -962,9 +1086,12 @@ namespace NrCore
             var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
             BinderFile Find(string name) => bnd.Files.FirstOrDefault(f => Path.GetFileName(f.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new HeroBuildException($"animImport: {name} not in {binder}");
-            foreach (var (taeName, import) in edits)
+            foreach (var (taeName, import, motion) in edits)
             {
-                var file = Find(taeName.Split('#')[0]);
+                var targetName = taeName.Split('#')[0];
+                if (motion != null && targetName == $"a{motion.From}.tae")
+                    targetName = $"a{motion.Id}.tae";
+                var file = Find(targetName);
                 var tae = TAE.Read(file.Bytes);
                 var source = TAE.Read(Find(import.From).Bytes);
                 int category = int.Parse(Path.GetFileNameWithoutExtension(import.From).Substring(1));
@@ -1039,80 +1166,6 @@ namespace NrCore
                 ParamSet.Set(row, "itemDropRate", 0f);
                 ParamSet.Set(row, "spEffectTextId_1", ids.TextBase + PassiveTextOffset);
                 ParamSet.AddOrReplace(param, row);
-
-                // Timed dodge for the Mist Raven crouch.
-                // 1570 = Raptor of the Mists protection (all damage cut to 0), set by
-                // its TAE (a757_040000) for 0..0.667 s; here it needs its own duration.
-                var dodge = new PARAM.Row(ParamSet.FindRow(param, 1570)) { ID = ids.PassiveDodgeSpEffect };
-                ParamSet.Set(dodge, "effectEndurance", PassiveDodgeSeconds);
-                ParamSet.Set(dodge, "vfxId", ids.PassiveDodgeSpEffect);
-                ParamSet.AddOrReplace(param, dodge);
-
-                // Second takeoff has its own timer, but uses the same feather burst.
-                var jumpDodge = new PARAM.Row(dodge) { ID = ids.PassiveSpEffect + 49 };
-                ParamSet.Set(jumpDodge, "effectEndurance", 1f);
-                ParamSet.AddOrReplace(param, jumpDodge);
-
-                // Same dodge under the next ID (Cuervo 710002): the character-skill
-                // teleport marker. hero_select.dll watches the player's SpEffect list
-                // for it and warps the player behind the locked-on target.
-                var warp = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 1 };
-                // The marker precedes the native position change. Arrival has its
-                // own one-shot VFX so it plays at the destination.
-                ParamSet.Set(warp, "vfxId", -1);
-                ParamSet.AddOrReplace(param, warp);
-
-                // Marker + 3 (Cuervo 710003): x1.6 attack power for the skill's strike.
-                var buff = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 2 };
-                foreach (var f in new[] { "slash", "blow", "thrust", "neutral", "magic", "fire", "thunder", "dark" })
-                    ParamSet.Set(buff, f + "DamageCutRate", 1f);
-                foreach (var f in new[] { "physics", "magic", "fire", "thunder", "dark" })
-                    ParamSet.Set(buff, f + "AttackPowerRate", SkillStrikeDamageRate);
-                ParamSet.Set(buff, "effectEndurance", SkillStrikeSeconds);
-                ParamSet.Set(buff, "spCategory", Convert.ChangeType(0, ParamSet.Get(buff, "spCategory").GetType()));
-                ParamSet.Set(buff, "vfxId", -1);
-                ParamSet.AddOrReplace(param, buff);
-
-                // Marker + 4 (Cuervo 710004): character skill in progress. hero_select.dll
-                // spends the skill charge when it appears and keeps the player
-                // invincible (no damage, no stagger) while it lasts.
-                var active = new PARAM.Row(dodge) { ID = ids.PassiveDodgeSpEffect + 3 };
-                ParamSet.Set(active, "effectEndurance", SkillActiveSeconds);
-                ParamSet.Set(active, "spCategory", Convert.ChangeType(0, ParamSet.Get(active, "spCategory").GetType()));
-                ParamSet.Set(active, "vfxId", -1);
-                ParamSet.AddOrReplace(param, active);
-
-                // Marker + 5 (Cuervo 710005): ultimate in progress. hero_select.dll keeps
-                // the player invincible while it lasts (no charge spending: the ultimate's
-                // TAE spends the gauge itself).
-                var ult = new PARAM.Row(active) { ID = ids.PassiveDodgeSpEffect + 4 };
-                ParamSet.Set(ult, "effectEndurance", UltActiveSeconds);
-                ParamSet.AddOrReplace(param, ult);
-
-                // Marker + 6 (Cuervo 710006): passive jump attack bonus. HKS adds it when a
-                // jump attack starts and clears it after landing; the endurance is a fallback.
-                var jump = new PARAM.Row(buff) { ID = ids.PassiveDodgeSpEffect + 5 };
-                foreach (var f in new[] { "physics", "magic", "fire", "thunder", "dark" })
-                    ParamSet.Set(jump, f + "AttackPowerRate", JumpAttackDamageRate);
-                ParamSet.Set(jump, "effectEndurance", JumpAttackSeconds);
-                ParamSet.AddOrReplace(param, jump);
-            });
-
-            ParamSet.Edit(paramsDir, defsDir, "SpEffectVfxParam", param =>
-            {
-                // Feather burst of Raptor of the Mists: its TAE spawns FFX 440705 at
-                // dummy poly 220 (event 96). Played once when the dodge starts.
-                // Row 50 (a plain init+midst SFX at dummy poly 220) as the template.
-                var vfx = new PARAM.Row(ParamSet.FindRow(param, 50)) { ID = ids.PassiveDodgeSpEffect };
-                ParamSet.Set(vfx, "midstSfxId", -1);
-                ParamSet.Set(vfx, "midstDmyId", (short)-1);
-                ParamSet.Set(vfx, "initSfxId", 440705);
-                ParamSet.Set(vfx, "initDmyId", (short)220);
-                // Row 50's category 3 / priority 90 loses to stamina regen
-                // (5352: category 3 / priority 80; lower wins).
-                ParamSet.Set(vfx, "playCategory", (byte)6);
-                ParamSet.Set(vfx, "playPriority", (byte)0);
-                ParamSet.AddOrReplace(param, vfx);
             });
 
             int helm = 0;
@@ -1135,18 +1188,6 @@ namespace NrCore
         }
 
         const int PassiveTextOffset = 5; // TextFields: passiveTitle
-        // Calibration knob: dodge window of the passive (Raptor of the Mists: 0.667 s).
-        const float PassiveDodgeSeconds = 0.6f;
-        // Calibration knobs: character-skill strike (Cuervo Mist Raven) attack power x1.6 for this long.
-        const float SkillStrikeDamageRate = 1.6f;
-        const float SkillStrikeSeconds = 1.5f;
-        // Calibration knobs: passive bonus for every jump attack (HKS clears it after landing).
-        const float JumpAttackDamageRate = 1.2f;
-        const float JumpAttackSeconds = 10f;
-        // Calibration knob: invincibility of the whole character skill (crouch + warp + strike).
-        const float SkillActiveSeconds = 1.6f;
-        // Calibration knob: invincibility of the ultimate (Cuervo Dryleaf Whirlwind, a858_040000 is 3.5 s).
-        const float UltActiveSeconds = 3.5f;
 
         /// <summary>HeroParam icon fields -> MENU_MenuIcon id, for assets present in a custom pack.</summary>
         static List<(string Field, int Id)> CustomIconFields(Pack pack)
@@ -1179,7 +1220,8 @@ namespace NrCore
                 string source;
                 try
                 {
-                    source = ExtractMenuBinder(language, options.DictionaryPath, gameDir, tempRoot);
+                    source = FindBaseMsg(options.ModBase, language, "menu_dlc01")
+                        ?? ExtractMenuBinder(language, options.DictionaryPath, gameDir, tempRoot);
                 }
                 catch (Exception ex)
                 {
@@ -1209,7 +1251,8 @@ namespace NrCore
                     .Select(t => t.Binder).Where(b => b != "menu_dlc01").Distinct();
                 foreach (var binder in binders)
                 {
-                    var src = ExtractMsgBinder($"msg/{language}/{binder}.msgbnd.dcx", options.DictionaryPath, gameDir, tempRoot);
+                    var src = FindBaseMsg(options.ModBase, language, binder)
+                        ?? ExtractMsgBinder($"msg/{language}/{binder}.msgbnd.dcx", options.DictionaryPath, gameDir, tempRoot);
                     if (src == null) { report.Warnings.Add($"msg/{language}/{binder}.msgbnd.dcx not found; skipped."); continue; }
                     var other = MsgBinder.Read(src);
                     ApplyTexts(other, binder, packs, language);
@@ -1218,6 +1261,13 @@ namespace NrCore
                     report.MessageBinders.Add(path);
                 }
             }
+        }
+
+        static string FindBaseMsg(string modBase, string language, string binder)
+        {
+            if (modBase == null) return null;
+            var path = Path.Combine(modBase, "msg", language, binder + ".msgbnd.dcx");
+            return File.Exists(path) ? path : null;
         }
 
         static void ApplyTexts(BND4 bnd, string binder, List<Pack> packs, string language)

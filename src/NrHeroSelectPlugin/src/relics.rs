@@ -17,7 +17,8 @@
 //! Relics live per chalice, so own chalices mean own relics. Universal
 //! chalices' relics stay in the donor record (shared).
 //!
-//! The builder writes `hero_relics.txt` next to `natives/`.
+//! A split installation gets `hero_relics.txt` from the active ME3 package.
+//! Legacy packages keep it next to `natives/`.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -348,7 +349,15 @@ fn package_dir() -> Option<PathBuf> {
 /// Install the relic hooks. Called from `install()` (not from a hook).
 pub unsafe fn install(base: usize) {
     let Some(dir) = package_dir() else { return log("relics: plugin path unknown") };
-    let path = dir.join("hero_relics.txt");
+    let path = if dir.join("characters").is_dir() {
+        // ME3 maps reads under the game directory to the active resource package.
+        let Ok(game_exe) = std::env::current_exe() else {
+            return log("relics: game path unknown");
+        };
+        game_exe.with_file_name("hero_relics.txt")
+    } else {
+        dir.join("hero_relics.txt")
+    };
     let Ok(text) = std::fs::read_to_string(&path) else {
         return log(&format!("relics: no {} (no relic hooks)", path.display()));
     };

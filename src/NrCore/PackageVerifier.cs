@@ -84,6 +84,40 @@ namespace NrCore
                             ParamSet.TryFindRow(weapons, pack.Config.Weapon.RightHand, out var weapon)
                             && Convert.ToInt32(ParamSet.Get(weapon, "iconId")) == iconId);
                     }
+                    if (pack.Config.Weapon?.Variant is { } variant)
+                    {
+                        var loadout = pack.Config.Weapon;
+                        var weapons = ParamSet.Load(paramsDir, defsDir, "EquipParamWeapon");
+                        var arts = ParamSet.Load(paramsDir, defsDir, "SwordArtsParam");
+                        var tables = ParamSet.Load(paramsDir, defsDir, "SwordArtsTableParam");
+                        var attacks = ParamSet.Load(paramsDir, defsDir, "AtkParam_Pc");
+                        var behaviors = ParamSet.Load(paramsDir, defsDir, "BehaviorParam_PC");
+                        var characters = ParamSet.Load(paramsDir, defsDir, "CharaInitParam");
+                        report.Check($"{pack.Name}: weapon variant {loadout.RightHand} is equipped in both loadouts",
+                            new[] { ids.CharaInitPlayer, ids.CharaInitMenu }.All(id =>
+                                ParamSet.TryFindRow(characters, id, out var character) &&
+                                (int)ParamSet.Get(character, "equip_Wep_Right_1") == loadout.RightHand));
+                        report.Check($"{pack.Name}: weapon variant links to art {loadout.Art} and table {variant.SwordArtsTable}",
+                            ParamSet.TryFindRow(weapons, loadout.RightHand, out var row) &&
+                            (int)ParamSet.Get(row, "behaviorVariationId") == variant.BehaviorVariation &&
+                            (int)ParamSet.Get(row, "swordArtsParamId") == loadout.Art &&
+                            (int)ParamSet.Get(row, "swordArtsTableId") == variant.SwordArtsTable &&
+                            ParamSet.TryFindRow(arts, loadout.Art, out _) &&
+                            tables.Rows.Any(r => r.ID == variant.SwordArtsTable &&
+                                (int)ParamSet.Get(r, "swordArtsId") == loadout.Art));
+                        report.Check($"{pack.Name}: weapon variant uses a neutral starting item ID and links to its own attack",
+                            loadout.RightHand % 1000000 == 750000 &&
+                            ParamSet.TryFindRow(arts, loadout.Art, out var art) &&
+                            (int)ParamSet.Get(art, "textId") == loadout.Art &&
+                            ParamSet.TryFindRow(attacks, (int)ParamSet.Get(art, "atkParamId"), out _));
+                        int family = variant.BehaviorVariation / 10 * 10;
+                        int offset = (variant.BehaviorVariation - family) * 1000;
+                        var active = behaviors.Rows.Where(r => (int)ParamSet.Get(r, "variationId") == variant.BehaviorVariation)
+                            .Select(r => r.ID).ToHashSet();
+                        report.Check($"{pack.Name}: active weapon variation contains inherited attack judges",
+                            active.Count > 0 && behaviors.Rows.Where(r => (int)ParamSet.Get(r, "variationId") == family)
+                                .All(r => active.Contains(r.ID + offset)));
+                    }
                     CheckMessages(packageDir, pack, ids, nameId, useTextBase, options, report);
                 }
             }

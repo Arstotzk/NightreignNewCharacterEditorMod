@@ -3,12 +3,12 @@ param(
   [string]$Game = "C:\Program Files (x86)\Steam\steamapps\common\ELDEN RING NIGHTREIGN\Game",
   # Lua files appended (in name order) after the vanilla decompiled script.
   # Later global function definitions override the vanilla ones.
-  [string]$Addons = "framework\hks",
+  [string]$Addons = "",
   # Text c0000.hks + common_define.hks used instead of the decompiled vanilla one
   # (MoreWeapons: adds the ER DLC weapon categories, e.g. backhand blade 58).
-  [string]$Base = "other_mods\MoreWeapons\action\script",
+  [string]$Base = "",
   [switch]$Vanilla,
-  [switch]$CuervoDuskbloodsAirJump
+  [string]$AppendScript = ""
 )
 # Builds <Out>/action/script/c0000.hks as Lua source:
 # vanilla c0000.hks (NR data0) -> DSLuaDecompiler -> + addons -> hks_fix.py
@@ -42,15 +42,14 @@ try {
   }
 
   $text = [IO.File]::ReadAllText($lua)   # strips the BOM
-  if (-not $Vanilla -and (Test-Path $Addons)) {
+  if (-not $Vanilla -and $Addons -and (Test-Path $Addons)) {
     foreach ($a in Get-ChildItem $Addons -Filter *.lua | Sort-Object Name) {
       $text += "`n-- ==== addon: $($a.Name) ====`n" + [IO.File]::ReadAllText($a.FullName)
       Write-Host "HKS addon: $($a.Name)"
     }
   }
-  if ($CuervoDuskbloodsAirJump) {
-    if ($Vanilla) { throw 'Air Jump test requires the Cuervo HKS addon' }
-    $text += "`nCUERVO_DUSKBLOODS_AIRJUMP = true`n"
+  if ($AppendScript -and -not $Vanilla) {
+    $text += [Environment]::NewLine + [IO.File]::ReadAllText((Resolve-Path -LiteralPath $AppendScript).Path)
   }
   $joined = Join-Path $work 'c0000.joined.lua'
   [IO.File]::WriteAllText($joined, $text, (New-Object Text.UTF8Encoding $false))

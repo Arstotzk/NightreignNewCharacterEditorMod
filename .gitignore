@@ -52,3 +52,26 @@ desktop.ini
 /heroes/*/assets/params/
 
 other_mods/
+
+# Local playtesting and extracted runtime files
+/local-tests/
+/scripts/refs/
+/scripts/arena-test.ps1
+/scripts/burst.py
+/scripts/check-saves.ps1
+/scripts/fast-test.ps1
+/scripts/game-input.ps1
+/scripts/game_state.py
+/scripts/make_game_refs.py
+/scripts/move-test.ps1
+/scripts/open-character-select.ps1
+/scripts/quit-game.ps1
+/scripts/run-mod.ps1
+/scripts/screenshot.ps1
+/scripts/select-hero.ps1
+/scripts/sl2_add_hero.py
+/scripts/sl2_decrypt.py
+*.sl2
+*.ncm
+*.co2
+**/target/

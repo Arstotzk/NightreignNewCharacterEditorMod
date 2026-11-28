@@ -1,4 +1,4 @@
-﻿//! Nightreign: make custom heroes (heroId >= 11) selectable in the hub.
+//! Nightreign: make custom heroes (heroId >= 11) selectable in the hub.
 //!
 //! Root cause (found 2026-11-11, see docs/PROJECT_ANALYSIS.md):
 //! the "change hero" task (0x7fb130) maps the selected heroId to a
@@ -18,10 +18,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
 mod garb;
-mod relic_skill;
 mod relics;
 mod shop_portrait;
-mod warp;
 
 use retour::GenericDetour;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
@@ -85,14 +83,13 @@ unsafe fn install() -> Result<(), String> {
     let _ = FIND_DETOUR.set(detour);
     garb::install(base);
     relics::install(base);
-    relic_skill::install(base);
     shop_portrait::install(base);
-    warp::spawn(base);
     Ok(())
 }
 
 #[no_mangle]
 pub extern "C" fn me3_init() -> bool {
+    log(concat!("hero-select ", env!("CARGO_PKG_VERSION"), ": initializing"));
     match unsafe { install() } {
         Ok(()) => {
             log("hero-select: hook installed");

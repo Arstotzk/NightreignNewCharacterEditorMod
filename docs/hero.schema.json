@@ -140,7 +140,27 @@
         "rightHand": { "type": "integer" },
         "codexIconId": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "leftHand": { "type": "integer" },
-        "art": { "type": "integer" }
+        "art": { "type": "integer" },
+        "variant": {
+          "type": "object",
+          "required": ["from", "behaviorVariation", "swordArtsTable", "attackIdOffset", "bulletIdOffset", "absorptionId"],
+          "properties": {
+            "from": { "type": "integer", "minimum": 0 },
+            "behaviorVariation": { "type": "integer", "minimum": 1 },
+            "swordArtsTable": { "type": "integer", "minimum": 1 },
+            "attackIdOffset": { "type": "integer", "minimum": 1 },
+            "bulletIdOffset": { "type": "integer", "minimum": 1 },
+            "absorptionId": { "type": "integer", "minimum": 1 },
+            "combinedMotion": {
+              "type": "object",
+              "required": ["from", "id"],
+              "properties": {
+                "from": { "type": "integer" },
+                "id": { "type": "integer", "minimum": 100, "maximum": 999 }
+              }
+            }
+          }
+        }
       }
     },
     "assets": {

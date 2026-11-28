@@ -1,7 +1,0 @@
-[[packages]]
-id = "cuervo-character"
-path = "nightreign-mods/NightreignCharacterMod/characters/CuervoCharacter"
-
-[[natives]]
-path = "nightreign-mods/NightreignCharacterMod/natives/hero_select.dll"
-initializer = { function = "me3_init" }
