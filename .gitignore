@@ -1,5 +1,8 @@
 # Third-party tools and binaries
 /tools/
+/framework/vendor/paramdefs/
+/framework/vendor/*-File-Dictionary.json
+/framework/vendor/*.dll
 
 # Extracted game data, dumps, screenshots, temp research
 /research/

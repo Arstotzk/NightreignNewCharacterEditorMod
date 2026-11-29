@@ -95,6 +95,9 @@ try {
   )
   if ($Report) {
     $files += @{ Name = '02_302_archive_hero.gfx'; Codex = $true }
+    if ((Get-Content -LiteralPath $Report -Raw | ConvertFrom-Json).BattleRecord) {
+      $files += @{ Name = '02_301_archive_top.gfx'; BattleRecord = $true }
+    }
   }
 
   $bhd = Join-Path $gameDir 'data0.bhd'
@@ -111,6 +114,8 @@ try {
 
     if ($file.Codex) {
       & $python (Join-Path $PSScriptRoot 'gfx_add_codex_heroes.py') $xml $xml3 --report $Report | Out-Host
+    } elseif ($file.BattleRecord) {
+      & $python (Join-Path $PSScriptRoot 'gfx_add_row.py') $xml $xml3 --battle-record | Out-Host
     } else {
       $rowArgs = @($xml, $xml3, '--sprites', $file.Sprites, '--from-row', '0', '--to-row', '2', '--y', '4160')
       if ($file.ReadyOffset) { $rowArgs += @('--ready-dy', $file.ReadyOffset) }
@@ -124,7 +129,9 @@ try {
 
     $bytes = [IO.File]::ReadAllBytes($destination)
     $ascii = [Text.Encoding]::ASCII.GetString($bytes)
-    if (-not $ascii.StartsWith('GFX+') -or (-not $file.Codex -and -not $ascii.Contains('Item_2_0'))) {
+    if (-not $ascii.StartsWith('GFX+') -or
+        ($file.BattleRecord -and -not $ascii.Contains("I10`0")) -or
+        (-not ($file.Codex -or $file.BattleRecord) -and -not $ascii.Contains('Item_2_0'))) {
       throw "UI override validation failed: $destination"
     }
     Write-Host "UI: $destination"

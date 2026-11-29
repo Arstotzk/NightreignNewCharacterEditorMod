@@ -21,6 +21,10 @@ try {
   $bytecode = Join-Path $work 'action\script\c0000.hks'
   if (-not (Test-Path $bytecode)) {
     $tool = Join-Path $root 'src\NrArchiveTool\bin\Release\net10.0\NrArchiveTool.exe'
+    if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
+      dotnet build src\NrArchiveTool\NrArchiveTool.csproj -c Release --nologo | Out-Host
+      if ($LASTEXITCODE -ne 0) { throw "NrArchiveTool build failed with exit code $LASTEXITCODE" }
+    }
     & $tool extract "$Game\data0.bhd" "$Game\data0.bdt" $work "/action/script/c0000.hks" | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bytecode)) { throw "c0000.hks extract failed" }
   }
@@ -31,7 +35,10 @@ try {
   New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
   if (-not $Vanilla -and $Base -and (Test-Path (Join-Path $Base 'c0000.hks'))) {
     $lua = Join-Path $Base 'c0000.hks'
-    Copy-Item (Join-Path $Base 'common_define.hks') (Split-Path $dest) -Force
+    $commonDefine = Join-Path $Base 'common_define.hks'
+    if (Test-Path -LiteralPath $commonDefine -PathType Leaf) {
+      Copy-Item -LiteralPath $commonDefine -Destination (Split-Path $dest) -Force
+    }
     Write-Host "HKS base: $Base"
   } elseif (-not (Test-Path $lua) -or (Get-Item $lua).LastWriteTime -lt (Get-Item $bytecode).LastWriteTime) {
     $dec = Join-Path $root 'tools\DSLuaDecompiler\DSLuaDecompiler.exe'

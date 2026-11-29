@@ -30,6 +30,21 @@
       "type": "string",
       "enum": ["wylder", "guardian", "ironeye", "duchess", "raider", "revenant", "recluse", "executor", "scholar", "undertaker"]
     },
+    "relicsFrom": {
+      "type": "string",
+      "description": "Optional vanilla hero (name or id 1..10) whose relic record and shared chalices this hero uses. Defaults to cloneFrom.",
+      "enum": ["wylder", "guardian", "ironeye", "duchess", "raider", "revenant", "recluse", "executor", "scholar", "undertaker",
+               "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+    },
+    "relicHiddenChalices": {
+      "type": "array",
+      "description": "Universal chalice IDs hidden from this custom hero, e.g. when the pack sells its own copy with the same slot colors.",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "battleRecord": {
+      "type": "boolean",
+      "description": "Show the custom hero in the Codex Battle Record. Supported for slot 11."
+    },
     "replaceHero": {
       "type": "string",
       "description": "Optional vanilla hero (name or id 1..10). The pack overwrites that vanilla slot instead of adding a new one. This is the Path A workaround: the game selects a vanilla hero, but its rows contain the custom hero's data.",
@@ -184,6 +199,12 @@
     "itemIcons": {
       "type": "object",
       "description": "Custom MENU_ItemIcon id -> 160x160 PNG (relative to the pack). The builder packs them into SB_ItemIcon_Mod_0.",
+      "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "statusIcons": {
+      "type": "object",
+      "description": "Custom MENU_StatusIcon id -> 80x80 PNG (relative to the pack). Reference the id in SpEffectParam.iconId.",
       "propertyNames": { "pattern": "^[1-9][0-9]*$" },
       "additionalProperties": { "type": "string" }
     }

@@ -17,6 +17,7 @@ use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
+mod battle_record;
 mod garb;
 mod relics;
 mod shop_portrait;

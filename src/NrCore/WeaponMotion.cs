@@ -8,7 +8,7 @@ namespace NrCore
 {
     internal static class WeaponMotion
     {
-        public static void Clone(HeroWeaponMotion motion, string sourceDir, string outDir, string work)
+        public static void Clone(HeroWeaponMotion motion, string sourceDir, string outDir, string work, string graphDonor)
         {
             if (motion.From == motion.Id || motion.Id is < 100 or > 999)
                 throw new HeroBuildException("A combined weapon motion needs its own three-digit category");
@@ -71,6 +71,15 @@ namespace NrCore
             foreach (var argument in new[] { Path.Combine(RepoLayout.FindRoot(), "scripts", "clone_weapon_motion.py"),
                 input, output, clipList, sourcePrefix, targetPrefix })
                 start.ArgumentList.Add(argument);
+            if (graphDonor != null)
+            {
+                var donorPath = Path.GetFullPath(graphDonor);
+                var donor = OodleSupport.RunWithOodle(() => BND4.Read(donorPath));
+                var donorGraph = Path.Combine(work, "weapon-graph-donor.hkx");
+                File.WriteAllBytes(donorGraph, donor.Files.Single(f => f.ID == graph.ID).Bytes.ToArray());
+                start.ArgumentList.Add("--graph-donor");
+                start.ArgumentList.Add(donorGraph);
+            }
             using var process = Process.Start(start) ?? throw new HeroBuildException("Could not start weapon motion builder");
             process.WaitForExit();
             if (process.ExitCode != 0)

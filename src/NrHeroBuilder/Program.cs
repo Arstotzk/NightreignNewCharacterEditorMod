@@ -51,6 +51,7 @@ static class Program
             ParamdefsDir = GetArg(args, "--defs"),
             DictionaryPath = GetArg(args, "--dictionary"),
             AnimBase = GetArg(args, "--anim-base"),
+            MotionGraphDonor = GetArg(args, "--motion-graph-donor"),
             ModBase = GetArg(args, "--mod-base"),
             Slot = GetNullableIntArg(args, "--slot", null),
             NameId = GetNullableIntArg(args, "--name-id", null),
@@ -199,6 +200,7 @@ static class Program
         Console.WriteLine("  --defs <dir>                paramdefs directory");
         Console.WriteLine("  --dictionary <file>         NR file dictionary");
         Console.WriteLine("  --anim-base <dir>           mod folder whose chr/c0000.anibnd.dcx is the base for animImport");
+        Console.WriteLine("  --motion-graph-donor <file>  behavior binder supplying weapon clip selectors missing from the mod base");
         Console.WriteLine("  --mod-base <dir>            use a compatible mod's regulation, messages and material binder");
         Console.WriteLine("  --report <file>             build report path (default: repo/build/report.json)");
         Console.WriteLine("  --no-msg                    do not build message binders");

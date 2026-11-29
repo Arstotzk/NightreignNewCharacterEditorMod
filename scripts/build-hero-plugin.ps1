@@ -17,12 +17,13 @@ try {
   if (-not (Test-Path $profilePath)) {
     @'
 profileVersion = "v1"
+start_online = false
 savefile = "NR0000_hero_test.sl2"
 
 [[supports]]
 game = "nightreign"
 
-[[package]]
+[[packages]]
 id = "nightreign-new-heroes"
 path = "."
 

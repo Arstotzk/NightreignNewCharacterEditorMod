@@ -1,0 +1,36 @@
+Nightreign Character Framework 1.0.0 — Installation
+==================================================
+
+Requirements: Windows Steam Nightreign 1.03.3 (nightreign.exe 1.3.3.0,
+calibration 1.03.5), ME3 v0.13.0, and a compatible character package.
+
+1. Install ME3 from https://github.com/garyttierney/me3/releases/tag/v0.13.0
+   using me3_installer.exe.
+2. Extract this archive into:
+   %LOCALAPPDATA%\garyttierney\me3\config\profiles\nightreign-mods
+   Create nightreign-mods if needed. Confirm this file exists underneath it:
+   NightreignCharacterMod\natives\hero_select.dll
+3. Follow your character's install instructions. If it provides a .me3
+   profile, use that profile. Otherwise put its built files in
+   NightreignCharacterMod\characters\MyHero so regulation.bin is directly
+   inside MyHero. Save the example below as MyHero.me3 in the profiles
+   folder, beside nightreign-mods. Replace MyHero with your package folder.
+4. Close the game. Use a fresh NR0000.ncm or back up an existing copy in
+   %APPDATA%\Nightreign\<SteamID>. To start from existing progress, copy your
+   save to NR0000.ncm, keeping the original. Open Steam and launch MyHero.me3.
+   Select the new Nightfarer at Roundtable Hold.
+
+profileVersion = "v1"
+start_online = false
+savefile = "NR0000.ncm"
+
+[[supports]]
+game = "nightreign"
+
+[[packages]]
+id = "my-hero"
+path = "nightreign-mods/NightreignCharacterMod/characters/MyHero"
+
+[[natives]]
+path = "nightreign-mods/NightreignCharacterMod/natives/hero_select.dll"
+initializer = { function = "me3_init" }

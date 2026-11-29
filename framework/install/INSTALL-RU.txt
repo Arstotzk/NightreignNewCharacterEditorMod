@@ -1,0 +1,40 @@
+Nightreign Character Framework 1.0.0 — установка
+================================================
+
+Требуются Steam-версия Nightreign 1.03.3 для Windows (nightreign.exe
+1.3.3.0, калибровка 1.03.5), ME3 v0.13.0 и совместимый пакет персонажа.
+
+1. Скачайте и запустите me3_installer.exe:
+   https://github.com/garyttierney/me3/releases/tag/v0.13.0
+2. Распакуйте архив в папку:
+   %LOCALAPPDATA%\garyttierney\me3\config\profiles\nightreign-mods
+   Если папки nightreign-mods нет, создайте её. После распаковки в ней
+   должен появиться файл NightreignCharacterMod\natives\hero_select.dll.
+3. Установите пакет персонажа по его инструкции. Если в нём есть готовый
+   профиль .me3, используйте его. Иначе создайте папку characters\MyHero
+   внутри NightreignCharacterMod и положите в неё файлы пакета.
+   regulation.bin должен лежать прямо в MyHero. Сохраните профиль ниже
+   как MyHero.me3 в папке profiles рядом с nightreign-mods. Если папка
+   персонажа называется иначе, замените MyHero в пути пакета.
+4. Закройте игру. Профиль использует отдельное сохранение NR0000.ncm.
+   Чтобы перенести прогресс, скопируйте выбранный сейв под этим именем
+   в %APPDATA%\Nightreign\<SteamID>. Сохраните исходный файл и сделайте
+   резервную копию существующего NR0000.ncm перед заменой. Если хотите
+   начать с нуля, используйте новый сейв.
+5. Откройте Steam и дважды щёлкните MyHero.me3. Выберите персонажа
+   в Крепости Круглого стола после открытия смены персонажей.
+
+profileVersion = "v1"
+start_online = false
+savefile = "NR0000.ncm"
+
+[[supports]]
+game = "nightreign"
+
+[[packages]]
+id = "my-hero"
+path = "nightreign-mods/NightreignCharacterMod/characters/MyHero"
+
+[[natives]]
+path = "nightreign-mods/NightreignCharacterMod/natives/hero_select.dll"
+initializer = { function = "me3_init" }

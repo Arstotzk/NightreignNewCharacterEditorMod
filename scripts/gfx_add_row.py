@@ -57,6 +57,31 @@ def move_ready_button(root, dy):
     matrix.set("translateY", str(int(matrix.attrib["translateY"]) + dy))
 
 
+def add_battle_record_row(root):
+    page = root.find(".//item[@type='DefineSpriteTag'][@spriteId='50']/subTags")
+    if page is None:
+        raise ValueError("Battle Record page not found")
+    column = page.find("item[@name='H']")
+    if column is None:
+        raise ValueError("Battle Record hero column not found")
+    rows = root.find(f".//item[@spriteId='{column.attrib['characterId']}']/subTags")
+    if rows is None:
+        raise ValueError("Battle Record hero rows not found")
+    last = rows.find("item[@name='I9']")
+    before = rows.find("item[@name='I8']")
+    frame = rows.find("item[@type='ShowFrameTag']")
+    if last is None or before is None or frame is None or rows.find("item[@name='I10']") is not None:
+        raise ValueError("Unexpected Battle Record hero row layout")
+    clone = copy.deepcopy(last)
+    clone.set("name", "I10")
+    clone.set("depth", str(1 + max(int(item.get("depth", "0")) for item in rows)))
+    matrix = clone.find("matrix")
+    y = 2 * int(matrix.attrib["translateY"]) - int(before.find("matrix").attrib["translateY"])
+    matrix.set("translateY", str(y))
+    matrix.set("nTranslateBits", str(y.bit_length() + 1))
+    rows.insert(list(rows).index(frame), clone)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("input")
@@ -66,13 +91,18 @@ def main():
     parser.add_argument("--to-row", type=int, default=2)
     parser.add_argument("--y", type=int, default=4160)
     parser.add_argument("--ready-dy", type=int, default=0)
+    parser.add_argument("--battle-record", action="store_true")
     args = parser.parse_args()
 
     tree = ET.parse(args.input)
-    sprite_ids = {int(x) for x in args.sprites.split(",") if x.strip()}
-    changed = add_row(tree.getroot(), sprite_ids, args.from_row, args.to_row, args.y)
-    if args.ready_dy:
-        move_ready_button(tree.getroot(), args.ready_dy)
+    if args.battle_record:
+        add_battle_record_row(tree.getroot())
+        changed = "Battle Record"
+    else:
+        sprite_ids = {int(x) for x in args.sprites.split(",") if x.strip()}
+        changed = add_row(tree.getroot(), sprite_ids, args.from_row, args.to_row, args.y)
+        if args.ready_dy:
+            move_ready_button(tree.getroot(), args.ready_dy)
     tree.write(args.output, encoding="UTF-8", xml_declaration=True)
     print("changed:", changed)
 

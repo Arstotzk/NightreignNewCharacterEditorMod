@@ -17,6 +17,7 @@ param(
   # Mod whose player behavior/animations/HKS carry the ER DLC weapon categories
   # (Cuervo's Smithscript Cirque needs them). Empty = vanilla files.
   [string]$WeaponBase = "",
+  [string]$MotionGraphDonor = "",
   [switch]$WithMoreWeapons
 )
 $ErrorActionPreference = 'Stop'
@@ -59,6 +60,7 @@ try {
   if ($NoStats) { $builderArgs += '--no-stats' }
   if ($StrictStats) { $builderArgs += '--strict-stats' }
   if ($WeaponBase) { $builderArgs += @('--anim-base', $WeaponBase) }
+  if ($MotionGraphDonor) { $builderArgs += @('--motion-graph-donor', $MotionGraphDonor) }
   if ($WithMoreWeapons) { $builderArgs += @('--mod-base', $WeaponBase) }
 
   & $exe @builderArgs
@@ -100,7 +102,9 @@ try {
     if ($RequireUi) { $uiArgs.RequireTools = $true }
     & (Join-Path $PSScriptRoot 'build-ui-overrides.ps1') @uiArgs
 
-    & python (Join-Path $PSScriptRoot 'build_hero_icons.py') --report $artReport --out $Out
+    $iconArgs = @('--report', $artReport, '--out', $Out)
+    if ($WithMoreWeapons) { $iconArgs += @('--mod-base', $WeaponBase) }
+    & python (Join-Path $PSScriptRoot 'build_hero_icons.py') @iconArgs
     if ($LASTEXITCODE -ne 0) { throw "hero icons failed with exit code $LASTEXITCODE" }
 
     $artArgs = @('--report', $artReport, '--out', $Out)

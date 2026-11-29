@@ -99,6 +99,8 @@ struct Config {
     alias: [u8; 32],
     /// (chalice id, owning custom heroId).
     chalices: Vec<(u32, u8)>,
+    /// (vanilla chalice id, custom heroId that must not see it).
+    hidden: Vec<(u32, u8)>,
     state_path: PathBuf,
 }
 
@@ -120,27 +122,31 @@ thread_local! {
     static DEPTH: Cell<u32> = const { Cell::new(0) };
 }
 
-/// Parse `hero_relics.txt`: `custom=donor` and `chalice id=custom` lines.
-fn parse(text: &str) -> ([u8; 32], Vec<(u32, u8)>) {
+/// Parse `hero_relics.txt`: `custom=donor`, `chalice id=custom` and
+/// `hide id=custom` lines.
+fn parse(text: &str) -> ([u8; 32], Vec<(u32, u8)>, Vec<(u32, u8)>) {
     let mut alias = [0u8; 32];
     let mut chalices = Vec::new();
+    let mut hidden = Vec::new();
     for line in text.lines() {
         let line = line.split('#').next().unwrap().trim();
-        let (chalice, line) = match line.strip_prefix("chalice ") {
-            Some(rest) => (true, rest),
-            None => (false, line),
+        let (kind, line) = if let Some(rest) = line.strip_prefix("chalice ") {
+            (1, rest)
+        } else if let Some(rest) = line.strip_prefix("hide ") {
+            (2, rest)
+        } else {
+            (0, line)
         };
         let Some((a, b)) = line.split_once('=') else { continue };
         let (Ok(a), Ok(b)) = (a.trim().parse::<u32>(), b.trim().parse::<u8>()) else { continue };
-        if chalice {
-            if (11..32).contains(&b) {
-                chalices.push((a, b));
-            }
-        } else if (11..32).contains(&a) && (1..=10).contains(&b) {
-            alias[a as usize] = b;
+        match kind {
+            1 if (11..32).contains(&b) => chalices.push((a, b)),
+            2 if (11..32).contains(&b) => hidden.push((a, b)),
+            0 if (11..32).contains(&a) && (1..=10).contains(&b) => alias[a as usize] = b,
+            _ => {}
         }
     }
-    (alias, chalices)
+    (alias, chalices, hidden)
 }
 
 /// `hero_relics.state`: `hero=chalice,preset` per line.
@@ -172,6 +178,12 @@ pub(crate) fn owner(chalice: u32) -> Option<u8> {
 
 /// Should `chalice` appear in `hero`'s vessel list?
 fn visible(chalice: u32, hero: u8) -> bool {
+    if CONFIG
+        .get()
+        .is_some_and(|c| c.hidden.iter().any(|(id, h)| *id == chalice && *h == hero))
+    {
+        return false;
+    }
     match owner(chalice) {
         Some(h) => h == hero,
         // A custom hero sees only its own and universal chalices.
@@ -361,7 +373,10 @@ pub unsafe fn install(base: usize) {
     let Ok(text) = std::fs::read_to_string(&path) else {
         return log(&format!("relics: no {} (no relic hooks)", path.display()));
     };
-    let (alias, chalices) = parse(&text);
+    if text.lines().any(|line| line.trim() == "battle-record=11") {
+        crate::battle_record::install(base);
+    }
+    let (alias, chalices, hidden) = parse(&text);
     if alias.iter().all(|&d| d == 0) {
         return log("relics: hero_relics.txt has no aliases");
     }
@@ -394,7 +409,8 @@ pub unsafe fn install(base: usize) {
     }
     let pairs: Vec<String> = alias.iter().enumerate().filter(|(_, &d)| d != 0).map(|(h, d)| format!("{h}->{d}")).collect();
     let own: Vec<String> = chalices.iter().map(|(c, h)| format!("{c}:{h}")).collect();
-    let _ = CONFIG.set(Config { alias, chalices, state_path });
+    let hidden_log: Vec<String> = hidden.iter().map(|(c, h)| format!("{c}:{h}")).collect();
+    let _ = CONFIG.set(Config { alias, chalices, hidden, state_path });
 
     for (i, t) in TARGETS.iter().enumerate() {
         let target = std::mem::transmute::<usize, Fn4>(base + t.rva);
@@ -417,7 +433,12 @@ pub unsafe fn install(base: usize) {
             Err(e) => log(&format!("relics: effect-allowed detour failed: {e:?}")),
         }
     }
-    log(&format!("relics: hooks installed, aliases {}, own chalices {}", pairs.join(", "), own.join(", ")));
+    log(&format!(
+        "relics: hooks installed, aliases {}, own chalices {}, hidden {}",
+        pairs.join(", "),
+        own.join(", "),
+        hidden_log.join(", ")
+    ));
 }
 
 #[cfg(test)]
@@ -426,12 +447,15 @@ mod tests {
 
     #[test]
     fn parses_aliases_and_chalices() {
-        let (m, c) = parse("# comment\n11=2\n12 = 1 # x\n5=3\n13=11\nchalice 2007=11\nchalice 9=4\nbad\n");
+        let (m, c, h) = parse(
+            "# comment\n11=2\n12 = 1 # x\n5=3\n13=11\nchalice 2007=11\nchalice 9=4\nhide 19000=11\nhide 19001=2\nbad\n",
+        );
         assert_eq!(m[11], 2);
         assert_eq!(m[12], 1);
         assert_eq!(m[5], 0, "vanilla heroes are never aliased");
         assert_eq!(m[13], 0, "donor must be vanilla");
         assert_eq!(c, vec![(2007, 11)], "chalice owner must be a custom hero");
+        assert_eq!(h, vec![(19000, 11)], "hide directives apply only to custom heroes");
     }
 
     #[test]
@@ -455,9 +479,15 @@ mod tests {
 
     #[test]
     fn list_visibility() {
-        let _ = CONFIG.set(Config { alias: [0; 32], chalices: vec![(2007, 11)], state_path: PathBuf::new() });
+        let _ = CONFIG.set(Config {
+            alias: [0; 32],
+            chalices: vec![(2007, 11)],
+            hidden: vec![(19000, 11)],
+            state_path: PathBuf::new(),
+        });
         assert!(visible(2007, 11) && !visible(2007, 2), "own chalice only for its hero");
         assert!(visible(2000, 2) && !visible(2000, 11), "donor chalices hidden from the custom hero");
-        assert!(visible(19000, 11) && visible(19000, 2), "universal chalices for everyone");
+        assert!(visible(19001, 11) && visible(19001, 2), "universal chalices for everyone");
+        assert!(!visible(19000, 11) && visible(19000, 2), "configured universal chalice hidden from its owner");
     }
 }

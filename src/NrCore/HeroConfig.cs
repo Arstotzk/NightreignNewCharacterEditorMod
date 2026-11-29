@@ -30,6 +30,16 @@ namespace NrCore
         /// <summary>Custom AttachEffectParam ID -> vanilla effect whose random relic pools and weights to copy.</summary>
         public Dictionary<int, int> RelicRolls { get; set; }
 
+        /// <summary>
+        /// Vanilla universal chalice IDs hidden from this custom hero. Use when the pack
+        /// sells its own copy of the vessel (same slot colors) and the donor's universal
+        /// row would otherwise appear twice in Relic Rites.
+        /// </summary>
+        public List<int> RelicHiddenChalices { get; set; }
+
+        /// <summary>Show the hero's expedition count on the Codex Battle Record page (slot 11).</summary>
+        public bool BattleRecord { get; set; }
+
         public Dictionary<string, HeroLocale> Locales { get; set; } = new Dictionary<string, HeroLocale>();
         public HeroStats Stats { get; set; }
         public HeroAppearance Appearance { get; set; }

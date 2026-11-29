@@ -27,6 +27,7 @@ namespace NrCore
         public string DictionaryPath { get; set; }
         /// <summary>Mod folder whose chr/c0000.anibnd.dcx replaces the game one as the base (MoreWeapons).</summary>
         public string AnimBase { get; set; }
+        public string MotionGraphDonor { get; set; }
         /// <summary>Mod files used as the base for regulation, message and material edits.</summary>
         public string ModBase { get; set; }
 
@@ -78,6 +79,7 @@ namespace NrCore
         public string GameDir { get; set; }
         public string GameVersion { get; set; }
         public bool GameVersionSupported { get; set; }
+        public bool BattleRecord { get; set; }
         public string Regulation { get; set; }
         public string ReportPath { get; set; }
         public List<string> Languages { get; } = new List<string>();
@@ -271,13 +273,21 @@ namespace NrCore
                 foreach (var pack in packs)
                     ApplyRelicRolls(paramsDir, defsDir, pack);
 
+                foreach (var pack in packs.Where(p => p.Config.BattleRecord))
+                {
+                    if (pack.ReplaceHeroId.HasValue || pack.Ids.Slot != 11)
+                        throw new HeroBuildException($"{pack.Name}: battleRecord requires custom slot 11");
+                    AddBattleRecordRows(paramsDir, defsDir);
+                    report.BattleRecord = true;
+                }
+
                 foreach (var pack in packs) CopyParts(pack, options.OutDir);
                 AddMaterials(packs, options.ModBase, gameDir, options.DictionaryPath, options.OutDir);
                 AddAnimations(packs, gameDir, options.DictionaryPath, options.OutDir);
                 var animBase = options.AnimBase ?? options.ModBase;
                 if (options.ModBase != null)
                     foreach (var motion in packs.Select(p => p.Config.Weapon?.Variant?.CombinedMotion).OfType<HeroWeaponMotion>())
-                        WeaponMotion.Clone(motion, animBase, options.OutDir, tempRoot);
+                        WeaponMotion.Clone(motion, animBase, options.OutDir, tempRoot, options.MotionGraphDonor);
                 ImportTaeAnimations(packs, animBase, gameDir, options.DictionaryPath, options.OutDir, options.ModBase != null);
 
                 WriteRelicAliases(packs, options.OutDir);
@@ -757,13 +767,18 @@ namespace NrCore
                 gameDir ?? throw new HeroBuildException("assets/material needs --game or a material binder in --mod-base"),
                 dictionaryPath, MaterialBinder);
             var bnd = OodleSupport.RunWithOodle(() => BND4.Read(bytes));
-            var byName = bnd.Files.ToDictionary(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
+            var byName = bnd.Files.ToLookup(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
+            var added = new Dictionary<string, BinderFile>(StringComparer.OrdinalIgnoreCase);
             int nextId = bnd.Files.Max(f => f.ID) + 1;
             foreach (var file in files)
             {
                 var name = Path.GetFileName(file);
-                if (byName.TryGetValue(name, out var existing)) { existing.Bytes = File.ReadAllBytes(file); continue; }
-                bnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, nextId++, MaterialDir + name, File.ReadAllBytes(file)));
+                var existing = byName[name].SingleOrDefault(f => string.Equals(f.Name, MaterialDir + name, StringComparison.OrdinalIgnoreCase))
+                    ?? (byName[name].Count() == 1 ? byName[name].Single() : added.GetValueOrDefault(name));
+                if (existing != null) { existing.Bytes = File.ReadAllBytes(file); continue; }
+                var material = new BinderFile(Binder.FileFlags.Flag1, nextId++, MaterialDir + name, File.ReadAllBytes(file));
+                bnd.Files.Add(material);
+                added.Add(name, material);
             }
             var outPath = Path.Combine(outDir, MaterialBinder);
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
@@ -931,6 +946,39 @@ namespace NrCore
                         param.Rows.Add(row);
                     }
                 });
+            }
+        }
+
+        static void AddBattleRecordRows(string paramsDir, string defsDir)
+        {
+            ParamSet.Edit(paramsDir, defsDir, "MenuPropertySpecParam", param =>
+            {
+                AddRow(param, 22309, 22320);
+                AddRow(param, 22319, 22321);
+            });
+            ParamSet.Edit(paramsDir, defsDir, "MenuPropertyLayoutParam", param =>
+            {
+                // Page 2 ends at the first empty layout. Keep it after both new entries.
+                var end = ParamSet.FindRow(param, 70052);
+                if ((string)ParamSet.Get(end, "LayoutPath") != "")
+                    throw new HeroBuildException("Battle Record page has an unexpected layout terminator");
+                AddRow(param, 70052, 70054);
+                param.Rows.Remove(end);
+                var name = AddRow(param, 70029, 70052);
+                ParamSet.Set(name, "LayoutPath", "H/I10/Name");
+                ParamSet.Set(name, "PropertyID", 22320);
+                var count = AddRow(param, 70030, 70053);
+                ParamSet.Set(count, "LayoutPath", "H/I10/Value");
+                ParamSet.Set(count, "PropertyID", 22321);
+            });
+
+            static PARAM.Row AddRow(PARAM param, int from, int id)
+            {
+                if (ParamSet.TryFindRow(param, id, out _))
+                    throw new HeroBuildException($"Battle Record row {param.ParamType}:{id} is already occupied");
+                var row = new PARAM.Row(ParamSet.FindRow(param, from)) { ID = id };
+                ParamSet.AddOrReplace(param, row);
+                return row;
             }
         }
 
@@ -1543,10 +1591,18 @@ namespace NrCore
             {
                 var donor = HeroCatalog.ResolveVanillaId(pack.Config.RelicsFrom ?? pack.Config.CloneFrom);
                 sb.Append(pack.Ids.Slot).Append('=').Append(donor).Append('\n');
+                if (pack.Config.BattleRecord)
+                    sb.Append("battle-record=11\n");
                 foreach (var row in pack.Config.Params ?? new List<HeroParamRow>())
                 {
                     if (string.Equals(row.Param, "AntiqueStandParam", StringComparison.OrdinalIgnoreCase))
                         sb.Append("chalice ").Append(row.Id).Append('=').Append(pack.Ids.Slot).Append('\n');
+                }
+                foreach (var id in pack.Config.RelicHiddenChalices ?? new List<int>())
+                {
+                    // Hide the universal original only from the custom hero; the donor
+                    // keeps its own vanilla list unchanged.
+                    sb.Append("hide ").Append(id).Append('=').Append(pack.Ids.Slot).Append('\n');
                 }
             }
             File.WriteAllText(Path.Combine(outDir, "hero_relics.txt"), sb.ToString());
@@ -1557,10 +1613,12 @@ namespace NrCore
         {
             var profilePath = Path.Combine(report.OutDir, "profile.me3");
             File.WriteAllText(profilePath,
-                "profileVersion = \"v1\"\n\n" +
+                "profileVersion = \"v1\"\n" +
+                "start_online = false\n" +
+                "savefile = \"NR0000_hero_test.sl2\"\n\n" +
                 "[[supports]]\n" +
                 "game = \"nightreign\"\n\n" +
-                "[[package]]\n" +
+                "[[packages]]\n" +
                 "id = \"nightreign-new-heroes\"\n" +
                 "path = \".\"\n");
 
@@ -1582,11 +1640,8 @@ namespace NrCore
             sb.AppendLine();
             sb.AppendLine("## Run (offline only)");
             sb.AppendLine();
-            sb.AppendLine("```powershell");
-            sb.AppendLine("me3.exe launch -g nightreign --package <path-to-this-folder>");
-            sb.AppendLine("```");
-            sb.AppendLine();
-            sb.AppendLine("Or use the generated profile:");
+            sb.AppendLine("Add the shared hero_select.dll to the profile, or run scripts/build-hero-plugin.ps1");
+            sb.AppendLine("with this package as -Out to build and register the runtime locally.");
             sb.AppendLine();
             sb.AppendLine("```powershell");
             sb.AppendLine("me3.exe launch -p <path-to-this-folder>/profile.me3");
@@ -1598,11 +1653,7 @@ namespace NrCore
             sb.AppendLine($"- Calibration {versions.CalibrationVersion}");
             sb.AppendLine($"- Languages included: {string.Join(", ", languages)}");
             sb.AppendLine();
-            sb.AppendLine("## Warning");
-            sb.AppendLine();
-            sb.AppendLine("Online play with mods risks a ban. Use offline mode only.");
-            sb.AppendLine("Do not merge this `regulation.bin` with another prebuilt regulation mod;");
-            sb.AppendLine("rebuild one shared package instead.");
+            sb.AppendLine("Use a separate save. Build custom heroes together into one shared package.");
             File.WriteAllText(Path.Combine(report.OutDir, "README.md"), sb.ToString());
         }
 
