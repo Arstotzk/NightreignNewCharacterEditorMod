@@ -4,6 +4,10 @@ Build custom Nightfarers for ELDEN RING NIGHTREIGN. The source repository includ
 
 Version **1.0.0** targets the Windows Steam build **1.03.3** (executable **1.3.3.0**, calibration **1.03.5**) and **Mod Engine 3 v0.13.0**.
 
+## Character creation skill
+
+Copy the entire [`skills/nightreign-character`](skills/nightreign-character) directory into `.agents/skills/` in the character project. In Codex, invoke `$nightreign-character`. In OpenCode, invoke `@nightreign-character` or use the `.opencode/skills/` directory. The skill turns a character idea into a named development plan that can be resumed in later sessions. Share the skill directory as a unit and use it alongside a checkout of this framework.
+
 ## Install the runtime
 
 Download `NightreignCharacterMod-1.0.0.zip` from the release page and follow the installation guide in [Russian](framework/install/INSTALL-RU.txt) or [English](framework/install/INSTALL.txt). You also need a built character package. Players installing a prebuilt package only need the game, ME3, the runtime and any requirements listed by the character author.
