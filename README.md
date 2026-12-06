@@ -67,3 +67,11 @@ rustup target add x86_64-pc-windows-gnu
 ```
 
 The Cargo version is embedded in the DLL's Windows file properties. A [Russian guide](framework/install/ADDING-A-CHARACTER-RU.txt) is also available.
+
+## License
+
+Original project material by Arstotzk is licensed under [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE). Game assets and other third-party material remain subject to their respective terms.
+
+You can use, adapt, and share the original material in noncommercial mods and modpacks. When sharing, credit Arstotzk, link to this project and the license, and indicate any changes.
+
+If you use the Nightreign Character Framework in a mod or modpack, I'd love to see what you make. Feel free to send me a link on Nexus Mods. Sharing a link is optional.
