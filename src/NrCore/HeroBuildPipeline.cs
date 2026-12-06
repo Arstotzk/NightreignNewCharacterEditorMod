@@ -273,6 +273,17 @@ namespace NrCore
                 foreach (var pack in packs)
                     ApplyRelicRolls(paramsDir, defsDir, pack);
 
+                var invaders = packs.Where(p => p.Config.Invasion != null).ToArray();
+                foreach (var pack in invaders)
+                    Invasions.ApplyParams(paramsDir, defsDir, pack.Ids, pack.Config);
+                var forced = invaders.Where(p => p.Config.Invasion.ForceNightSpawn).ToArray();
+                if (forced.Length > 1)
+                    throw new HeroBuildException("Only one hero can force night invasion spawns");
+                if (forced.Length == 1)
+                    Invasions.ForceNightSpawn(paramsDir, defsDir, forced[0].Ids);
+                Invasions.WriteEvents(options, gameDir,
+                    invaders.Select(p => (p.Ids, p.Config.Invasion, HasPassive(p))).ToArray());
+
                 foreach (var pack in packs.Where(p => p.Config.BattleRecord))
                 {
                     if (pack.ReplaceHeroId.HasValue || pack.Ids.Slot != 11)
@@ -1297,6 +1308,9 @@ namespace NrCore
                 // Other binders (item_dlc01: weapon/skill names) only when a pack has texts for them.
                 var binders = packs.SelectMany(p => p.Config.Texts ?? new List<HeroText>())
                     .Select(t => t.Binder).Where(b => b != "menu_dlc01").Distinct();
+                var invaders = packs.Where(p => p.Config.Invasion != null).ToArray();
+                if (invaders.Length > 0)
+                    binders = binders.Append("item_dlc01").Distinct();
                 foreach (var binder in binders)
                 {
                     var src = FindBaseMsg(options.ModBase, language, binder)
@@ -1304,6 +1318,23 @@ namespace NrCore
                     if (src == null) { report.Warnings.Add($"msg/{language}/{binder}.msgbnd.dcx not found; skipped."); continue; }
                     var other = MsgBinder.Read(src);
                     ApplyTexts(other, binder, packs, language);
+                    if (binder == "item_dlc01" && invaders.Length > 0)
+                    {
+                        foreach (var table in new[] { "NpcName.fmg", "NpcName_dlc01.fmg" })
+                        {
+                            if (!MsgBinder.TryFindFile(other, table, out var file))
+                                throw new HeroBuildException($"{table} not found for {language}");
+                            var names = FmgFile.Read(file.Bytes.ToArray());
+                            foreach (var pack in invaders)
+                            {
+                                var translations = pack.Config.Invasion.Name;
+                                var text = translations.FirstOrDefault(t => LanguageCodes.ToGameFolder(t.Key) == language).Value
+                                    ?? translations["en"];
+                                FmgFile.AddOrThrow(names, Invasions.NameId(pack.Ids), text);
+                            }
+                            file.Bytes = FmgFile.WriteBytes(names);
+                        }
+                    }
                     var path = Path.Combine(options.OutDir, "msg", language, binder + ".msgbnd.dcx");
                     MsgBinder.WritePreservingCompression(other, src, path);
                     report.MessageBinders.Add(path);

@@ -7,6 +7,17 @@ using System.Text.Json.Serialization;
 
 namespace NrCore
 {
+    public sealed class HeroInvasion
+    {
+        public int NightDonor { get; set; }
+        public int LibraDonor { get; set; }
+        public int? TwoHandEffect { get; set; }
+        public int PassiveEffect { get; set; }
+        public int PassiveWeight { get; set; } = 100;
+        public bool ForceNightSpawn { get; set; }
+        public Dictionary<string, string> Name { get; set; }
+    }
+
     public sealed class HeroConfig
     {
         public int SchemaVersion { get; set; }
@@ -29,6 +40,7 @@ namespace NrCore
 
         /// <summary>Custom AttachEffectParam ID -> vanilla effect whose random relic pools and weights to copy.</summary>
         public Dictionary<int, int> RelicRolls { get; set; }
+        public HeroInvasion Invasion { get; set; }
 
         /// <summary>
         /// Vanilla universal chalice IDs hidden from this custom hero. Use when the pack
@@ -214,6 +226,21 @@ namespace NrCore
                 errors.Add("weapon.rightHand must be >= -1");
             if (Weapon?.CodexIconId is int codexIcon && (codexIcon < 1 || codexIcon > ushort.MaxValue || Weapon.RightHand < 0))
                 errors.Add("weapon.codexIconId requires a right-hand weapon and must be in 1..65535");
+            if (Invasion != null)
+            {
+                if (ReplaceHero != null || Weapon == null || Weapon.RightHand <= 0)
+                    errors.Add("invasion requires a separate hero slot and a right-hand weapon");
+                if (Invasion.NightDonor <= 0 || Invasion.LibraDonor is < 35000 or > 35900 ||
+                    Invasion.LibraDonor % 100 != 0)
+                    errors.Add("invasion requires existing night and base Libra donor IDs");
+                if (Invasion.PassiveEffect <= 0 || Invasion.PassiveWeight is < 1 or > ushort.MaxValue)
+                    errors.Add("invasion requires a passive effect and a weight in 1..65535");
+                if (Invasion.TwoHandEffect is <= 0)
+                    errors.Add("invasion.twoHandEffect must be a positive SpEffectParam ID");
+                if (Invasion.Name == null || !Invasion.Name.TryGetValue("en", out var name) ||
+                    string.IsNullOrWhiteSpace(name))
+                    errors.Add("invasion.name.en is required");
+            }
 
             return (errors, warnings);
         }

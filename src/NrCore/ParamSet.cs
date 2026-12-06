@@ -36,6 +36,8 @@ namespace NrCore
         {
             var path = Path.Combine(defsDir, paramName + ".xml");
             if (File.Exists(path)) return path;
+            if (paramName is "ItemLotParam_enemy" or "ItemLotParam_map")
+                return Path.Combine(defsDir, "ItemLotParam.xml");
             // BehaviorParam_PC and AtkParam_Pc/_Npc share the def of their base param.
             var baseName = System.Text.RegularExpressions.Regex.Replace(paramName, "_(Pc|PC|Npc)$", "");
             return Path.Combine(defsDir, baseName + ".xml");

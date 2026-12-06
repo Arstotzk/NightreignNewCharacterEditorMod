@@ -196,6 +196,27 @@ therefore owns 20 ids from `45000 + 20 * (slot - 11)`:
 
 ---
 
+### Invasions
+
+The optional `invasion` block adds a night invader and a summon for Everdark
+Libra. Set `nightDonor` to an existing `SmallbaseInvationNpcParam` row and
+`libraDonor` to a default Libra `CharaInitParam` row (35000, 35100, …, 35900).
+The NPC inherits the hero's appearance and loadout and uses the donor's combat
+AI. Set `passiveEffect` to the weapon passive's `AttachEffectParam` ID.
+`passiveWeight` controls its relative weight in the invader's purple weapon
+drop. `name` maps locale codes to NPC names, with English as the fallback.
+
+`twoHandEffect` applies a pack-defined SpEffect to both invasion NPCs and
+leaves their left weapon slot empty. An HKS addon can use the effect to request
+the weapon's two-handed stance.
+
+`forceNightSpawn` routes every nonempty night invasion roll to this NPC.
+Only one hero pack can enable it in a build. Remove it after testing.
+
+For More Map Variations, pass its `mod` folder as `--mod-base` so the builder
+uses the mod's regulation, message binders and common events. Deploy the generated
+`event` folder with the regulation and messages.
+
 ## Slots and IDs
 
 Vanilla slots `1–10` are reserved:

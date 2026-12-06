@@ -20,6 +20,24 @@
       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "internalName": { "type": "string" },
+    "invasion": {
+      "type": "object",
+      "description": "Night invader and Everdark Libra copy for a separate hero slot.",
+      "required": ["nightDonor", "libraDonor", "passiveEffect", "name"],
+      "properties": {
+        "nightDonor": { "type": "integer", "minimum": 1 },
+        "libraDonor": { "type": "integer", "minimum": 35000, "maximum": 35900, "multipleOf": 100 },
+        "twoHandEffect": { "type": "integer", "minimum": 1 },
+        "passiveEffect": { "type": "integer", "minimum": 1 },
+        "passiveWeight": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 100 },
+        "forceNightSpawn": { "type": "boolean", "default": false },
+        "name": {
+          "type": "object",
+          "required": ["en"],
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "relicRolls": {
       "type": "object",
       "description": "Maps custom AttachEffectParam IDs to vanilla effects that supply their random roll weights. Also registers the custom effects under the hero in Relic Rites.",
