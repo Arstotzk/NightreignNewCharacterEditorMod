@@ -1,7 +1,7 @@
 NightreignCharacterMod — подключение DLL и добавление персонажа
 ============================================================
 
-Версия фреймворка 1.0.0 для Steam на Windows: Nightreign 1.03.3
+Версия фреймворка 1.0.1 для Steam на Windows: Nightreign 1.03.3
 (nightreign.exe 1.3.3.0), калибровка 1.03.5, ME3 0.13.0.
 Куэрво поставляется отдельно из репозитория NightreignCuervoCharacter.
 
@@ -27,7 +27,7 @@ NightreignCharacterMod — подключение DLL и добавление п
 
 2. Подключите библиотеку и готовый пакет
 
-   Распакуйте NightreignCharacterMod-1.0.0.zip в папку:
+   Распакуйте NightreignCharacterMod-1.0.1.zip в папку:
    %LOCALAPPDATA%\garyttierney\me3\config\profiles\nightreign-mods
 
    Создайте папку characters внутри NightreignCharacterMod и установите
