@@ -1,6 +1,6 @@
 [package]
 name = "nr_hero_select_plugin"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 
 [lib]

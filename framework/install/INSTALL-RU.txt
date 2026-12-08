@@ -1,4 +1,4 @@
-Nightreign Character Framework 1.0.1 — установка
+Nightreign Character Framework 1.0.2 — установка
 ================================================
 
 Требуются Steam-версия Nightreign 1.03.3 для Windows (nightreign.exe
