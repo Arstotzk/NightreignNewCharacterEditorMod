@@ -8,6 +8,9 @@ namespace NrCore
 {
     internal static class Invasions
     {
+        // Vanilla SpEffect 4450 supplies the Condemned VFX (SpEffectVfxParam 150000).
+        const int CondemnedOverlayEffect = 4450;
+
         internal static int NameId(HeroIds hero) => hero.TextId(30);
         static int NightInit(HeroIds hero) => 39000 + (hero.Slot - 11) * 10;
         static int LibraNpc(HeroIds hero) => 700090000 + hero.Slot;
@@ -81,8 +84,10 @@ namespace NrCore
             int nightNpc, int lot)
         {
             var invasion = config.Invasion;
+            var effects = ParamSet.Load(dir, defs, "SpEffectParam");
+            ParamSet.FindRow(effects, CondemnedOverlayEffect);
             if (invasion.TwoHandEffect is int gripEffect)
-                ParamSet.FindRow(ParamSet.Load(dir, defs, "SpEffectParam"), gripEffect);
+                ParamSet.FindRow(effects, gripEffect);
 
             ParamSet.Edit(dir, defs, "CharaInitParam", param =>
             {
@@ -118,6 +123,10 @@ namespace NrCore
                 Set(invader, "rewardItemLot_2", lot);
 
                 var summon = Add(param, 700000000 + invasion.LibraDonor, LibraNpc(hero));
+                // Attach the overlay to the generated NPC so it is present after every summon.
+                if (Read(summon, "spEffectID27") > 0)
+                    throw new HeroBuildException($"Libra summon {summon.ID} has no free overlay slot");
+                Set(summon, "spEffectID27", CondemnedOverlayEffect);
 
                 if (invasion.TwoHandEffect is int marker)
                 {
