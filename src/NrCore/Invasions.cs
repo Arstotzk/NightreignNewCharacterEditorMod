@@ -27,7 +27,7 @@ namespace NrCore
             var weapon = ParamSet.FindRow(ParamSet.Load(dir, defs, "EquipParamWeapon"), weaponId);
             int weaponArt = Read(weapon, "swordArtsTableId");
 
-            ApplyCombat(dir, defs, hero, config, night);
+            ApplyCombat(dir, defs, hero, config, night, nightNpc, lot);
             ParamSet.Edit(dir, defs, "AttachEffectTableParam", param =>
             {
                 var rows = param.Rows.Where(r => r.ID == 601000400).ToArray();
@@ -77,7 +77,8 @@ namespace NrCore
             });
         }
 
-        static void ApplyCombat(string dir, string defs, HeroIds hero, HeroConfig config, PARAM.Row night)
+        static void ApplyCombat(string dir, string defs, HeroIds hero, HeroConfig config, PARAM.Row night,
+            int nightNpc, int lot)
         {
             var invasion = config.Invasion;
             if (invasion.TwoHandEffect is int gripEffect)
@@ -111,13 +112,16 @@ namespace NrCore
             });
             ParamSet.Edit(dir, defs, "NpcParam", param =>
             {
-                foreach (var row in new[] { Add(param, Read(night, "npcParamId"), 600090000 + hero.Slot),
-                    Add(param, 700000000 + invasion.LibraDonor, LibraNpc(hero)) })
+                var invader = Add(param, Read(night, "npcParamId"), nightNpc);
+                Set(invader, "nameId", NameId(hero));
+                Set(invader, "rewardItemLot_1", lot);
+                Set(invader, "rewardItemLot_2", lot);
+
+                var summon = Add(param, 700000000 + invasion.LibraDonor, LibraNpc(hero));
+
+                if (invasion.TwoHandEffect is int marker)
                 {
-                    Set(row, "nameId", NameId(hero));
-                    Set(row, "rewardItemLot_1", 18000000 + hero.Slot * 10);
-                    Set(row, "rewardItemLot_2", 18000000 + hero.Slot * 10);
-                    if (invasion.TwoHandEffect is int marker)
+                    foreach (var row in new[] { invader, summon })
                     {
                         if (Read(row, "spEffectID26") > 0)
                             throw new HeroBuildException($"Invasion NPC {row.ID} has no free grip marker slot");

@@ -204,7 +204,8 @@ Libra. Set `nightDonor` to an existing `SmallbaseInvationNpcParam` row and
 The NPC inherits the hero's appearance and loadout and uses the donor's combat
 AI. Set `passiveEffect` to the weapon passive's `AttachEffectParam` ID.
 `passiveWeight` controls its relative weight in the invader's purple weapon
-drop. `name` maps locale codes to NPC names, with English as the fallback.
+drop. `name` maps locale codes to night invader names, with English as the
+fallback. The Libra summon inherits the donor's name and reward settings.
 
 `twoHandEffect` applies a pack-defined SpEffect to both invasion NPCs and
 leaves their left weapon slot empty. An HKS addon can use the effect to request
